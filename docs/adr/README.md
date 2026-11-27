@@ -106,7 +106,8 @@ disagree.
 | [0063](0063-a-release-publishes-role-packages.md) | A release is one tag in each repository. It publishes role tarballs, Arch packages and images. Supersedes ADR 0010. ADR 0105 adds the `.deb` | Accepted |
 | [0019](0019-tls-acme-let-s-encrypt.md) | TLS through ACME and Let's Encrypt. Three-tier node model | Accepted |
 | [0032](0032-retire-resolver-and-review-runtime.md) | Retire the resolver and the review runtime | Accepted |
-| [0109](0109-a-podcast-node-holds-a-curated-list.md) | `NODE_SCOPE` gives a node one scope, `music` or `podcast`. A podcast node holds the feeds of a third-party OPML list that have a value block or a funding tag. The `tracks` rows are the neutral item model. `/node/info` gives `scope`. A podcast node copies four PI routes under `/api/1.0/` | Proposed |
+| [0110](0110-a-node-holds-a-set-of-medium-groups.md) | `NODE_MEDIUMS` gives the medium groups of a node (`music`, `podcast`). Each group has an admission rule (`open` or `list`) and its own verifier chain. The groups share the tables, with a `medium_group` column on `feeds` and `tracks`. Music views read only `music`. `/node/info` gives `mediums` | Proposed |
+| [0109](0109-our-podcast-group-holds-a-curated-list.md) | Our node holds `music` and `podcast`. The group `podcast` admits the feeds of a third-party OPML list that have a value block or a funding tag (`podcast_support`). The node copies four PI routes under `/api/1.0/` for the group `podcast`. Uses ADR 0110 | Proposed |
 
 ## Archived
 
