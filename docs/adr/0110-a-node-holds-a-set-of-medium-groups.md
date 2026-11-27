@@ -18,6 +18,8 @@ The operator chose these points in the same session:
 - A community node copies each medium of its primary.
 - This record gives the general mechanism. ADR 0109 gives our podcast
   configuration and uses this record.
+- A feed with no `podcast:medium` has no group, and each node refuses it. The
+  goal is clean data with an explicit medium, not an index of each feed.
 
 Date: 2026-11-27
 
@@ -75,7 +77,8 @@ Some reads assume that each row is music, and they have no medium filter:
   of the feed.
 
 The Podcasting 2.0 specification gives `podcast` as the medium of a feed with
-no `podcast:medium` tag.
+no `podcast:medium` tag. Most podcast feeds have no such tag. A music node
+refuses a feed with no medium today (`medium_music`).
 
 ## Decision
 
@@ -87,11 +90,15 @@ no `podcast:medium` tag.
    | Group | Mediums |
    |---|---|
    | `music` | `music`, `publisher`, `musicL` |
-   | `podcast` | `podcast`, and a feed with no `podcast:medium` |
+   | `podcast` | `podcast` |
 
 2. A medium in no group has no admission. Examples are `video`, `film`,
    `audiobook` and `podcastL`. A later record adds a group.
-3. `src/medium.rs` owns the map from a medium to its group. Each other module
+3. A feed with no `podcast:medium` has no group. The node refuses it. The
+   reason names this section and asks the publisher to add the tag. The node
+   does not use the default `podcast` of the Podcasting 2.0 specification.
+   Thus each stored feed has an explicit medium.
+4. `src/medium.rs` owns the map from a medium to its group. Each other module
    asks it. No other module compares a medium text with a group.
 
 ### 2. The operator selects the groups of a node
@@ -161,7 +168,7 @@ no `podcast:medium` tag.
    An episode with a split to a song keeps the reference in
    `value_time_splits`, also when the episode and the song are in one node.
 2. A migration adds `medium_group` to `feeds` and to `tracks`. The value is
-   never null. The node writes it from `src/medium.rs` (section 1.3) when it
+   never null. The node writes it from `src/medium.rs` (section 1.4) when it
    writes the feed. A `tracks` row copies the group of its feed. The
    migration fills the column from `raw_medium`. Indexes start with
    `medium_group` where a list read filters by group.
@@ -201,8 +208,8 @@ no `podcast:medium` tag.
    search for `feed` or `track` rows does not find a podcast row.
    `FeedMediumScope` (`src/search.rs:684`) gets the field `podcast`.
 5. Each route keeps its response shape (ADR 0045). A podcast row in a
-   response has its stored `raw_medium`. The value is null when the feed has
-   no medium. A client takes null as `podcast`.
+   response has its stored `raw_medium`. The value is never null for a feed
+   of a group (section 1.3).
 
 ### 7. `/node/info` gives the groups
 
@@ -250,6 +257,13 @@ and the sync need a new design, and a split from an episode to a song crosses
 two files. A node that holds only podcasts has one file in each design, so the
 separate file gives no scale benefit to it.
 
+### The default `podcast` for a feed with no medium
+
+The Podcasting 2.0 specification gives `podcast` to a feed with no
+`podcast:medium`. A node that applies the default accepts each old podcast
+feed, and that is the PI model of an index of each feed. The operator chose
+explicit data. A publisher who adds the tag gets admission at the next crawl.
+
 ### A separate node for each group
 
 The earlier version of ADR 0109 made a podcast node with the scope
@@ -288,7 +302,9 @@ Mechanical. Each criterion is a test:
   The tests of ADR 0094 (`tests/adr0094_search_medium_tests.rs`) do not
   change.
 - `src/medium.rs` gives the group of each medium of section 1.1, and no group
-  for `video`.
+  for `video` or for an absent medium.
+- A node with `music,podcast` refuses a feed with no `podcast:medium`. The
+  reason names section 1.3.
 - A node with `NODE_MEDIUMS=music` refuses a podcast feed. The reason names
   section 4.1.
 - A node with `music,podcast` selects the chain from the medium. A podcast

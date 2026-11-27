@@ -34,7 +34,8 @@ On 2026-11-27 the operator changed the design in the session of stophammer.
 stophammer is one general program (ADR 0110). Our running node holds the
 groups `music` and `podcast`. This record gives our configuration of the
 group `podcast`, its verifier, its list mode and its PI routes. It replaces
-the separate podcast node of the earlier versions.
+the separate podcast node of the earlier versions. The operator also chose
+that a feed with no `podcast:medium` is refused (ADR 0110 §1.3).
 
 - Bar: crosses repositories (node, crawler and the suite podcast search). An
   agent can make the opposite choice by mistake: accept each podcast, or use
@@ -80,12 +81,18 @@ On 2026-11-27 this session read the file and the 19 feeds that it lists:
 |---|---|
 | No `podcast:guid`, no value block and no funding tag | 2 |
 | `podcast:medium` is `video` | 1 |
-| No `podcast:medium`, or `podcast`, with a channel value block | 15 |
+| No `podcast:medium`, with a `podcast:guid` | 4 |
+| `podcast`, with a channel value block | 11 |
 | `podcast`, with a value block only on items and live items | 1 |
 
 A feed with no `podcast:guid` is invalid (ADR 0074). `video` is in no group
-(ADR 0110 §1.2), so the node refuses that feed. Thus 16 feeds pass. 12 of the
-19 feeds have a `podcast:valueTimeSplit` in one or more items.
+(ADR 0110 §1.2), and a feed with no medium is in no group (ADR 0110 §1.3), so
+the node refuses these feeds. Thus 12 feeds pass. The four feeds with no
+medium are Accidentally Interesting, Bowl After Bowl, Millennial Media
+Offensive and Rare Encounter. They pass when their publishers add
+`podcast:medium` `podcast`. The counts of the medium are from a second read on
+2026-11-27. 12 of the 19 feeds have a `podcast:valueTimeSplit` in one or more
+items.
 
 PI identifies a feed with an integer `id`. The table `feeds` has no integer
 key: `feed_guid` is its primary key (`src/schema.sql:16`). The node keeps no
@@ -99,6 +106,7 @@ PI content (ADR 0081).
    `MEDIUM_ADMISSION_PODCAST=list` (ADR 0110 §2, §3). `music` stays the
    default group, so each `/v1` answer of today stays the same.
 2. The group `podcast` is audio only. ADR 0110 §1 puts `video` in no group.
+   A feed with no `podcast:medium` is refused (ADR 0110 §1.3).
 3. The PI routes of section 4 are on the host of our node. No second host is
    necessary.
 
@@ -185,7 +193,7 @@ The operator confirmed the route set and the added item fields on
    |---|---|
    | `podcastGuid` | `feeds.feed_guid` |
    | `url` | `feeds.feed_url` |
-   | `medium` | the stored `raw_medium`, or `podcast` when it is absent |
+   | `medium` | the stored `raw_medium` |
    | `value` | the first Lightning `podcast:value` block, in the PI shape `model` and `destinations` (ADR 0098) |
    | `funding` | the first channel funding link: `url`, and `label` as `message` |
    | `guid` of an item | `tracks.track_guid` |
@@ -295,6 +303,9 @@ a value block on some episodes only. The operator rule accepts both.
   node. The orchestrator owns that change and selects the client.
 - **Operator work.** The environment file of the node gets the variables of
   section 1.1. A second crawl unit runs the list mode.
+- **Four listed feeds are refused today.** They have no `podcast:medium`. The
+  list change report does not show them, because they stay on the list. The
+  log of each refused ingest names the reason.
 - **The list.** A change of the third-party file changes the feeds of the
   node at the next pass. The list change report is the only signal.
 
