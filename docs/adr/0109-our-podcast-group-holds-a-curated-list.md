@@ -15,38 +15,32 @@ records them in its section "Operator choices" (commit `9590529`):
   does not query Podcast Index (PI) or its dump for podcast search.
 - A podcast on the curated list has a value block or a `podcast:funding` tag.
 
-The same note records the operator answers to the first version of this
-record (commit `041aaca`):
+The same note records the operator answers to the earlier versions of this
+record (commits `041aaca` and `16528e5`):
 
 - The list is an OPML file that a third party keeps (section 2).
 - A `podcast:funding` tag on one item also qualifies a podcast (section 3.1).
-- The podcast query endpoint copies some routes of the PI API.
+- The scope is audio only.
 
-The same note records the answers to the second version (commit `16528e5`):
+On 2026-11-27 the operator changed the design in the session of stophammer:
 
-- The scope is audio only. A video version of an episode comes through
-  `podcast:alternateEnclosure` (section 4.6).
-- The operator confirmed the PI routes and the added item fields of
-  section 4.
-- The node gives no PI feed `id`. Clients use the feed GUID.
+- stophammer is one general program (ADR 0110). Our running node holds the
+  groups `music` and `podcast`. This record gives our configuration of the
+  group `podcast`, its verifier, its list mode and its ingest limits. It
+  replaces the separate podcast node of the earlier versions.
+- A feed with no `podcast:medium` is refused (ADR 0110 §1.4).
+- The node gives no copy of the PI API. Podcast clients read
+  `/podcast/v1` (ADR 0110 §6), which keeps more data than the PI format.
 
-On 2026-11-27 the operator changed the design in the session of stophammer.
-stophammer is one general program (ADR 0110). Our running node holds the
-groups `music` and `podcast`. This record gives our configuration of the
-group `podcast`, its verifier, its list mode and its PI routes. It replaces
-the separate podcast node of the earlier versions. The operator also chose
-that a feed with no `podcast:medium` is refused (ADR 0110 §1.3).
-
-The orchestrator examined this version for gaps (musicindex-research commit
-`10fa897`). This version corrects G8 (the admission route) and G10 (Docker
-Compose in place of systemd).
+The orchestrator examined the earlier versions for gaps (musicindex-research
+commits `10fa897` and `556064d`). ADR 0110 gives the result for each item.
 
 - Bar: crosses repositories (node, crawler and the suite podcast search). An
   agent can make the opposite choice by mistake: accept each podcast, or use
   `v4v_payment` for podcasts.
 - Uses:
   - [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) for the groups,
-    the admission list and the chain of each group.
+    the admission list, the chain and the read path of each group.
   - [ADR 0082](0082-a-funding-link-is-a-source-link.md) for the funding link.
   - [ADR 0088](0088-a-feed-is-found-by-its-url.md) for the URL lookup.
   - [ADR 0098](0098-a-value-block-keeps-its-type-and-method.md) for the value
@@ -59,12 +53,15 @@ Compose in place of systemd).
 
 The crawler already crawls a fixed list. The mode `crawl` reads URLs from a
 file, from arguments, from the environment or from stdin
-(`stophammer-crawler/src/main.rs:239`). The unit
-`packaging/systemd/stophammer-crawl.service` starts it with `FEED_URLS`, and
-`stophammer-crawl.timer` starts it each hour. The crawler follows the remote
-items of a feed only when the feed is `music`, `publisher` or `musicL`
-(`stophammer-crawler/src/follow.rs:157`). It follows an
-`itunes:new-feed-url` for each medium (`stophammer-crawler/src/follow.rs:202`).
+(`stophammer-crawler/src/main.rs:239`). The files
+`packaging/systemd/stophammer-crawl.service` and `stophammer-crawl.timer`
+exist, but the node and the crawlers operate in Docker Compose
+(`docker-compose.yml`). The Compose crawler services have no schedule.
+
+The crawler follows the remote items of a feed only when the feed is
+`music`, `publisher` or `musicL` (`stophammer-crawler/src/follow.rs:157`). It
+follows an `itunes:new-feed-url` for each medium
+(`stophammer-crawler/src/follow.rs:202`).
 
 The verifier `v4v_payment` (archived ADR 0048) requires that each item
 resolves to a valid `podcast:value` route. It does not accept a
@@ -89,32 +86,62 @@ On 2026-11-27 this session read the file and the 19 feeds that it lists:
 | `podcast`, with a channel value block | 11 |
 | `podcast`, with a value block only on items and live items | 1 |
 
-A feed with no `podcast:guid` is invalid (ADR 0074). `video` is in no group
-(ADR 0110 §1.2), and a feed with no medium is in no group (ADR 0110 §1.3), so
-the node refuses these feeds. Thus 12 feeds pass. The four feeds with no
-medium are Accidentally Interesting, Bowl After Bowl, Millennial Media
-Offensive and Rare Encounter. They pass when their publishers add
-`podcast:medium` `podcast`. The counts of the medium are from a second read on
-2026-11-27.
+A feed with no `podcast:guid` is invalid (ADR 0074). `video` is in no group,
+and a feed with no medium is in no group (ADR 0110 §1), so the node refuses
+these feeds. Thus 12 feeds pass. The four feeds with no medium are
+Accidentally Interesting, Bowl After Bowl, Millennial Media Offensive and Rare
+Encounter. They pass when their publishers add `podcast:medium` `podcast`.
 
 12 of the 19 feeds have a `podcast:valueTimeSplit` in one or more
 items.
 
-PI identifies a feed with an integer `id`. The table `feeds` has no integer
-key: `feed_guid` is its primary key (`src/schema.sql:16`). The node keeps no
-PI content (ADR 0081).
+### The size of a long podcast
+
+On 2026-11-27 this session parsed the Bowl After Bowl feed with
+`stophammer-parse`, the command of the parser crate:
+
+| Measure | Value | Limit of today |
+|---|---|---|
+| RSS body | 5.76 MB | 16 MiB in the crawler (`MAX_FEED_BODY_BYTES`, `stophammer-crawler/src/crawl.rs:281`) |
+| Items | 469 | 500 for each ingest (`MAX_TRACKS_PER_INGEST`, `src/api.rs:630`) |
+| Ingest JSON | 3.97 MB | 2 MiB (`MAX_BODY_BYTES`, `src/api.rs:626`) |
+
+The largest parts of the JSON:
+
+| Part | Size |
+|---|---|
+| `podcast_namespace` | 1.45 MB |
+| Item descriptions after the HTML removal | 1.16 MB |
+| Item payment routes | 0.50 MB |
+| Persons | 0.20 MB |
+| Value time splits | 0.13 MB |
+
+- The node does not read `podcast_namespace`. `IngestFeedData` in
+  `src/ingest.rs` has no such field. Inference: the crawler sends it, because
+  it sends the parser output (`stophammer-crawler/src/crawl.rs:627`).
+- Without `podcast_namespace`, the JSON is 2.52 MB. That is still larger than
+  the limit.
+- The comment of `MAX_BODY_BYTES` gives its basis: "a feed with ~200 tracks".
+
+Thus the node refuses this feed today with status 413, after its publisher
+adds the medium tag.
+
+A community node rebuilds the search rows of each track of a feed after each
+`TrackUpserted` (`src/apply.rs:127`, `src/db.rs:1727`). A feed of N items
+then costs about N² track writes on each community node. For 469 items that is
+about 110,000 writes.
 
 ## Decision
 
 ### 1. Our node holds the curated podcasts
 
 1. Our primary has `NODE_MEDIUMS=music,podcast` and
-   `MEDIUM_ADMISSION_PODCAST=list` (ADR 0110 §2, §3). `music` stays the
-   default group, so each `/v1` answer of today stays the same.
+   `MEDIUM_ADMISSION_PODCAST=list` (ADR 0110 §2, §3). Each `/v1` answer stays
+   music only.
 2. The group `podcast` is audio only. ADR 0110 §1 puts `video` in no group.
-   A feed with no `podcast:medium` is refused (ADR 0110 §1.3).
-3. The PI routes of section 4 are on the host of our node. No second host is
-   necessary.
+   A feed with no `podcast:medium` is refused (ADR 0110 §1.4).
+3. Podcast clients read `/podcast/v1` on the host of our node (ADR 0110 §6).
+   No second host is necessary.
 
 ### 2. The crawler reads the curated list
 
@@ -134,12 +161,10 @@ PI content (ADR 0081).
    log and to the file of `--list-changes-output`. The operator decides
    whether to block a feed that left (ADR 0053 §2).
 5. The follow walk does not change. It follows no remote item of a podcast
-   feed. It follows the `itunes:new-feed-url` of a podcast feed, and the URL
-   lookup of ADR 0088 keeps the moved feed admitted (ADR 0110 §3.3).
-6. The node and the crawlers operate in Docker Compose
-   (`docker-compose.yml`). Today the crawler services have no schedule. The
-   list mode gets the flag `--every SECONDS`: after a pass, the crawler waits
-   that time and starts the next pass. A new Compose service
+   feed. It follows the `itunes:new-feed-url` of a podcast feed, and the
+   recorded move keeps the moved feed admitted (ADR 0110 §3.3).
+6. The list mode gets the flag `--every SECONDS`: after a pass, the crawler
+   waits that time and starts the next pass. A new Compose service
    `crawler-list-podcast` runs the list mode with `--every 3600` and
    `restart: unless-stopped`, as the service `gossip` runs. Its environment
    file is `packaging/env/crawler-list-podcast.compose.env`, with an
@@ -166,113 +191,29 @@ PI content (ADR 0081).
 2. `v4v_payment` does not apply to the group `podcast`. It requires a route for
    each item, and the operator rule asks for one value block or one funding
    tag.
-3. The default of `VERIFIER_CHAIN_PODCAST` (ADR 0110 §4.3) is
+3. The default of `VERIFIER_CHAIN_PODCAST` (ADR 0110 §4.4) is
    `content_hash,feed_guid,podcast_support,enclosure_type`. The group selection
    of ADR 0110 §4.1 does the medium check, so the chain needs no medium
    verifier.
 
-### 4. The node copies four PI routes
+### 4. The ingest limits of the group `podcast`
 
-The operator confirmed the route set and the added item fields on
-2026-11-27.
-
-1. A node that holds the group `podcast` serves four routes under
-   `/api/1.0/`, with the parameter names and the response shapes of the PI
-   documentation
-   (`https://podcastindex-org.github.io/docs-api/pi_api.json`). The routes
-   read only the group `podcast`:
-
-   | Route | Parameters | Source in the node |
-   |---|---|---|
-   | `GET /api/1.0/search/byterm` | `q`, `max`, `val`, `clean`, `fulltext` | the `podcast` rows of the search index |
-   | `GET /api/1.0/podcasts/byfeedurl` | `url` | the URL lookup of ADR 0088 |
-   | `GET /api/1.0/podcasts/byguid` | `guid` | the `feeds` row of the GUID |
-   | `GET /api/1.0/episodes/bypodcastguid` | `guid`, `since`, `max`, `fulltext` | the `tracks` rows of the feed, newest first |
-
-2. The node does not copy `episodes/byfeedid`. It takes the integer PI `id`,
-   and the node has no such value (Context). `episodes/bypodcastguid` is the
-   PI route for the same answer by GUID.
-3. The routes need no authentication. The node ignores the PI headers
-   `X-Auth-Key`, `X-Auth-Date` and `Authorization`. A PI client that uses only
-   the routes, the parameters and the fields of this section needs only a new
-   base URL. The node accepts and ignores `aponly`, `similar` and `pretty`.
-4. The node omits each PI field that it does not hold. Examples are `id`,
-   `feedId`, `itunesId`, `categories`, `value.model.suggested`, the
-   `query.id` of `podcasts/byguid` and the crawl times. A client identifies a
-   feed by `podcastGuid`.
-5. The main field sources:
-
-   | PI field | Node value |
-   |---|---|
-   | `podcastGuid` | `feeds.feed_guid` |
-   | `url` | `feeds.feed_url` |
-   | `medium` | the stored `raw_medium` |
-   | `value` | the first Lightning `podcast:value` block, in the PI shape `model` and `destinations` (ADR 0098) |
-   | `funding` | the first channel funding link: `url`, and `label` as `message` |
-   | `guid` of an item | `tracks.track_guid` |
-   | `enclosureUrl`, `enclosureType`, `enclosureLength` | the primary enclosure |
-   | `transcriptUrl` | the first transcript of the item |
-
-6. Each item also gives three fields that PI does not document. A PI client
-   ignores them.
-   - `valueTimeSplits` gives each `value_time_splits` row of the item, with
-     `remoteFeedGuid` and `remoteItemGuid`. This field carries the link from
-     an episode to its songs.
-   - `funding` gives the first funding link of the item, in the shape of the
-     feed field. Thus a podcast that qualifies through an item funding tag
-     (section 3.1) shows that tag.
-   - `alternateEnclosures` gives each `source_item_enclosures` row of the
-     item with `is_primary` false, in its stored sequence: `url`, `type`,
-     `length`, `rel` and `title`. A video version of an audio episode comes
-     through this field.
-
-     The node keeps these rows today. The parser reads each
-     `podcast:alternateEnclosure` (`stophammer-parser/src/engine.rs:1330`).
-     The node stores it with the source `podcast_alternate_enclosure`
-     (`src/api.rs:1435`). `GET /v1/tracks/{guid}?include=source_enclosures`
-     already gives the rows. The field needs no parser change and no refill
-     pass.
-7. Each route keeps the envelope of its PI route. `status` is the text
-   `true`. `search/byterm` gives `feeds`, `count` and `query` as text. The two
-   `podcasts` routes give `feed` and `query` as an object.
-   `episodes/bypodcastguid` gives `items`, `count` and `query` as an object.
-8. `max` of `search/byterm` is limited to `SEARCH_LIMIT_MAX`
-   (`src/query.rs:162`). `max` of `episodes/bypodcastguid` is limited to
-   1000, the PI maximum, so a client can read each episode of a listed feed.
-   The largest feed of the list has 469 items on 2026-11-27.
-9. The PI documentation gives no example of a feed that is not found. This
-   record defines it: status 200, `status` `true`, an empty `feed` or an
-   empty `items`, and `count` 0. A GUID or a URL of a feed of the group
-   `music` gives the same answer. A bad parameter gives status 400, `status`
-   `false` and a `description`.
-10. `val` selects the feeds with a value block of that type (ADR 0098).
-    `val=any` selects each feed with a value block. A feed that qualifies only
-    through a funding tag has no value block, so `val` omits it. `clean`
-    omits each explicit feed. Without `fulltext`, the node cuts each text
-    field to 100 words, as PI does.
-11. A node that does not hold the group `podcast` gives 404 for these routes.
-    The routes are a second contract of stophammer, adjacent to the
-    MusicIndex API (ADR 0045). This record owns them.
+1. The group `podcast` has a maximum ingest size of 16 MiB and a maximum of
+   5,000 items (ADR 0110 §4.5). 16 MiB is the maximum RSS body of the
+   crawler. The JSON of a feed is smaller than its RSS body when the crawler
+   sends no `podcast_namespace` (Context).
+2. These two tasks are preconditions. They end before the operator sets
+   `NODE_MEDIUMS=music,podcast`:
+   - The crawler sends no `podcast_namespace` in an ingest request. The node
+     does not read it.
+   - A community node rebuilds the search rows of a feed one time after the
+     events of one ingest, not after each `TrackUpserted`.
 
 ### 5. Out of scope
 
-- A PI client in stophammer or in musicindex-lib for podcast search.
 - A podping filter for listed feeds.
-- A `/v1` route with the name `episode`. The PI routes of section 4 give
-  episodes to podcast clients.
-- PI routes other than the four of section 4.
-
-### 6. Open points
-
-1. **The attributes of an alternate enclosure.** The node keeps the URL, the
-   type, the length, `rel` and `title`. It keeps only the first `http` or
-   `https` `podcast:source` as the URL. It does not keep the attributes
-   `default`, `bitrate`, `height`, `lang` and `codecs`, or the other sources.
-
-   The type is sufficient to find a video version. To give `height` or
-   `bitrate`, the node needs new columns, a parser field, a migration and a
-   refill pass (ADR 0077). Recommendation: no change now. A client request
-   for one of these attributes is the trigger for a separate record.
+- A podcast client in musicindex-lib.
+- A copy of the PI API.
 
 ## Alternatives Considered
 
@@ -282,41 +223,45 @@ The earlier versions of this record made a node with the scope `podcast`.
 The operator wants one general program and one node for our music and our
 podcasts (ADR 0110).
 
+### Four PI routes under `/api/1.0/`
+
+The earlier versions gave copies of four PI routes, so that a PI client
+needed only a new base URL. The PI format has no place for the hosts with
+their roles, the publisher links or the value time splits. The operator
+removed the routes. `/podcast/v1` gives these data.
+
 ### A podroll as the list
 
 A `podcast:podroll` entry names a feed by its `feedGuid`, and its `feedUrl`
-is optional. The node has no GUID resolver for podcasts, and the operator
-chose no PI query. The operator chose OPML.
+is optional. The operator chose OPML.
 
 ### The list state in the crawler
 
-The earlier version kept the URL set in the fetch cache database of the
-crawler. The node must know the list to refuse a podcast that another crawler
-mode submits. Thus the node keeps the list, and the crawler keeps none.
-
-### PI routes in place of the `/v1` routes
-
-The crawler `refresh` mode and the tools read the `/v1` routes. They stay.
+The node must know the list to refuse a podcast that another crawler mode
+submits. Thus the node keeps the list, and the crawler keeps none.
 
 ### The verifier `v4v_payment` for podcasts
 
 It refuses a podcast with a funding tag and no value block, and a podcast with
 a value block on some episodes only. The operator rule accepts both.
 
+### The music ingest limits for podcasts
+
+2 MiB and 500 items have no incident for music. They refuse Bowl After Bowl
+today, and a weekly podcast passes 500 items after about ten years.
+
 ## Consequences
 
-- **Our node keeps its music behavior.** `music` stays the default group.
-- **The version.** A new verifier, the PI routes and the new crawler flags
-  raise MINOR (ADR 0066 §4), in the same release as ADR 0110.
-- **The contract guard.** A new fixture keeps the field names of the four PI
-  routes.
+- **Our node keeps its music behavior.** `/v1` gives only music.
+- **The version.** A new verifier, the ingest limits of a group and the new
+  crawler flags raise MINOR (ADR 0066 §4), in the same release as ADR 0110.
 - **No refill pass (ADR 0077).** This record keeps no new value from a feed
   body.
-- **The suite.** The podcast search of the suite calls the PI routes of our
-  node. The orchestrator owns that change and selects the client.
+- **The suite.** The podcast search of the suite calls `/podcast/v1/search`
+  on our node. The orchestrator owns that change and selects the client.
 - **Operator work.** `packaging/env/primary.compose.env` gets the variables of
   section 1.1. The operator starts the service `crawler-list-podcast`
-  (section 2.6).
+  (section 2.6) after the preconditions of section 4.2.
 - **Four listed feeds are refused today.** They have no `podcast:medium`. The
   list change report does not show them, because they stay on the list. The
   log of each refused ingest names the reason.
@@ -334,23 +279,17 @@ Mechanical. Each criterion is a test:
 - With `NODE_MEDIUMS=music,podcast` and no `VERIFIER_CHAIN_PODCAST`, a podcast
   feed runs the chain of section 3.3.
 - Ingest a podcast with a split to a music track. The node stores the
-  `value_time_splits` row and writes `podcast` and `episode` search rows. The
-  episode gives no row with `include=publisher`.
+  `value_time_splits` row. `/podcast/v1` gives the episode with the GUIDs of
+  the split, and `/v1` does not give the episode.
+- A podcast ingest with 501 items and 3 MB of JSON is accepted. A podcast
+  ingest with 5,001 items gives status 413.
+- The ingest request of the crawler has no `podcast_namespace`.
+- A community node that applies the events of one ingest of a feed with N
+  items rebuilds the search rows of the feed one time.
 - The crawler parses an OPML list into its URLs and sends them with
   `PUT /ingest/admission/podcast`. It writes the added and the removed URLs of
   the answer. A list read that fails or gives no URL stops the pass and sends
   no set.
-- Each of the four PI routes gives the PI field names of the fixture.
-  `podcasts/byguid` and `podcasts/byfeedurl` give the same feed. A request
-  with PI auth headers gets the same answer. The GUID of a music feed gives
-  `count` 0. On a node with no group `podcast`, each route gives 404.
-- `episodes/bypodcastguid` gives three added item fields: `valueTimeSplits`
-  for a split, `funding` for a funding link and `alternateEnclosures` for an
-  alternate enclosure.
-- `episodes/bypodcastguid` with `max=1000` gives each item of a feed with
-  more than 100 items. An unknown GUID gives `count` 0.
-- `search/byterm` with `val=lightning` omits a feed that has only a funding
-  link.
 
 Visual: none in stophammer. The podcast search screen of a suite app is a
 visual check of that app.
