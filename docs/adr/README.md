@@ -106,7 +106,7 @@ disagree.
 | [0063](0063-a-release-publishes-role-packages.md) | A release is one tag in each repository. It publishes role tarballs, Arch packages and images. Supersedes ADR 0010. ADR 0105 adds the `.deb` | Accepted |
 | [0019](0019-tls-acme-let-s-encrypt.md) | TLS through ACME and Let's Encrypt. Three-tier node model | Accepted |
 | [0032](0032-retire-resolver-and-review-runtime.md) | Retire the resolver and the review runtime | Accepted |
-| [0109](0109-a-podcast-node-holds-a-curated-list.md) | `NODE_SCOPE` gives a node one scope, `music` or `podcast`. A podcast node holds the feeds of a curated OPML list that have a value block or a funding tag. The `tracks` rows are the neutral item model. `/node/info` gives `scope`. The list source is open | Proposed |
+| [0109](0109-a-podcast-node-holds-a-curated-list.md) | `NODE_SCOPE` gives a node one scope, `music` or `podcast`. A podcast node holds the feeds of a third-party OPML list that have a value block or a funding tag. The `tracks` rows are the neutral item model. `/node/info` gives `scope`. A podcast node copies four PI routes under `/api/1.0/` | Proposed |
 
 ## Archived
 
