@@ -37,6 +37,10 @@ group `podcast`, its verifier, its list mode and its PI routes. It replaces
 the separate podcast node of the earlier versions. The operator also chose
 that a feed with no `podcast:medium` is refused (ADR 0110 §1.3).
 
+The orchestrator examined this version for gaps (musicindex-research commit
+`10fa897`). This version corrects G8 (the admission route) and G10 (Docker
+Compose in place of systemd).
+
 - Bar: crosses repositories (node, crawler and the suite podcast search). An
   agent can make the opposite choice by mistake: accept each podcast, or use
   `v4v_payment` for podcasts.
@@ -118,8 +122,8 @@ PI content (ADR 0081).
    the start of each pass, the crawler fetches the list. The list is an OPML
    file. Each `outline` with an `xmlUrl` gives one URL. The operator sets the
    URL of "Small Group Scoop Shows" (Context) in the environment file of the
-   crawl unit.
-2. The crawler sends the URL set with `PUT /v1/admission/podcast` (ADR 0110
+   list service (item 6).
+2. The crawler sends the URL set with `PUT /ingest/admission/podcast` (ADR 0110
    §3.5). Then it crawls each URL of the set. The node keeps the list. The
    crawler keeps no list state.
 3. A list read that fails, that does not parse, or that gives no URL stops the
@@ -132,10 +136,17 @@ PI content (ADR 0081).
 5. The follow walk does not change. It follows no remote item of a podcast
    feed. It follows the `itunes:new-feed-url` of a podcast feed, and the URL
    lookup of ADR 0088 keeps the moved feed admitted (ADR 0110 §3.3).
-6. The schedule is one pass each hour, with a timer of its own. The node gets
-   a new episode at the first pass that ends after the publication, when the
-   fetch of the feed succeeds. A podping filter for listed feeds is out of
-   scope.
+6. The node and the crawlers operate in Docker Compose
+   (`docker-compose.yml`). Today the crawler services have no schedule. The
+   list mode gets the flag `--every SECONDS`: after a pass, the crawler waits
+   that time and starts the next pass. A new Compose service
+   `crawler-list-podcast` runs the list mode with `--every 3600` and
+   `restart: unless-stopped`, as the service `gossip` runs. Its environment
+   file is `packaging/env/crawler-list-podcast.compose.env`, with an
+   `.example` file beside the other crawler files.
+7. The node gets a new episode at the first pass that ends after the
+   publication, when the fetch of the feed succeeds. A podping filter for
+   listed feeds is out of scope.
 
 ### 3. The verifier `podcast_support`
 
@@ -303,8 +314,9 @@ a value block on some episodes only. The operator rule accepts both.
   body.
 - **The suite.** The podcast search of the suite calls the PI routes of our
   node. The orchestrator owns that change and selects the client.
-- **Operator work.** The environment file of the node gets the variables of
-  section 1.1. A second crawl unit runs the list mode.
+- **Operator work.** `packaging/env/primary.compose.env` gets the variables of
+  section 1.1. The operator starts the service `crawler-list-podcast`
+  (section 2.6).
 - **Four listed feeds are refused today.** They have no `podcast:medium`. The
   list change report does not show them, because they stay on the list. The
   log of each refused ingest names the reason.
@@ -325,7 +337,7 @@ Mechanical. Each criterion is a test:
   `value_time_splits` row and writes `podcast` and `episode` search rows. The
   episode gives no row with `include=publisher`.
 - The crawler parses an OPML list into its URLs and sends them with
-  `PUT /v1/admission/podcast`. It writes the added and the removed URLs of
+  `PUT /ingest/admission/podcast`. It writes the added and the removed URLs of
   the answer. A list read that fails or gives no URL stops the pass and sends
   no set.
 - Each of the four PI routes gives the PI field names of the fixture.
