@@ -46,8 +46,8 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0103](docs/adr/0103-a-marked-publisher-feed-is-a-person.md) is
   Proposed. No code is written.
 - [ADR 0109](docs/adr/0109-a-podcast-node-holds-a-curated-list.md) is
-  Proposed. No code is written. The operator confirms the PI route set and
-  the medium `video`.
+  Proposed. No code is written. The operator answered each design question.
+  The host is open.
 - [ADR 0106](docs/adr/0106-a-feed-changes-its-guid-in-place.md): no release
   holds it. After the deploy, the next submission of each source URL with a
   new GUID changes its record in place.

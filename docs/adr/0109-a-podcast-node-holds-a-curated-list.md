@@ -23,6 +23,16 @@ version of this record. The same note records the answers (commit
   proposes the routes. The operator confirms the route set.
 - The host is open (section 10).
 
+On 2026-11-27 the operator answered the three questions of the second version
+(commit `16528e5` of the same note):
+
+- The scope is audio only. The node refuses a feed with `podcast:medium`
+  `video`. A video version of an episode comes through
+  `podcast:alternateEnclosure` (section 7.6).
+- The operator confirmed the PI routes and the two added item fields of
+  section 7.
+- The node gives no PI feed `id`. Clients use the feed GUID.
+
 This record gives the stophammer design for that instance. Section 10 gives
 the open points.
 
@@ -104,8 +114,7 @@ On 2026-11-27 this session read the file and the 19 feeds that it lists:
 | `podcast`, with a value block only on items and live items | 1 |
 
 A feed with no `podcast:guid` is invalid (ADR 0074). Thus 16 feeds pass the
-rules of this record, and the `video` feed passes only if the operator adds
-`video` to the scope (section 10 item 1). 12 of the 19 feeds have a
+rules of this record. The node refuses the `video` feed (section 1.2). 12 of the 19 feeds have a
 `podcast:valueTimeSplit` in one or more items.
 
 PI identifies a feed with an integer `id`. The table `feeds` has no integer
@@ -124,8 +133,8 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    `NODE_SCOPE` operates as it does today.
 2. A node of scope `music` holds the mediums `music`, `publisher` and
    `musicL`. A node of scope `podcast` holds only podcasts: a feed with no
-   `podcast:medium`, or with the value `podcast`. Section 10 item 1 asks if
-   the scope also holds `video`.
+   `podcast:medium`, or with the value `podcast`. The scope is audio only: the
+   node refuses a feed with `podcast:medium` `video`.
 3. One node never holds the two scopes. A link from an episode to a song is a
    GUID reference from the podcast node to the music node. The suite follows
    it.
@@ -270,7 +279,8 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
 
 ### 7. The podcast node copies four PI routes
 
-This section is an operator choice to confirm (section 10 item 2).
+The operator confirmed the route set and the added item fields on
+2026-11-27.
 
 1. A node of scope `podcast` serves four routes under `/api/1.0/`, with the
    parameter names and the response shapes of the PI documentation
@@ -293,8 +303,8 @@ This section is an operator choice to confirm (section 10 item 2).
    base URL. The node accepts and ignores `aponly`, `similar` and `pretty`.
 4. The node omits each PI field that it does not hold. Examples are `id`,
    `feedId`, `itunesId`, `categories`, `value.model.suggested`, the
-   `query.id` of `podcasts/byguid` and the crawl times. Section 10 item 3
-   gives the alternative for `id`.
+   `query.id` of `podcasts/byguid` and the crawl times. A client identifies a
+   feed by `podcastGuid`.
 5. The main field sources:
 
    | PI field | Node value |
@@ -308,7 +318,7 @@ This section is an operator choice to confirm (section 10 item 2).
    | `enclosureUrl`, `enclosureType`, `enclosureLength` | the primary enclosure |
    | `transcriptUrl` | the first transcript of the item |
 
-6. Each item also gives two fields that PI does not document. A PI client
+6. Each item also gives three fields that PI does not document. A PI client
    ignores them.
    - `valueTimeSplits` gives each `value_time_splits` row of the item, with
      `remoteFeedGuid` and `remoteItemGuid`. This field carries the link from
@@ -316,6 +326,17 @@ This section is an operator choice to confirm (section 10 item 2).
    - `funding` gives the first funding link of the item, in the shape of the
      feed field. Thus a podcast that qualifies through an item funding tag
      (section 6.2) shows that tag.
+   - `alternateEnclosures` gives each `source_item_enclosures` row of the
+     item with `is_primary` false, in its stored sequence: `url`, `type`,
+     `length`, `rel` and `title`. A video version of an audio episode comes
+     through this field.
+
+     The node keeps these rows today. The parser reads each
+     `podcast:alternateEnclosure` (`stophammer-parser/src/engine.rs:1330`).
+     The node stores it with the source `podcast_alternate_enclosure`
+     (`src/api.rs:1435`). `GET /v1/tracks/{guid}?include=source_enclosures`
+     already gives the rows. The field needs no parser change and no refill
+     pass.
 7. Each route keeps the envelope of its PI route. `status` is the text
    `true`. `search/byterm` gives `feeds`, `count` and `query` as text. The two
    `podcasts` routes give `feed` and `query` as an object.
@@ -361,19 +382,16 @@ When the operator accepts this record, ADR 0034 and ADR 0038 each get a
 
 ### 10. Open points
 
-1. **The medium `video`.** One feed of the list ("Hyper SpaceOut") has
-   `podcast:medium` `video`. Section 1.2 refuses it. Recommendation: add
-   `video` to the scope `podcast`, because the operator put the show on the
-   list. The verifier `enclosure_type` only gives a warning for a video
-   enclosure.
-2. **The PI route set (section 7).** The operator confirms the four routes,
-   the replacement of `episodes/byfeedid` by `episodes/bypodcastguid`, and the
-   two added item fields `valueTimeSplits` and `funding`.
-3. **The PI `id`.** Recommendation: omit it. The alternative is a stable
-   integer from a hash of `feed_guid`, the same on each node. With that
-   alternative, the node can also serve `episodes/byfeedid`. A client can
-   then send that value to PI by mistake, where it names a different feed.
-4. **The host.** The operator decides it later: a separate endpoint on the
+1. **The attributes of an alternate enclosure.** The node keeps the URL, the
+   type, the length, `rel` and `title`. It keeps only the first `http` or
+   `https` `podcast:source` as the URL. It does not keep the attributes
+   `default`, `bitrate`, `height`, `lang` and `codecs`, or the other sources.
+
+   The type is sufficient to find a video version. To give `height` or
+   `bitrate`, the node needs new columns, a parser field, a migration and a
+   refill pass (ADR 0077). Recommendation: no change now. A client request
+   for one of these attributes is the trigger for a separate record.
+2. **The host.** The operator decides it later: a separate endpoint on the
    same domain, or a separate subdomain. The code tasks do not need the
    answer.
 
@@ -446,7 +464,7 @@ Mechanical. Each criterion is a test:
 - With `NODE_SCOPE=podcast`, the default chain is the podcast chain of
   section 6.4. A `VERIFIER_CHAIN` that names `medium_music` stops the start.
 - `medium_podcast` accepts a feed with no medium and a feed with `podcast`. It
-  refuses `music`, `publisher` and `musicL`.
+  refuses `music`, `publisher`, `musicL` and `video`.
 - `podcast_support` accepts four feeds. Each feed has only one of these: a
   channel value block, an item value block, a channel funding link or an item
   funding link. It refuses a feed with none of
@@ -469,9 +487,11 @@ Mechanical. Each criterion is a test:
   the fixture. `podcasts/byguid` and `podcasts/byfeedurl` give the same feed.
   A request with PI auth headers gets the same answer. On a music node, each
   route gives 404.
-- `episodes/bypodcastguid` gives `valueTimeSplits` for an item with a split,
-  and `funding` for an item with a funding link. With `max=1000`, it gives
-  each item of a feed with more than 100 items. An unknown GUID gives
+- `episodes/bypodcastguid` gives three added item fields: `valueTimeSplits`
+  for a split, `funding` for a funding link and `alternateEnclosures` for an
+  alternate enclosure.
+- `episodes/bypodcastguid` with `max=1000` gives each item of a feed with
+  more than 100 items. An unknown GUID gives
   `count` 0.
 - `search/byterm` with `val=lightning` omits a feed that has only a funding
   link.
