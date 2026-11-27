@@ -91,7 +91,9 @@ the node refuses these feeds. Thus 12 feeds pass. The four feeds with no
 medium are Accidentally Interesting, Bowl After Bowl, Millennial Media
 Offensive and Rare Encounter. They pass when their publishers add
 `podcast:medium` `podcast`. The counts of the medium are from a second read on
-2026-11-27. 12 of the 19 feeds have a `podcast:valueTimeSplit` in one or more
+2026-11-27.
+
+12 of the 19 feeds have a `podcast:valueTimeSplit` in one or more
 items.
 
 PI identifies a feed with an integer `id`. The table `feeds` has no integer
