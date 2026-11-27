@@ -23,7 +23,8 @@ The operator chose these points in the same session:
 
 The orchestrator examined the first version for gaps (musicindex-research
 `research_notes/aggregation/stophammer-adr-0110-gap-check.md`, commit
-`10fa897`). This version corrects the gaps G1 to G13 of that note.
+`10fa897`). This version corrects the gaps G1 to G13 of that note, and the gaps N1 and N2
+of the review of commit `cc1a73a`.
 
 Date: 2026-11-27
 
@@ -149,6 +150,12 @@ refuses a feed with no medium today (`medium_music`).
    `/node/info` (section 7) and stores them. Today the node reads
    `/node/info` only when `PRIMARY_PUBKEY` is not set (`src/main.rs:271`).
    The group read does not depend on `PRIMARY_PUBKEY`.
+
+   When the read fails and a stored set exists, the node uses the stored set
+   and logs a warning. Thus a community node with `PRIMARY_PUBKEY` still
+   starts when the primary is not available, as today. When the read fails at
+   the first start, no stored set exists, and the node does not start. The
+   error names this section.
 5. The apply of an event does not depend on the stored group set. A community
    node applies each `FeedUpserted` and `TrackUpserted` of its primary. When
    the primary adds a group, the community node stores the rows of the new
@@ -310,6 +317,10 @@ refuses a feed with no medium today (`medium_music`).
 4. `prior_medium_gate_skip` does not skip a URL whose medium is in a group
    with the admission `open`. A refusal reason with the prefix
    `[medium_group]` causes a skip only for a medium in no `open` group.
+   The skip memory keeps rows with the earlier prefix `[medium_music]`
+   (`stophammer-crawler/src/feed_skip.rs:59`). The rule reads the two
+   prefixes in the same way. A task does not delete the match of the earlier
+   prefix.
 5. The modes `crawl` and `ndjson` do not change. The node refuses a feed that
    the admission rule does not accept.
 6. The list mode of a group with the admission `list` reads the list, sends it
@@ -425,6 +436,9 @@ Mechanical. Each criterion is a test:
 - A community node applies a podcast `FeedUpserted` and writes
   `medium_group` `podcast`. It reads `mediums` from its primary also when
   `PRIMARY_PUBKEY` is set.
+- A community node with a stored group set starts with a warning when the
+  read of `/node/info` fails. At the first start, with no stored set, a failed
+  read stops the start.
 - `/node/info` gives `mediums`. A reader of an answer with no `mediums` gets
   the group `music` with `open`. `GET /v1/node/capabilities` gives
   `medium_groups`, and gives `podcast` and `episode` in `entity_types` only on
@@ -432,6 +446,7 @@ Mechanical. Each criterion is a test:
 - The crawler mode `refresh` on a node with `podcast` `list` reads only the
   group `music`. The mode `podcastindex` with a node of only `music` requests
   only `music`, as today. `prior_medium_gate_skip` does not skip a podcast URL
-  on a node with `podcast` `open`.
+  on a node with `podcast` `open`. It skips a `video` URL with a reason of
+  either prefix, `[medium_music]` or `[medium_group]`.
 
 Visual: none.
