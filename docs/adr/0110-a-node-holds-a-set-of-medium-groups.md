@@ -494,9 +494,9 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    - A feed of another group does not name a publisher feed. Thus a
      publisher feed that lists only podcasts is refused (open point 4).
    - The refusal has the fixed reason `[publisher] publisher_not_named`. The
-     crawler does not cache it as the node answer (section 9.9). A music
-     feed can name the publisher feed later, with no change to the publisher
-     feed.
+     crawler does not cache it as the node answer (section 9.9), and it skips
+     the URL for 30 days (section 9.4). A music feed can name the publisher
+     feed later, with no change to the publisher feed.
 
    On the backup, a held music feed names 1,768 of the 1,819 publisher feeds.
    The other 51 retire under section 10. 26 of them are the feeds of item 9.
@@ -584,9 +584,19 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    (item 6). The comparison reader of `podcastindex`
    (`modes/podcastindex.rs:707`) uses the same paths.
 4. `prior_medium_gate_skip` does not skip a URL whose medium is in a group
-   with the admission `open`, and it does not skip a publisher feed. A
-   refusal for a medium in no `open` group causes a skip. The rule reads the
+   with the admission `open`. It skips a publisher feed only for the
+   refusal of the next paragraph. A refusal for a medium in no `open` group
+   causes a skip. The rule reads the
    prefixes `[medium_music]` and `[medium_group]` in the same way.
+
+   A refusal `[publisher] publisher_not_named` (section 7.2a) causes a skip
+   of 30 days. This also applies to a publisher feed that lists only
+   podcasts (open point 4). Without the skip, `gossip` and `import` send the
+   full body of each refused publisher feed at each crawl and each podping.
+   A follow from the publisher reference of a music feed
+   (`follow.rs:167`) does not read this skip. Thus a music feed that names
+   the publisher feed later gives its admission at the next crawl of the
+   music feed. Today each follow reads the skip list (`gossip.rs:759`).
 
    A refusal for an absent medium (section 1.4) causes a skip of 30 days.
    After that time, the next candidate crawls the feed again. Thus a
@@ -606,9 +616,12 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
 8. The crawler skips a URL for seven days after each node `413`, also for a
    feed with a medium. This changes the rule of `feed_skip.rs:31-40`, which
    applies only to a feed with no medium.
-9. The crawler adds `publisher_not_named` (section 7.2a) to
-   `UNCACHED_NODE_REASONS` (`stophammer-crawler/src/crawl.rs:980`). After a `304`, the crawler then
-   sends the kept body again. A refusal that section 10.2 counts for a held
+9. The crawler adds the full reason text `[publisher] publisher_not_named`
+   (section 7.2a) to `UNCACHED_NODE_REASONS`
+   (`stophammer-crawler/src/crawl.rs:980`). The function
+   `is_uncached_node_answer` compares the full text (`crawl.rs:991-996`), so
+   the value `publisher_not_named` alone does not match. After a `304`, the
+   crawler then sends the kept body again. A refusal that section 10.2 counts for a held
    feed does not need an entry. Section 10.5 gives the same result while the
    retire waits.
 
@@ -842,6 +855,8 @@ the revisions (`f046171` and `b546e1e`):
 | G11 | Section 7.2a compares the stored publisher references, not the resolver. |
 | G12 | Section 9.9. |
 | G13 | Consequences. |
+| H1 | Section 9.9 lists the full reason text, and the test uses the text of the node. |
+| H2 | Section 9.4: a skip of 30 days, with no skip for a follow from a music feed. The 30 days are the recommended value, and the operator can change them. |
 | G7 | The default chain of section 7.2 is `feed_guid`. |
 | G8 | Consequences. |
 | G9 | The operator read of section 3.9. |
@@ -925,16 +940,21 @@ Mechanical. Each criterion is a test:
 - The crawler mode `refresh` on a node with `podcast` `list` reads `/v1` and
   `GET /node/publisher-feeds`. It finds a publisher feed with no held target.
   `prior_medium_gate_skip` does not skip a podcast URL on a node with
-  `podcast` `open`, or a publisher feed. It skips a `video` URL with a reason
+  `podcast` `open`, or a publisher feed that the node did not refuse with
+  `[publisher] publisher_not_named`. It skips a `video` URL with a reason
   of either prefix. It skips a URL refused for an absent medium for 30 days,
   and not after.
 - The crawler follows a publisher item with no attribute, and does not follow
   an item with the attribute `podcast` on a node with `podcast` `list`.
 - The crawler skips a URL for seven days after a node `413` for a feed with a
   medium. After its first start with this release, the crawler sends the kept
-  body after a `304` for a URL whose cached answer was `rejected`. The
-  crawler does not cache `publisher_not_named`, and it sends the kept body
-  after a `304`. After a counted refusal, the crawler sends its kept body after a
-  `304`, and no skip applies until the next node answer.
+  body after a `304` for a URL whose cached answer was `rejected`.
+- The crawler does not cache the node answer `[publisher] publisher_not_named`,
+  and it sends the kept body after a `304`. The test uses the full reason
+  text of the node answer. After this answer, `gossip` and `import` skip the
+  URL for 30 days. A follow from the publisher reference of a music feed
+  fetches the URL in that time.
+- After a counted refusal, the crawler sends its kept body after a `304`, and
+  no skip applies until the next node answer.
 
 Visual: none.
