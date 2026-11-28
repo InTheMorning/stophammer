@@ -132,6 +132,81 @@ fn track_payload(guid: &str) -> Value {
     })
 }
 
+fn ingest_body(mut payload: Value, track_count: usize, padding_bytes: usize) -> Vec<u8> {
+    let group_offset = if payload["feed_data"]["raw_medium"] == "podcast" {
+        100_000
+    } else {
+        200_000
+    };
+    payload["content_hash"] = json!(format!("limits-{track_count}-{padding_bytes}"));
+    payload["feed_data"]["feed_guid"] = json!(format!(
+        "00000000-0000-0000-0000-{:012}",
+        group_offset + track_count
+    ));
+    payload["feed_data"]["tracks"] = Value::Array(
+        (0..track_count)
+            .map(|index| track_payload(&format!("track-{index}")))
+            .collect(),
+    );
+    payload["padding"] = Value::String("x".repeat(padding_bytes));
+    serde_json::to_vec(&payload).expect("serialize")
+}
+
+#[tokio::test]
+async fn the_podcast_group_has_its_limits() {
+    let state = state(true);
+
+    let accepted_podcast_body = ingest_body(feed_payload(Some("podcast")), 501, 3 * 1024 * 1024);
+    let (status, _) = send_body(
+        Arc::clone(&state),
+        http::Method::POST,
+        "/ingest/feed",
+        accepted_podcast_body,
+    )
+    .await;
+    assert_eq!(status, http::StatusCode::OK);
+
+    let oversized_podcast_item_count = ingest_body(feed_payload(Some("podcast")), 5_001, 0);
+    let (status, _) = send_body(
+        Arc::clone(&state),
+        http::Method::POST,
+        "/ingest/feed",
+        oversized_podcast_item_count,
+    )
+    .await;
+    assert_eq!(status, http::StatusCode::BAD_REQUEST);
+
+    let oversized_podcast = ingest_body(feed_payload(Some("podcast")), 0, 16 * 1024 * 1024);
+    let (status, _) = send_body(
+        Arc::clone(&state),
+        http::Method::POST,
+        "/ingest/feed",
+        oversized_podcast,
+    )
+    .await;
+    assert_eq!(status, http::StatusCode::PAYLOAD_TOO_LARGE);
+
+    let oversized_music = ingest_body(music_payload(), 0, 2 * 1024 * 1024);
+    let (status, _) = send_body(
+        Arc::clone(&state),
+        http::Method::POST,
+        "/ingest/feed",
+        oversized_music,
+    )
+    .await;
+    assert_eq!(status, http::StatusCode::PAYLOAD_TOO_LARGE);
+
+    let music_with_501_items = ingest_body(music_payload(), 501, 0);
+    let (status, _) = send_body(
+        state,
+        http::Method::POST,
+        "/ingest/feed",
+        music_with_501_items,
+    )
+    .await;
+    assert_eq!(status, http::StatusCode::BAD_REQUEST);
+}
+
 fn row_count(conn: &Connection, sql: &str) -> i64 {
     conn.query_row(sql, [], |row| row.get(0))
         .expect("count rows")

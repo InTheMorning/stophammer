@@ -29,7 +29,7 @@ pub struct IngestLimits {
     pub items: usize,
 }
 
-/// Ingest limits for each group. Task 011 changes only the podcast row.
+/// Ingest limits for each group. The podcast row supports long feeds (ADR 0112 section 1).
 pub const GROUP_INGEST_LIMITS: [(MediumGroup, IngestLimits); 2] = [
     (
         MediumGroup::Music,
@@ -41,8 +41,8 @@ pub const GROUP_INGEST_LIMITS: [(MediumGroup, IngestLimits); 2] = [
     (
         MediumGroup::Podcast,
         IngestLimits {
-            body_bytes: 2 * 1024 * 1024,
-            items: 500,
+            body_bytes: 16 * 1024 * 1024,
+            items: 5_000,
         },
     ),
 ];

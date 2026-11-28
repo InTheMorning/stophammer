@@ -112,10 +112,12 @@ Crawler submission endpoint. Validates the feed through the verifier chain and, 
 
 - **Authentication:** Crawl token (in request body as `crawl_token`)
 - **Available on:** Primary only
-- **Max body size:** 2 MiB
-- **Max tracks per request:** 500
+- **Max body size:** 2 MiB for the music group, 16 MiB for the podcast group
+- **Max tracks per request:** 500 for the music group, 5,000 for the podcast group
 
-The node selects a verifier chain and limits from the group of `podcast:medium`.
+The limits of each group are constant (ADR 0112 §1). The route accepts the
+largest limit of the groups that the node holds. Then the node applies the
+limit of the feed group. The node selects a verifier chain and limits from the group of `podcast:medium`.
 The node refuses a feed with no group, or a group that it does not hold.
 Each such reason starts with `[medium_group]` and cites ADR 0110.
 The publisher feed has no group. A held music feed must name it by GUID or
@@ -124,7 +126,7 @@ source URL. Otherwise, the node refuses it with
 uses `VERIFIER_CHAIN_PUBLISHER` for publisher feeds. Its default is
 `feed_guid`. A publisher feed can have at most 1,000 remote items. A larger
 list gives status 400 with a reason that starts with `[publisher]`. A body
-over 2 MiB gives status 413.
+over the limit of its group gives status 413.
 
 **Request body:**
 
