@@ -11,7 +11,9 @@ static GLOBAL: MiMalloc = MiMalloc;
 
 use std::process::ExitCode;
 
-use stophammer::{api, blocks, community, db, db_pool, live, query, signing, tls, verify};
+use stophammer::{
+    api, blocks, community, db, db_pool, live, node_mediums, query, signing, tls, verify,
+};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -169,6 +171,21 @@ async fn run_primary(
     }
     let chain = verify::build_chain(&verify::ChainSpec::from_env(), crawl_token);
 
+    // ADR 0110 sections 2 and 4: read the group set, check it against the
+    // stored set and store it. The node does not start on a wrong value.
+    let node_mediums = node_mediums::NodeMediums::from_env().map_err(startup_error)?;
+    {
+        let mut conn = db
+            .writer()
+            .lock()
+            .map_err(|_poison| startup_error("db mutex poisoned at startup"))?;
+        node_mediums::check_and_store(&mut conn, &node_mediums).map_err(startup_error)?;
+    }
+    tracing::info!(
+        mediums = ?node_mediums.to_node_mediums(),
+        "medium groups of this node"
+    );
+
     // Seed push_subscribers from DB at startup.
     // Issue-WAL-POOL — 2026-03-14: use writer for startup reads (pool not yet shared)
     let push_subscribers = {
@@ -234,12 +251,33 @@ async fn run_primary(
 
 // ── Community mode ───────────────────────────────────────────────────────────
 
+/// Reads the groups of the primary and stores them (ADR 0110 section 2.3).
+async fn read_primary_mediums(primary_url: &str, db: &db_pool::DbPool) -> Result<(), StartupError> {
+    let client = reqwest::Client::builder()
+        .user_agent(stophammer::USER_AGENT)
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .map_err(|err| startup_error(format!("failed to build mediums client: {err}")))?;
+    let mediums = community::sync_primary_mediums(&client, primary_url, 10, db)
+        .await
+        .map_err(startup_error)?;
+    tracing::info!(?mediums, "medium groups of the primary");
+    Ok(())
+}
+
 async fn run_community(
     db: db_pool::DbPool,
     signer: signing::NodeSigner,
     pubkey: String,
     bind_addr: String,
 ) -> Result<(), StartupError> {
+    // ADR 0110 section 2.3: a community node copies the groups of its primary.
+    if std::env::var_os("NODE_MEDIUMS").is_some() {
+        return Err(startup_error(
+            "ADR 0110 §2.3: NODE_MEDIUMS is set on a community node. A community node \
+             reads the groups of its primary. Remove NODE_MEDIUMS.",
+        ));
+    }
     let signer = std::sync::Arc::new(signer);
     let primary_url = std::env::var("PRIMARY_URL").map_err(|err| {
         startup_error(format!(
@@ -290,6 +328,10 @@ async fn run_community(
                 ))
             })?
     };
+
+    // ADR 0110 section 2.3: read the groups of the primary before the first
+    // apply. This read does not depend on PRIMARY_PUBKEY.
+    read_primary_mediums(&primary_url, &db).await?;
 
     // Issue-SSE-PUBLISH — 2026-03-14: share a single SSE registry between the
     // readonly router and the community push handler so pushed events are

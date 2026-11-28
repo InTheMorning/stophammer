@@ -40,13 +40,22 @@ CREATE TABLE IF NOT EXISTS feeds (
     podcast_locked INTEGER,
     locked_owner TEXT,
     title_sort TEXT,
-    feed_host TEXT
+    feed_host TEXT,
+    medium_group TEXT
 ) STRICT;
 
 CREATE INDEX IF NOT EXISTS idx_feeds_newest ON feeds(newest_item_at DESC);
 CREATE INDEX IF NOT EXISTS idx_feeds_title  ON feeds(title_lower);
 CREATE INDEX IF NOT EXISTS idx_feeds_title_guid ON feeds(title_lower, feed_guid);
 CREATE INDEX IF NOT EXISTS idx_feeds_title_sort_guid ON feeds(title_sort, feed_guid);
+CREATE INDEX IF NOT EXISTS idx_feeds_medium_group ON feeds(medium_group);
+
+-- ADR 0110 §2: the group set of the node, in the sequence of NODE_MEDIUMS.
+CREATE TABLE IF NOT EXISTS node_medium_groups (
+    position     INTEGER PRIMARY KEY,
+    medium_group TEXT NOT NULL UNIQUE,
+    admission    TEXT NOT NULL
+) STRICT;
 
 CREATE TABLE IF NOT EXISTS tracks (
     track_guid       TEXT NOT NULL,

@@ -357,6 +357,7 @@
     "properties": [
       "built_at",
       "git_revision",
+      "mediums",
       "node_pubkey",
       "version"
     ]

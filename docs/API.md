@@ -42,7 +42,11 @@ Returns this node's ed25519 public key, git revision, and assembly time.
 {
   "node_pubkey": "0805c402f021e6e0dfbb6b2f5d34628f7b166b075a0170e6e5e293c50b3b55e2",
   "git_revision": "a1b2c3d-dirty",
-  "built_at": "2026-09-25T10:30:45Z"
+  "built_at": "2026-09-25T10:30:45Z",
+  "mediums": [
+    { "group": "music", "admission": "open" },
+    { "group": "podcast", "admission": "list" }
+  ]
 }
 ```
 
@@ -51,6 +55,7 @@ Returns this node's ed25519 public key, git revision, and assembly time.
 | `node_pubkey` | string | Hex-encoded ed25519 public key of this node |
 | `git_revision` | string \| null | Short git commit hash, with `-dirty` suffix if the working tree has changes. Null if the node was not assembled by `deploy.sh`. |
 | `built_at` | string \| null | ISO-8601 UTC timestamp of assembly. Null if the node was not assembled by `deploy.sh`. |
+| `mediums` | array | The medium groups of the node, in the sequence of `NODE_MEDIUMS` ([ADR 0110](adr/0110-a-node-holds-a-set-of-medium-groups.md) section 8.1). Each entry has `group` and `admission` (`open` or `list`). A community node gives the groups of its primary. A reader takes an absent field as `music` with `open`. |
 
 | Code | Meaning |
 |------|---------|

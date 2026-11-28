@@ -321,6 +321,52 @@ impl ChainSpec {
     }
 }
 
+impl ChainSpec {
+    /// The verifier names that [`build_chain`] knows.
+    ///
+    /// `crawl_token` is not in the list (ADR 0051 section 4).
+    pub const KNOWN_VERIFIERS: [&'static str; 6] = [
+        "content_hash",
+        "medium_music",
+        "feed_guid",
+        "v4v_payment",
+        "payment_route_sum",
+        "enclosure_type",
+    ];
+
+    /// Reads the chain text of one medium group (ADR 0110 section 4.4).
+    ///
+    /// Splits the text on commas, trims each name and drops an empty name.
+    /// [`Self::from_env`] has the same split. This function gives an error
+    /// where [`build_chain`] would panic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message that names ADR 0110 section 4.6 when the text holds
+    /// no name, or a name that is not in [`Self::KNOWN_VERIFIERS`].
+    pub fn parse_checked(text: &str) -> Result<Self, String> {
+        let names: Vec<String> = text
+            .split(',')
+            .map(|name| name.trim().to_string())
+            .filter(|name| !name.is_empty())
+            .collect();
+        if names.is_empty() {
+            return Err("ADR 0110 §4.6: a verifier chain names no verifier".to_string());
+        }
+        if let Some(unknown) = names
+            .iter()
+            .find(|name| !Self::KNOWN_VERIFIERS.contains(&name.as_str()))
+        {
+            return Err(format!(
+                "ADR 0110 §4.6: the verifier chain names the unknown verifier '{unknown}'. \
+                 Valid verifiers are: {}",
+                Self::KNOWN_VERIFIERS.join(", ")
+            ));
+        }
+        Ok(Self { names })
+    }
+}
+
 // ── Registry ───────────────────────────────────────────────────────────────
 
 /// Assembles a [`VerifierChain`] from a [`ChainSpec`].

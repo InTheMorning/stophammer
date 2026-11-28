@@ -24,7 +24,9 @@ use axum::{
     routing::post,
 };
 
-use crate::{apply, db, db_pool, signing, sync};
+use stophammer_parser::medium_group::{NodeMedium, node_mediums_or_default};
+
+use crate::{apply, db, db_pool, node_mediums, signing, sync};
 
 /// Seconds between two iterations of the fallback poll loop when
 /// `POLL_INTERVAL_SECS` is unset or not a number (ADR 0016).
@@ -355,17 +357,38 @@ pub async fn fetch_primary_pubkey(
     primary_url: &str,
     max_attempts: u32,
 ) -> Option<String> {
-    #[derive(serde::Deserialize)]
-    struct NodeInfo {
-        node_pubkey: String,
+    let info = fetch_primary_node_info(client, primary_url, max_attempts).await;
+    if info.is_none() {
+        tracing::warn!(
+            url = %format!("{primary_url}/node/info"),
+            "community: could not fetch primary pubkey; using configured value"
+        );
     }
+    info.map(|info| info.node_pubkey)
+}
 
+/// The fields of `GET /node/info` that a community node reads.
+#[derive(serde::Deserialize)]
+struct PrimaryNodeInfo {
+    node_pubkey: String,
+    /// ADR 0110 section 8.1. A primary of an earlier release gives no field.
+    #[serde(default)]
+    mediums: Option<Vec<NodeMedium>>,
+}
+
+/// Reads `GET {primary_url}/node/info` with the retry of
+/// [`fetch_primary_pubkey`].
+async fn fetch_primary_node_info(
+    client: &reqwest::Client,
+    primary_url: &str,
+    max_attempts: u32,
+) -> Option<PrimaryNodeInfo> {
     let url = format!("{primary_url}/node/info");
     for attempt in 1..=max_attempts {
         match client.get(&url).send().await {
             Ok(resp) if resp.status().is_success() => {
-                if let Ok(info) = resp.json::<NodeInfo>().await {
-                    return Some(info.node_pubkey);
+                if let Ok(info) = resp.json::<PrimaryNodeInfo>().await {
+                    return Some(info);
                 }
             }
             _ => {}
@@ -379,8 +402,49 @@ pub async fn fetch_primary_pubkey(
             tokio::time::sleep(Duration::from_secs(RETRY_BACKOFF_SECS)).await;
         }
     }
-    tracing::warn!(url = %url, "community: could not fetch primary pubkey; using configured value");
     None
+}
+
+/// Reads the groups of the primary and stores them (ADR 0110 section 2.3).
+///
+/// `primary_url` is the base URL of the primary. An answer with no `mediums`
+/// gives the default of ADR 0110 section 8.2. When the read fails and a set is
+/// stored, this function logs a warning and gives the stored set.
+///
+/// # Errors
+///
+/// Returns a message that names ADR 0110 section 2.3 when the read fails and
+/// no set is stored, or when the database fails.
+pub async fn sync_primary_mediums(
+    client: &reqwest::Client,
+    primary_url: &str,
+    max_attempts: u32,
+    db: &db_pool::DbPool,
+) -> Result<Vec<NodeMedium>, String> {
+    let fetched = fetch_primary_node_info(client, primary_url, max_attempts).await;
+    let mut conn = db
+        .writer()
+        .lock()
+        .map_err(|_poison| "db mutex poisoned at startup".to_string())?;
+    if let Some(info) = fetched {
+        let mediums = node_mediums_or_default(info.mediums);
+        node_mediums::store(&mut conn, &mediums)
+            .map_err(|err| format!("cannot store the groups of the primary: {err}"))?;
+        return Ok(mediums);
+    }
+    let stored = node_mediums::read_stored(&conn)
+        .map_err(|err| format!("cannot read the stored groups: {err}"))?;
+    if stored.is_empty() {
+        return Err(format!(
+            "ADR 0110 §2.3: cannot read the groups of the primary at {primary_url}/node/info, \
+             and no set is stored. Start the primary, then start this node."
+        ));
+    }
+    tracing::warn!(
+        url = %format!("{primary_url}/node/info"),
+        "ADR 0110 §2.3: could not read the groups of the primary; using the stored set"
+    );
+    Ok(stored)
 }
 
 // ── register_with_primary ────────────────────────────────────────────────────

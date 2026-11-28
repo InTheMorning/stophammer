@@ -77,7 +77,7 @@ fn spec_value(mode: DocMode) -> Value {
         json!({
             "get": operation(
                 "Node public key and build values",
-                "Returns this node's ed25519 public key and its build values: `version`, `git_revision` and `built_at` (musicindex ADR 0083 R-VERSION-3). An unknown value is null.",
+                "Returns this node's ed25519 public key and its build values: `version`, `git_revision` and `built_at` (musicindex ADR 0083 R-VERSION-3). An unknown value is null. `mediums` lists the medium groups of the node in the sequence of `NODE_MEDIUMS`, each with its `admission` value (ADR 0110 section 8.1). A reader takes an absent `mediums` as `music` with `open`.",
                 "Core",
                 vec![],
                 None,

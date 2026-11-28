@@ -2568,12 +2568,14 @@ dependencies = [
 
 [[package]]
 name = "stophammer-parser"
-version = "0.21.1"
-source = "git+https://github.com/InTheMorning/stophammer-parser?rev=7bd898a36eea2aeabfa17b2a8a2e9f192af5472c#7bd898a36eea2aeabfa17b2a8a2e9f192af5472c"
+version = "0.23.0"
+source = "git+https://github.com/InTheMorning/stophammer-parser?rev=0ccee57a7a313d2926723f9d781cd8a9292b1cb2#0ccee57a7a313d2926723f9d781cd8a9292b1cb2"
 dependencies = [
  "chrono",
  "regex",
  "roxmltree 0.21.2",
+ "serde",
+ "serde_json",
  "url",
 ]
 

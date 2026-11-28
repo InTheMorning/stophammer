@@ -55,7 +55,7 @@ musicindex-build-info = { git = "https://github.com/InTheMorning/musicindex-lib"
 musicindex-fetch-guard = { git = "https://github.com/InTheMorning/musicindex-lib", rev = "24d832abdcb050dba71d97a56e53bcac8e346a31", default-features = false }
 # musicindex ADR 0093 R-FEED-1 items 2 to 4 and ADR 0054 §4 and §4a: the parser
 # owns the read rules of a web URL and of a link with no scheme.
-stophammer-parser = { git = "https://github.com/InTheMorning/stophammer-parser", rev = "7bd898a36eea2aeabfa17b2a8a2e9f192af5472c", default-features = false }
+stophammer-parser = { git = "https://github.com/InTheMorning/stophammer-parser", rev = "0ccee57a7a313d2926723f9d781cd8a9292b1cb2", default-features = false, features = ["serde"] }
 
 [build-dependencies]
 musicindex-build-info = { git = "https://github.com/InTheMorning/musicindex-lib", rev = "24d832abdcb050dba71d97a56e53bcac8e346a31" }

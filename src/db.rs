@@ -294,6 +294,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0066_drop_feed_guid_changes.sql"),
     // Migration 67: store channel podcast:podroll entries (ADR 0107).
     include_str!("../migrations/0067_feed_podroll_items.sql"),
+    // Migration 68: keep the medium group of each feed and the group set of
+    // the node (ADR 0110 §2 and §5.2).
+    include_str!("../migrations/0068_medium_groups.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -1142,6 +1145,19 @@ fn ensure_track_title_sort_filled(conn: &mut Connection) -> Result<(), DbError> 
     Ok(())
 }
 
+/// Gives the medium group name that `raw_medium` selects, or `None`.
+///
+/// ADR 0110 §5.2. The value is `None` for a publisher feed, for a medium in
+/// no group and for an absent medium. The map is in `stophammer_parser`
+/// (ADR 0110 §1.5).
+#[must_use]
+pub fn medium_group_of(raw_medium: Option<&str>) -> Option<&'static str> {
+    match stophammer_parser::medium_group::classify(raw_medium) {
+        stophammer_parser::medium_group::MediumClass::Group(group) => Some(group.name()),
+        _ => None,
+    }
+}
+
 /// Gives the host of a feed URL: lower case, with no trailing dot.
 ///
 /// ADR 0080 §5. A URL that does not parse, or that has no host, gives the
@@ -1591,9 +1607,9 @@ pub fn upsert_feed(conn: &Connection, feed: &Feed) -> Result<(), DbError> {
         "INSERT INTO feeds (feed_guid, feed_url, title, title_lower, description, image_url, \
          publisher, language, explicit, itunes_type, release_artist, release_artist_sort, release_date, \
          release_kind, episode_count, newest_item_at, oldest_item_at, created_at, updated_at, raw_medium, \
-         last_build_date, release_artist_source, title_sort, feed_host) \
+         last_build_date, release_artist_source, title_sort, feed_host, medium_group) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, \
-         ?21, ?22, ?23, ?24) \
+         ?21, ?22, ?23, ?24, ?25) \
          ON CONFLICT(feed_guid) DO UPDATE SET \
            feed_url         = excluded.feed_url, \
            title            = excluded.title, \
@@ -1616,7 +1632,8 @@ pub fn upsert_feed(conn: &Connection, feed: &Feed) -> Result<(), DbError> {
            last_build_date  = excluded.last_build_date, \
            release_artist_source = excluded.release_artist_source, \
            title_sort       = excluded.title_sort, \
-           feed_host        = excluded.feed_host",
+           feed_host        = excluded.feed_host, \
+           medium_group     = excluded.medium_group",
         params![
             feed.feed_guid,
             feed.feed_url,
@@ -1649,6 +1666,9 @@ pub fn upsert_feed(conn: &Connection, feed: &Feed) -> Result<(), DbError> {
             // ADR 0080 §5: the host comes from `feed_url` at each write. `Feed`
             // carries no `feed_host` field.
             feed_host_of(&feed.feed_url),
+            // ADR 0110 §5.2: the group comes from `raw_medium` at each write.
+            // `Feed` carries no group field.
+            medium_group_of(feed.raw_medium.as_deref()),
         ],
     )?;
     // A record now holds this GUID, so no link goes from it (ADR 0106 §3).
@@ -7186,9 +7206,9 @@ pub fn ingest_transaction(
         "INSERT INTO feeds (feed_guid, feed_url, title, title_lower, description, image_url, \
          publisher, language, explicit, itunes_type, release_artist, release_artist_sort, release_date, \
          release_kind, episode_count, newest_item_at, oldest_item_at, created_at, updated_at, raw_medium, \
-         last_build_date, release_artist_source, title_sort, feed_host) \
+         last_build_date, release_artist_source, title_sort, feed_host, medium_group) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, \
-         ?21, ?22, ?23, ?24) \
+         ?21, ?22, ?23, ?24, ?25) \
          ON CONFLICT(feed_guid) DO UPDATE SET \
            feed_url         = excluded.feed_url, \
            title            = excluded.title, \
@@ -7211,7 +7231,8 @@ pub fn ingest_transaction(
            last_build_date  = excluded.last_build_date, \
            release_artist_source = excluded.release_artist_source, \
            title_sort       = excluded.title_sort, \
-           feed_host        = excluded.feed_host",
+           feed_host        = excluded.feed_host, \
+           medium_group     = excluded.medium_group",
         params![
             feed.feed_guid,
             feed.feed_url,
@@ -7241,6 +7262,9 @@ pub fn ingest_transaction(
             // ADR 0080 §5: the host comes from `feed_url` at each write. `Feed`
             // carries no `feed_host` field.
             feed_host_of(&feed.feed_url),
+            // ADR 0110 §5.2: the group comes from `raw_medium` at each write.
+            // `Feed` carries no group field.
+            medium_group_of(feed.raw_medium.as_deref()),
         ],
     )?;
 

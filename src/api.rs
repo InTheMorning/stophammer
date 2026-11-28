@@ -4677,16 +4677,27 @@ struct NodeInfoResponse {
     version: Option<String>,
     git_revision: Option<String>,
     built_at: Option<String>,
+    /// The medium groups of the node, in the sequence of `NODE_MEDIUMS`
+    /// (ADR 0110 §8.1). Each entry has `group` and `admission`. A node of an
+    /// earlier release gives no field, and a reader takes `music` with `open`
+    /// (ADR 0110 §8.2). A community node gives the groups of its primary.
+    #[serde(default)]
+    #[schema(value_type = Vec<Object>)]
+    mediums: Vec<stophammer_parser::medium_group::NodeMedium>,
 }
 
-async fn handle_node_info(State(state): State<Arc<AppState>>) -> Json<NodeInfoResponse> {
+async fn handle_node_info(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<NodeInfoResponse>, ApiError> {
     let build = crate::BUILD_INFO;
-    Json(NodeInfoResponse {
+    let mediums = spawn_db(state.db.clone(), crate::node_mediums::read_for_node_info).await?;
+    Ok(Json(NodeInfoResponse {
         node_pubkey: state.node_pubkey_hex.clone(),
         version: Some(build.version.to_string()),
         git_revision: build.git_revision.map(str::to_string),
         built_at: build.built_at.map(str::to_string),
-    })
+        mediums,
+    }))
 }
 
 fn sync_register_node_info_url(node_url: &str) -> Result<String, String> {
