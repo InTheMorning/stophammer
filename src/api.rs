@@ -700,6 +700,8 @@ pub struct AppState {
     pub push_client: reqwest::Client,
     /// In-memory cache of active push peers: pubkey → push URL.
     pub push_subscribers: Arc<RwLock<HashMap<String, String>>>,
+    /// Ordered event queues for peer push delivery.
+    pub push_queue: Arc<PushQueue>,
     /// FG-02 SSE artist follow — 2026-03-13
     /// Registry for SSE per-artist broadcast channels and replay buffers.
     pub sse_registry: Arc<SseRegistry>,
@@ -717,6 +719,70 @@ pub struct AppState {
     // CRIT-02 feature-gate — 2026-03-13
     #[cfg(feature = "test-util")]
     pub skip_ssrf_validation: bool,
+}
+
+/// Keeps one ordered push channel for each community peer.
+#[derive(Debug)]
+pub struct PushQueue {
+    senders: std::sync::Mutex<
+        HashMap<String, tokio::sync::mpsc::UnboundedSender<Arc<Vec<event::Event>>>>,
+    >,
+    concurrency: Arc<tokio::sync::Semaphore>,
+}
+
+impl Default for PushQueue {
+    fn default() -> Self {
+        Self {
+            senders: std::sync::Mutex::default(),
+            concurrency: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_PUSHES)),
+        }
+    }
+}
+
+impl PushQueue {
+    /// Queues one event-log write for each current peer.
+    pub fn enqueue(
+        &self,
+        db: &db_pool::DbPool,
+        client: &reqwest::Client,
+        subscribers: &Arc<RwLock<HashMap<String, String>>>,
+        events: &[event::Event],
+    ) {
+        let peers = if let Ok(guard) = subscribers.read() {
+            guard.keys().cloned().collect::<Vec<_>>()
+        } else {
+            tracing::error!("fanout: push_subscribers RwLock poisoned; skipping fan-out");
+            return;
+        };
+        let events = Arc::new(events.to_vec());
+        for pubkey in peers {
+            let Ok(mut senders) = self.senders.lock() else {
+                tracing::error!(peer = %pubkey, "fanout: push queue lock poisoned");
+                return;
+            };
+            if let Some(sender) = senders.get(&pubkey) {
+                if sender.send(Arc::clone(&events)).is_ok() {
+                    continue;
+                }
+                senders.remove(&pubkey);
+            }
+            let (sender, mut receiver) = tokio::sync::mpsc::unbounded_channel();
+            senders.insert(pubkey.clone(), sender.clone());
+            let db = db.clone();
+            let client = client.clone();
+            let subscribers = Arc::clone(subscribers);
+            let concurrency = Arc::clone(&self.concurrency);
+            tokio::spawn(async move {
+                while let Some(write_events) = receiver.recv().await {
+                    let Ok(_permit) = Arc::clone(&concurrency).acquire_owned().await else {
+                        return;
+                    };
+                    push_peer_batches(&db, &client, &subscribers, &pubkey, &write_events).await;
+                }
+            });
+            let _ = sender.send(Arc::clone(&events));
+        }
+    }
 }
 
 /// Maps the ingest splits of one track to the stored splits (ADR 0073 §2).
@@ -4606,15 +4672,12 @@ async fn handle_ingest_feed(
         publish_events_to_sse(&state.sse_registry, &fanout_events);
         publish_sse_frames(&state.sse_registry, &live_sse_frames);
 
-        let db_fanout = state.db.clone();
-        let client_fanout = state.push_client.clone();
-        let subscribers_fanout = Arc::clone(&state.push_subscribers);
-        tokio::spawn(fan_out_push(
-            db_fanout,
-            client_fanout,
-            subscribers_fanout,
-            fanout_events,
-        ));
+        state.push_queue.enqueue(
+            &state.db,
+            &state.push_client,
+            &state.push_subscribers,
+            &fanout_events,
+        );
     } else if !live_sse_frames.is_empty() {
         publish_sse_frames(&state.sse_registry, &live_sse_frames);
     }
@@ -4732,21 +4795,6 @@ async fn handle_sync_reconcile(
 
 // ── fan_out_push ──────────────────────────────────────────────────────────────
 
-// SP-04 push retry — 2026-03-13
-// Mutex safety compliant — 2026-03-12
-#[allow(
-    clippy::unused_async,
-    reason = "must be async because tokio::spawn requires a Future"
-)]
-async fn fan_out_push(
-    db: db_pool::DbPool,
-    client: reqwest::Client,
-    subscribers: Arc<RwLock<HashMap<String, String>>>,
-    events: Vec<event::Event>,
-) {
-    fan_out_push_inner(db, client, subscribers, events).await;
-}
-
 /// Public entry point for integration tests that need to exercise push fan-out
 /// with retry logic. Not part of the stable API — test-only.
 // SP-04 push retry — 2026-03-13
@@ -4764,7 +4812,19 @@ pub async fn fan_out_push_public(
     subscribers: Arc<RwLock<HashMap<String, String>>>,
     events: Vec<event::Event>,
 ) {
-    fan_out_push_inner(db, client, subscribers, events).await;
+    let peers: Vec<String> = match subscribers.read() {
+        Ok(guard) => guard.keys().cloned().collect(),
+        Err(_) => return,
+    };
+    futures_util::stream::StreamExt::for_each_concurrent(
+        futures_util::stream::iter(peers),
+        MAX_CONCURRENT_PUSHES,
+        |pubkey| {
+            let (db, client, subscribers, events) = (&db, &client, &subscribers, &events);
+            async move { push_peer_batches(db, client, subscribers, &pubkey, events).await }
+        },
+    )
+    .await;
 }
 
 /// Maximum number of push attempts per peer (initial + retries).
@@ -4780,125 +4840,134 @@ const PUSH_EVICTION_THRESHOLD: i64 = db::MAX_PEER_FAILURES;
 /// unbounded in-flight push requests when there are many peers.
 pub const MAX_CONCURRENT_PUSHES: usize = 16;
 
-// SP-04 push retry — 2026-03-13
-// Issue-PUSH-BOUNDS — 2026-03-16: Arc-shared batch, bounded concurrency without
-// detached per-peer task buildup, response-body rejection inspection.
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "values are cloned into spawned tasks; ownership transfer is intentional"
+#[expect(
+    clippy::too_many_lines,
+    reason = "batch splitting and ordered delivery share the peer retry boundary"
 )]
-async fn fan_out_push_inner(
-    db: db_pool::DbPool,
-    client: reqwest::Client,
-    subscribers: Arc<RwLock<HashMap<String, String>>>,
-    events: Vec<event::Event>,
+async fn push_peer_batches(
+    db: &db_pool::DbPool,
+    client: &reqwest::Client,
+    subscribers: &Arc<RwLock<HashMap<String, String>>>,
+    pubkey: &str,
+    events: &[event::Event],
 ) {
-    let peers: Vec<(String, String)> = {
+    // The queue of a peer lives longer than one registration. Read the
+    // current push URL at each write, and stop for a peer that is gone.
+    let push_url = {
         let Ok(guard) = subscribers.read() else {
             tracing::error!("fanout: push_subscribers RwLock poisoned; skipping fan-out");
             return;
         };
-        guard.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+        guard.get(pubkey).cloned()
     };
-
-    // Issue-PUSH-BOUNDS — 2026-03-16: serialize the batch once and share via
-    // Arc<String> to eliminate per-peer cloning of the event vector.
-    let body = sync::PushRequest { events };
-    let Ok(serialized_batch) = serde_json::to_string(&body) else {
-        tracing::error!("fanout: failed to serialize push batch; skipping fan-out");
+    let Some(push_url) = push_url else {
         return;
     };
-    let batch = Arc::new(serialized_batch);
+    let push_url = push_url.as_str();
+    // Issue-SYNC-SSRF — 2026-03-16: re-validate the URL at push time.
+    // Skipped under test-util because wiremock binds to 127.0.0.1.
+    #[cfg(not(feature = "test-util"))]
+    if let Ok(parsed) = url::Url::parse(push_url) {
+        if musicindex_fetch_guard::check_url(&parsed).is_err() {
+            tracing::warn!(peer = %pubkey, url = %push_url, "fanout: skipping peer with unsafe push URL (SSRF blocked)");
+            return;
+        }
+    } else {
+        tracing::warn!(peer = %pubkey, url = %push_url, "fanout: skipping peer with unparseable push URL");
+        return;
+    }
 
-    futures_util::stream::StreamExt::for_each_concurrent(
-        futures_util::stream::iter(peers),
-        MAX_CONCURRENT_PUSHES,
-        move |(pubkey, push_url)| {
-            let client2 = client.clone();
-            let db2 = db.clone();
-            let subs2 = Arc::clone(&subscribers);
-            let batch2 = Arc::clone(&batch);
-
-            async move {
-                // Issue-SYNC-SSRF — 2026-03-16: defense-in-depth re-validation at push time.
-                // Skipped under test-util because wiremock binds to 127.0.0.1.
-                #[cfg(not(feature = "test-util"))]
-                {
-                    if let Ok(parsed) = url::Url::parse(&push_url) {
-                        if musicindex_fetch_guard::check_url(&parsed).is_err() {
-                            tracing::warn!(
-                                peer = %pubkey, url = %push_url,
-                                "fanout: skipping peer with unsafe push URL (SSRF blocked)"
-                            );
-                            return;
-                        }
-                    } else {
-                        tracing::warn!(
-                            peer = %pubkey, url = %push_url,
-                            "fanout: skipping peer with unparseable push URL"
-                        );
-                        return;
-                    }
+    let mut remaining = events.iter().peekable();
+    let mut prev_seq = remaining
+        .peek()
+        .map_or(0, |event| event.seq.saturating_sub(1));
+    while remaining.peek().is_some() {
+        let mut batch = Vec::new();
+        let envelope_len = serde_json::to_vec(&sync::PushRequest {
+            prev_seq: Some(prev_seq),
+            events: Vec::new(),
+        })
+        .map_or(0, |body| body.len());
+        let mut encoded_events_len = 0;
+        while let Some(next) = remaining.peek() {
+            if batch.len() == crate::community::MAX_PUSH_EVENTS {
+                break;
+            }
+            let Ok(encoded_event) = serde_json::to_vec(next) else {
+                tracing::error!(peer = %pubkey, "fanout: failed to serialize push batch");
+                return;
+            };
+            let comma_len = usize::from(!batch.is_empty());
+            if envelope_len + encoded_events_len + comma_len + encoded_event.len()
+                > crate::community::MAX_PUSH_BODY_BYTES
+            {
+                if batch.is_empty() {
+                    tracing::warn!(peer = %pubkey, seq = next.seq, "fanout: event exceeds push body limit; poll will deliver it");
+                    return;
                 }
+                break;
+            }
+            encoded_events_len += comma_len + encoded_event.len();
+            batch.push(remaining.next().expect("peeked event exists").clone());
+        }
 
-                let mut success = false;
-
-                // SP-04 push retry — 2026-03-13
-                for attempt in 0..PUSH_MAX_ATTEMPTS {
-                    if attempt > 0 {
-                        tokio::time::sleep(Duration::from_millis(500 * attempt)).await;
-                    }
-                    match client2
-                        .post(&push_url)
-                        .header("content-type", "application/json")
-                        .body(batch2.as_ref().clone())
-                        .timeout(Duration::from_secs(10))
-                        .send()
+        let last_seq = batch.last().map_or(prev_seq, |event| event.seq);
+        let body = match serde_json::to_vec(&sync::PushRequest {
+            prev_seq: Some(prev_seq),
+            events: batch,
+        }) {
+            Ok(body) => body,
+            Err(error) => {
+                tracing::error!(peer = %pubkey, error = %error, "fanout: failed to serialize push batch");
+                return;
+            }
+        };
+        let mut succeeded = false;
+        for attempt in 0..PUSH_MAX_ATTEMPTS {
+            if attempt > 0 {
+                tokio::time::sleep(Duration::from_millis(500 * attempt)).await;
+            }
+            match client
+                .post(push_url)
+                .header("content-type", "application/json")
+                .body(body.clone())
+                .timeout(Duration::from_secs(10))
+                .send()
+                .await
+            {
+                Ok(response) if response.status().is_success() => {
+                    if check_push_response_rejections(response, push_url, pubkey, db, subscribers)
                         .await
                     {
-                        Ok(resp) if resp.status().is_success() => {
-                            let had_rejections =
-                                check_push_response_rejections(resp, &push_url, &pubkey, &db2, &subs2)
-                                    .await;
-                            if !had_rejections {
-                                success = true;
-                            }
-                            break;
-                        }
-                        Ok(resp) => {
-                            tracing::warn!(
-                                url = %push_url, attempt, status = %resp.status(),
-                                "fanout: push returned non-success HTTP status"
-                            );
-                        }
-                        Err(e) => {
-                            tracing::warn!(
-                                url = %push_url, attempt, error = %e,
-                                "fanout: push request failed"
-                            );
-                        }
+                        return;
                     }
+                    succeeded = true;
+                    break;
                 }
-
-                if success {
-                    let now = db::unix_now();
-                    match db2.writer().lock() {
-                        Ok(conn) => {
-                            if let Err(e) = db::record_push_success(&conn, &pubkey, now) {
-                                tracing::error!(peer = %pubkey, error = %e, "fanout: failed to record push success");
-                            }
-                        }
-                        Err(_) => {
-                            tracing::error!(peer = %pubkey, "fanout: db mutex poisoned; cannot record push success");
-                        }
-                    }
-                } else {
-                    handle_push_failure(&db2, &subs2, &pubkey);
+                Ok(response) if response.status() == StatusCode::CONFLICT => {
+                    tracing::warn!(peer = %pubkey, "fanout: peer reported a sequence gap; poll will fill it");
+                    return;
+                }
+                Ok(response) => {
+                    tracing::warn!(peer = %pubkey, attempt, status = %response.status(), "fanout: push returned non-success HTTP status");
+                }
+                Err(error) => {
+                    tracing::warn!(peer = %pubkey, attempt, error = %error, "fanout: push request failed");
                 }
             }
-        },
-    )
-    .await;
+        }
+        if !succeeded {
+            handle_push_failure(db, subscribers, pubkey);
+            return;
+        }
+        let now = db::unix_now();
+        if let Ok(conn) = db.writer().lock()
+            && let Err(error) = db::record_push_success(&conn, pubkey, now)
+        {
+            tracing::error!(peer = %pubkey, error = %error, "fanout: failed to record push success");
+        }
+        prev_seq = last_seq;
+    }
 }
 
 /// Issue-PUSH-BOUNDS — 2026-03-16: inspect a 2xx push response body for
@@ -5451,15 +5520,12 @@ async fn handle_retire_feed(
     if let Some(events) = fanout_events
         && !events.is_empty()
     {
-        let db_fanout = state.db.clone();
-        let client_fanout = state.push_client.clone();
-        let subscribers_fanout = Arc::clone(&state.push_subscribers);
-        tokio::spawn(fan_out_push(
-            db_fanout,
-            client_fanout,
-            subscribers_fanout,
-            events,
-        ));
+        state.push_queue.enqueue(
+            &state.db,
+            &state.push_client,
+            &state.push_subscribers,
+            &events,
+        );
     }
 
     Ok(StatusCode::NO_CONTENT)
@@ -5560,15 +5626,12 @@ async fn handle_remove_track(
     if let Some(events) = fanout_events
         && !events.is_empty()
     {
-        let db_fanout = state.db.clone();
-        let client_fanout = state.push_client.clone();
-        let subscribers_fanout = Arc::clone(&state.push_subscribers);
-        tokio::spawn(fan_out_push(
-            db_fanout,
-            client_fanout,
-            subscribers_fanout,
-            events,
-        ));
+        state.push_queue.enqueue(
+            &state.db,
+            &state.push_client,
+            &state.push_subscribers,
+            &events,
+        );
     }
 
     Ok(StatusCode::NO_CONTENT)
@@ -5698,15 +5761,12 @@ async fn handle_create_block(
         }
         CreateBlockOutcome::Created(block, fanout_event) => {
             // Fire-and-forget fan-out, as handle_remove_track does.
-            let db_fanout = state.db.clone();
-            let client_fanout = state.push_client.clone();
-            let subscribers_fanout = Arc::clone(&state.push_subscribers);
-            tokio::spawn(fan_out_push(
-                db_fanout,
-                client_fanout,
-                subscribers_fanout,
-                vec![*fanout_event],
-            ));
+            state.push_queue.enqueue(
+                &state.db,
+                &state.push_client,
+                &state.push_subscribers,
+                &[*fanout_event],
+            );
             Ok((StatusCode::CREATED, Json(block)).into_response())
         }
     }
@@ -5829,15 +5889,12 @@ async fn handle_delete_block(
     };
 
     // Fire-and-forget fan-out, as handle_remove_track does.
-    let db_fanout = state.db.clone();
-    let client_fanout = state.push_client.clone();
-    let subscribers_fanout = Arc::clone(&state.push_subscribers);
-    tokio::spawn(fan_out_push(
-        db_fanout,
-        client_fanout,
-        subscribers_fanout,
-        vec![fanout_event],
-    ));
+    state.push_queue.enqueue(
+        &state.db,
+        &state.push_client,
+        &state.push_subscribers,
+        &[fanout_event],
+    );
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -6052,15 +6109,12 @@ async fn handle_patch_feed(
         // Issue-SSE-PUBLISH — 2026-03-14
         publish_events_to_sse(&state.sse_registry, &events);
 
-        let db_fanout = state.db.clone();
-        let client_fanout = state.push_client.clone();
-        let subscribers_fanout = Arc::clone(&state.push_subscribers);
-        tokio::spawn(fan_out_push(
-            db_fanout,
-            client_fanout,
-            subscribers_fanout,
-            events,
-        ));
+        state.push_queue.enqueue(
+            &state.db,
+            &state.push_client,
+            &state.push_subscribers,
+            &events,
+        );
     }
 
     Ok(StatusCode::NO_CONTENT)
@@ -6238,15 +6292,12 @@ async fn handle_resolve_copy(
 
             // Fire-and-forget fan-out, as handle_create_block does.
             publish_events_to_sse(&state.sse_registry, &fanout_events);
-            let db_fanout = state.db.clone();
-            let client_fanout = state.push_client.clone();
-            let subscribers_fanout = Arc::clone(&state.push_subscribers);
-            tokio::spawn(fan_out_push(
-                db_fanout,
-                client_fanout,
-                subscribers_fanout,
-                fanout_events,
-            ));
+            state.push_queue.enqueue(
+                &state.db,
+                &state.push_client,
+                &state.push_subscribers,
+                &fanout_events,
+            );
 
             Ok((StatusCode::OK, Json(ResolveCopyResponse { event_ids })).into_response())
         }
@@ -6423,15 +6474,12 @@ async fn handle_patch_track(
         PatchTrackOutcome::Updated(events) => {
             publish_events_to_sse(&state.sse_registry, &events);
 
-            let db_fanout = state.db.clone();
-            let client_fanout = state.push_client.clone();
-            let subscribers_fanout = Arc::clone(&state.push_subscribers);
-            tokio::spawn(fan_out_push(
-                db_fanout,
-                client_fanout,
-                subscribers_fanout,
-                events,
-            ));
+            state.push_queue.enqueue(
+                &state.db,
+                &state.push_client,
+                &state.push_subscribers,
+                &events,
+            );
 
             Ok(StatusCode::NO_CONTENT.into_response())
         }
@@ -6479,15 +6527,12 @@ async fn handle_patch_feed_track(
         PatchTrackOutcome::Updated(events) => {
             publish_events_to_sse(&state.sse_registry, &events);
 
-            let db_fanout = state.db.clone();
-            let client_fanout = state.push_client.clone();
-            let subscribers_fanout = Arc::clone(&state.push_subscribers);
-            tokio::spawn(fan_out_push(
-                db_fanout,
-                client_fanout,
-                subscribers_fanout,
-                events,
-            ));
+            state.push_queue.enqueue(
+                &state.db,
+                &state.push_client,
+                &state.push_subscribers,
+                &events,
+            );
 
             Ok(StatusCode::NO_CONTENT.into_response())
         }

@@ -726,9 +726,13 @@ Receives pushed events from the primary. Community nodes expose this endpoint; t
 
 ```json
 {
+  "prev_seq": 42,
   "events": [ { "...Event..." } ]
 }
 ```
+
+`prev_seq` is optional. If it has a value above the current cursor, the community node returns `409`.
+The community node applies a smaller or equal value. If this field is missing, the node applies the events as before.
 
 **Response (`200 OK`):**
 
@@ -744,6 +748,7 @@ Receives pushed events from the primary. Community nodes expose this endpoint; t
 |------|---------|
 | 200  | Batch processed |
 | 400  | Batch exceeds 1,000 events |
+| 409  | `prev_seq` is greater than the community node cursor. Poll sync fills the missing events. |
 
 ---
 

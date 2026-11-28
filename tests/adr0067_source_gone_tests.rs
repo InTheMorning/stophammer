@@ -43,6 +43,7 @@ fn test_app_state(
         sync_token: None,
         push_client: reqwest::Client::new(),
         push_subscribers: Arc::new(RwLock::new(HashMap::new())),
+        push_queue: Arc::new(stophammer::api::PushQueue::default()),
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: source_gone_hosts.iter().map(|h| (*h).to_string()).collect(),
         skip_ssrf_validation: true,

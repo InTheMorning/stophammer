@@ -68,6 +68,8 @@ pub struct ReconcileResponse {
 /// Body for `POST /sync/push` sent by the primary to peer community nodes.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct PushRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prev_seq: Option<i64>,
     pub events: Vec<Event>,
 }
 

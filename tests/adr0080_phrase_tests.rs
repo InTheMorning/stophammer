@@ -24,6 +24,7 @@ fn app(db: Arc<Mutex<rusqlite::Connection>>) -> axum::Router {
         sync_token: None,
         push_client: reqwest::Client::new(),
         push_subscribers: Arc::new(RwLock::new(HashMap::new())),
+        push_queue: Arc::new(stophammer::api::PushQueue::default()),
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,

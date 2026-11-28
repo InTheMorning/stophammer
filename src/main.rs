@@ -238,6 +238,7 @@ async fn run_primary(
         sync_token,
         push_client,
         push_subscribers,
+        push_queue: std::sync::Arc::new(api::PushQueue::default()),
         sse_registry: std::sync::Arc::new(api::SseRegistry::new()),
         source_gone_hosts: source_gone_hosts_from_env(),
         artist_name_cache: query::ArtistNameCache::default(),
@@ -396,6 +397,7 @@ async fn run_community(
         push_subscribers: std::sync::Arc::new(std::sync::RwLock::new(
             std::collections::HashMap::new(),
         )),
+        push_queue: std::sync::Arc::new(api::PushQueue::default()),
         sse_registry: shared_sse_registry,
         // A community node never serves POST /ingest/feed, so this list is
         // never read.

@@ -51,10 +51,10 @@ pub fn parse_or_default<T: std::str::FromStr>(value: Option<&str>, default: T) -
 const RETRY_BACKOFF_SECS: u64 = 2;
 
 /// Maximum number of events accepted in a single `POST /sync/push` request.
-const MAX_PUSH_EVENTS: usize = 1_000;
+pub const MAX_PUSH_EVENTS: usize = 1_000;
 
 /// Maximum request body size (bytes) for the push endpoint.
-const MAX_PUSH_BODY_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_PUSH_BODY_BYTES: usize = 2 * 1024 * 1024;
 
 /// Maximum pages to drain in a single catch-up burst before yielding to a
 /// sleep cycle. Prevents a runaway drain loop when the primary is
@@ -553,6 +553,23 @@ async fn handle_sync_push(
     // Availability: reject oversized push batches to prevent resource exhaustion.
     if req.events.len() > MAX_PUSH_EVENTS {
         return Err(StatusCode::BAD_REQUEST);
+    }
+
+    let cursor = match state.db.reader() {
+        Ok(conn) => match db::get_node_sync_cursor(&conn, apply::SYNC_CURSOR_KEY) {
+            Ok(cursor) => cursor,
+            Err(error) => {
+                tracing::error!(error = %error, "push: failed to read sync cursor");
+                return Err(StatusCode::INTERNAL_SERVER_ERROR);
+            }
+        },
+        Err(error) => {
+            tracing::error!(error = %error, "push: failed to read sync cursor");
+            return Err(StatusCode::INTERNAL_SERVER_ERROR);
+        }
+    };
+    if req.prev_seq.is_some_and(|prev_seq| prev_seq > cursor) {
+        return Err(StatusCode::CONFLICT);
     }
 
     let now = db::unix_now();

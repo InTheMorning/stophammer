@@ -5,6 +5,7 @@
 //! `apply_events` verifies signatures and drives the batched apply loop,
 //! returning counts of applied/duplicate/rejected events.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::{api, db, db_pool, event, signing};
@@ -64,6 +65,7 @@ pub struct ApplySummary {
 fn apply_single_event_inner(
     conn: &rusqlite::Connection,
     ev: &event::Event,
+    rebuild_read_models: bool,
 ) -> Result<ApplyOutcome, db::DbError> {
     // Issue-DEDUP-ORDER — 2026-03-14
     // Insert the event row FIRST (dedup guard). If the event_id already
@@ -108,7 +110,9 @@ fn apply_single_event_inner(
             // Rebuild search index and quality scores for the feed and all its tracks.
             // Replicas must populate read models immediately on event apply, just like
             // the primary node does at ingest time (see ingest_transaction).
-            db::sync_source_read_models_for_feed(conn, &p.feed.feed_guid)?;
+            if rebuild_read_models {
+                db::sync_source_read_models_for_feed(conn, &p.feed.feed_guid)?;
+            }
         }
         event::EventPayload::TrackUpserted(p) => {
             db::upsert_track(conn, &p.track)?;
@@ -127,7 +131,9 @@ fn apply_single_event_inner(
             // Rebuild search index and quality scores for the feed containing this track.
             // Replicas must populate read models immediately on event apply, just like
             // the primary node does at ingest time (see ingest_transaction).
-            db::sync_source_read_models_for_feed(conn, &p.track.feed_guid)?;
+            if rebuild_read_models {
+                db::sync_source_read_models_for_feed(conn, &p.track.feed_guid)?;
+            }
         }
         event::EventPayload::RoutesReplaced(p) => {
             if let Some(feed_guid) = p.feed_guid.as_deref() {
@@ -353,7 +359,7 @@ pub fn apply_single_event(
     // Issue-CHECKED-TX — 2026-03-16: conn is freshly acquired from writer lock, no nesting.
     let tx = conn.transaction()?;
 
-    let outcome = apply_single_event_inner(&tx, ev)?;
+    let outcome = apply_single_event_inner(&tx, ev, true)?;
 
     if let ApplyOutcome::Applied(_) = &outcome {
         // Update the sync cursor only when the event was actually applied.
@@ -469,6 +475,7 @@ pub async fn apply_events(
                 max_seq: 0,
             };
             let mut max_primary_seq: i64 = 0;
+            let mut feeds_to_rebuild = HashSet::new();
 
             for ev in &verified {
                 if let event::EventPayload::LiveEventsReplaced(payload) =
@@ -481,7 +488,18 @@ pub async fn apply_events(
                         new_live_events: payload.live_events,
                     });
                 }
-                match apply_single_event_inner(&tx, ev) {
+                // ADR 0112 §4: the batch rebuilds the search rows one time
+                // for each feed, after its last event.
+                match deserialize_verified_payload(ev)? {
+                    event::EventPayload::FeedUpserted(payload) => {
+                        feeds_to_rebuild.insert(payload.feed.feed_guid);
+                    }
+                    event::EventPayload::TrackUpserted(payload) => {
+                        feeds_to_rebuild.insert(payload.track.feed_guid);
+                    }
+                    _ => {}
+                }
+                match apply_single_event_inner(&tx, ev, false) {
                     Ok(ApplyOutcome::Applied(local_seq)) => {
                         batch_summary.applied += 1;
                         if local_seq > batch_summary.max_seq {
@@ -514,6 +532,10 @@ pub async fn apply_events(
                         batch_summary.rejected += 1;
                     }
                 }
+            }
+
+            for feed_guid in feeds_to_rebuild {
+                db::sync_source_read_models_for_feed(&tx, &feed_guid)?;
             }
 
             // Update the sync cursor once for the entire batch, using the max
