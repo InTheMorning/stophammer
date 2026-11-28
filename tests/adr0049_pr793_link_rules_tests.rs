@@ -242,7 +242,7 @@ async fn adr0102_publisher_and_playlist_rows_confirm_musicl_links() {
 }
 
 #[tokio::test]
-async fn adr0102_only_matches_playlist_and_album_back_links_by_medium() {
+async fn adr0102_matches_playlist_and_album_back_links_by_target_feed() {
     let st = state(common::test_db_arc());
     publisher(
         &st,
@@ -273,14 +273,14 @@ async fn adr0102_only_matches_playlist_and_album_back_links_by_medium() {
             &read(&st, "adr0102-album").await,
             "adr0102-oneway-publisher"
         )["two_way_validated"],
-        false
+        true
     );
     assert_eq!(
         row(
             &read(&st, "adr0102-oneway-playlist").await,
             "adr0102-oneway-publisher"
         )["two_way_validated"],
-        false
+        true
     );
 }
 

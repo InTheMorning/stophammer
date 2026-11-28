@@ -1,5 +1,6 @@
 // ADR 0049 task 009: `GET /v1/publisher-links/stats` and
-// `db::get_publisher_link_stats`.
+// `db::get_publisher_link_stats`. ADR 0110 §7.6 counts only the items of
+// the group of the path.
 //
 // Section 1 proves the counting function directly against the database, with
 // feeds and remote items inserted by raw SQL. It proves the empty case, the
@@ -23,6 +24,7 @@ use rusqlite::params;
 use tower::ServiceExt;
 
 use stophammer::db::PublisherLinkStats;
+use stophammer_parser::medium_group::MediumGroup;
 
 // ---------------------------------------------------------------------------
 // Section 1: db::get_publisher_link_stats, direct against the database.
@@ -40,8 +42,8 @@ fn seed_feed(
 ) {
     conn.execute(
         "INSERT INTO feeds (feed_guid, feed_url, title, title_lower, \
-         explicit, episode_count, created_at, updated_at, raw_medium) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+         explicit, episode_count, created_at, updated_at, raw_medium, medium_group) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             feed_guid,
             feed_url,
@@ -51,7 +53,9 @@ fn seed_feed(
             0,
             now,
             now,
-            raw_medium
+            raw_medium,
+            // ADR 0110 §5.2: the node writes the group from the medium.
+            stophammer::db::medium_group_of(raw_medium)
         ],
     )
     .expect("insert feed");
@@ -84,7 +88,8 @@ fn insert_remote_item(
 fn empty_database_gives_four_zeros() {
     let conn = common::test_db();
 
-    let stats = stophammer::db::get_publisher_link_stats(&conn).expect("stats must not error");
+    let stats = stophammer::db::get_publisher_link_stats(&conn, MediumGroup::Music)
+        .expect("stats must not error");
 
     assert_eq!(
         stats,
@@ -121,7 +126,8 @@ fn a_medium_music_item_on_a_music_feed_is_not_counted() {
         None,
     );
 
-    let stats = stophammer::db::get_publisher_link_stats(&conn).expect("stats must not error");
+    let stats = stophammer::db::get_publisher_link_stats(&conn, MediumGroup::Music)
+        .expect("stats must not error");
 
     assert_eq!(
         stats.listed_links, 0,
@@ -143,22 +149,32 @@ fn publisher_raw_medium_is_matched_case_insensitively() {
         Some("Publisher"),
         now,
     );
+    // ADR 0110 §7.5: an item counts only when its target feed is held.
+    seed_feed(
+        &conn,
+        "link-stats-mixed-case-target",
+        "https://example.com/link-stats-mixed-case-target.xml",
+        Some("music"),
+        now,
+    );
     insert_remote_item(
         &conn,
         "link-stats-mixed-case-publisher",
         0,
         "music",
-        "link-stats-mixed-case-unresolved",
+        "link-stats-mixed-case-target",
         None,
     );
 
-    let stats = stophammer::db::get_publisher_link_stats(&conn).expect("stats must not error");
+    let stats = stophammer::db::get_publisher_link_stats(&conn, MediumGroup::Music)
+        .expect("stats must not error");
 
     assert_eq!(
         stats.listed_links, 1,
         "a raw_medium of \"Publisher\" must still count as a publisher feed"
     );
-    assert_eq!(stats.unresolved, 1);
+    assert_eq!(stats.resolved_by_guid, 1);
+    assert_eq!(stats.unresolved, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -390,20 +406,15 @@ async fn fixture_counts_agree_with_the_ingested_rows() {
 
     let body = get_publisher_link_stats(app).await;
 
-    // detox-artist contributes 30 listed links: 1 resolves by feed_url
-    // (position 10), 29 stay unresolved, 0 resolve by guid.
-    // rssblue-publisher contributes 2 listed links: 1 resolves by guid
-    // (position 0, the album's real podcast:guid), 1 stays unresolved
-    // (position 1, an un-ingested Wavlake feed), 0 resolve by feed_url.
-    // Totals: listed_links = 30 + 2 = 32; resolved_by_guid = 0 + 1 = 1;
-    // resolved_by_feed_url = 1 + 0 = 1; unresolved = 29 + 1 = 30.
+    // The music path counts only publisher items that resolve to held music feeds.
+    // One item resolves by GUID, and one resolves by observed URL.
     assert_eq!(
         body["data"],
         serde_json::json!({
-            "listed_links": 32,
+            "listed_links": 2,
             "resolved_by_guid": 1,
             "resolved_by_feed_url": 1,
-            "unresolved": 30
+            "unresolved": 0
         }),
         "the counts must agree with the rows the fixtures ingest: {body:?}"
     );

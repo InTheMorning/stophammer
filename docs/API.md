@@ -68,7 +68,9 @@ Returns this node's ed25519 public key, git revision, and assembly time.
 
 ### GET /node/publisher-feeds
 
-Lists held publisher feeds with no group or item data. The node gives the feed
+Lists held publisher feeds with no group or item data. It lists also a
+publisher feed that is in no path, which `GET /v1/feeds/{guid}` answers with
+status 404 (ADR 0110 section 7.8). The node gives the feed
 GUID, source URL and last change time. The path uses the cursor, limit and
 `reverse` parameters of `GET /v1/feeds/recent`.
 
@@ -866,6 +868,40 @@ Returns a single feed by its `podcast:guid`.
 - **Authentication:** None
 - **Include options:** `tracks`, `payment_routes`, `value_blocks`, `source_links`, `source_ids`, `source_contributors`, `source_platforms`, `source_release_claims`, `remote_items`, `podroll`, `publisher`
 
+**Publisher feeds and groups.** A publisher feed has no group of its own. The
+group of an item of a publisher feed is the group of its target feed. The node
+finds the target feed with the resolver `resolve_listed_feed`. The resolver
+tries the GUID, then an observed URL, then the stored feed URL. The `medium`
+attribute of the item does not give the group.
+
+An item with no held target is in no group, and no path gives it. A publisher
+feed is in a path when one of its items is in the group of that path. The node
+computes this when it answers. A new target feed changes the answer with no
+other write. ADR 0110 sections 5.4 and 7.4 to 7.11 own the rule. Each answer
+about a publisher feed follows it:
+
+- `GET /v1/feeds/{guid}` gives status 404 for a publisher feed that is in no
+  path. The node holds the feed, and `GET /node/publisher-feeds` lists it.
+- The `publisher`, `remote_items` and `podroll` includes of a publisher feed
+  give only the items of the group of the path. An item with no held target is
+  not in them. The node stores the item. It appears when the node indexes the
+  target feed.
+- A `podroll` entry of each feed follows the same rule. The read gives it only
+  when its target feed is held and is in the group of the path.
+- The counts of a publisher feed count only the items of the group of the
+  path. These are the different, confirmed and unconfirmed release artists,
+  `co_credited_feeds`, and the link facts of the list routes.
+- A publisher feed that is in no path is not in `GET /v1/feeds/recent`,
+  `GET /v1/feeds/by-name` or the `publisher` type of `GET /v1/search` on that
+  path.
+- The `music_to_publisher` row of a music feed keeps the GUID and the URL of
+  its publisher feed. It does so also when that feed is in no path (ADR 0110
+  section 7.11). The summary fields of the row, such as `remote_feed_title`,
+  are null then.
+- A `music_to_publisher` row is confirmed when an item of the publisher feed
+  resolves to the music feed. The check does not read the `medium` attribute
+  (ADR 0110 section 7.10).
+
 **Response (`200 OK`):**
 
 ```json
@@ -1363,6 +1399,9 @@ Lists source feeds in recent-source order for provenance/debugging workflows.
   feeds, or `medium=all` for every feed the index holds whatever its medium.
   `all` is what a corrective pass uses, because a pass that covers one medium
   silently omits the others. ADR 0047 owns that use.
+- **Publisher feeds:** `medium=publisher` and `medium=all` give a publisher
+  feed only when it is in the path (ADR 0110 section 7.6). The `link_facts`
+  of its row count only the items of the group of the path.
 - **Sequence:** the newest item comes first. A feed with no dated item, such
   as a publisher feed, comes after each feed that has one.
 - **Query parameters:** common pagination/include params plus optional
@@ -1411,7 +1450,7 @@ it from these facts.
 | Field | Value |
 |---|---|
 | `publisher_feed_guid` | The GUID that the item names |
-| `remote_feed_title` | The title of that feed. Null when the node does not hold it |
+| `remote_feed_title` | The title of that feed. Null when the node does not hold it, or when the publisher feed is in no path (ADR 0110 section 7.11) |
 | `album_names_rank` | The rank of the item among the publisher items of the release (ADR 0069 §3a) |
 | `role` | The role set of the link (ADR 0049 §6) |
 | `role_agreement` | The agreement of the two sides on the role set (ADR 0049 §6a) |
@@ -1447,7 +1486,8 @@ Gives the feeds of one medium. The sequence is the stored sort key, then
 - **Authentication:** None
 - **Constraint:** Defaults to feeds with `raw_medium = 'music'`. Pass
   `medium=publisher` for publisher feeds, or `medium=all` for every feed the
-  index holds, whatever its medium.
+  index holds, whatever its medium. A publisher feed is in the answer only
+  when it is in the path (ADR 0110 section 7.6).
 - **Sort key:** The node makes the order key of ADR 0090 from `title`. It
   removes the white space at each end, joins each internal run of white space
   into one space, and makes the text lowercase. It removes each accent, so
@@ -2334,6 +2374,8 @@ A result also carries the values a client needs to show a row, so a list view
 needs no call for each hit. ADR 0042 owns these fields.
 
 - `title` is always given. It is null only when the indexed row is gone.
+- `type=publisher` gives a publisher feed only when an item of it has a held
+  target feed in the group of the path (ADR 0110 section 7.6).
 - Feed results give `feed_image_url`, `release_artist`,
   `release_artist_source` and `episode_count`.
 - Feed and publisher results give `medium`, `release_kind` and
@@ -2757,9 +2799,11 @@ parameter. Matching is partial (substring); case-insensitive by default.
 
 ### GET /v1/publisher-links/stats
 
-Gives the number of listed publisher links, by resolution. A listed link is a
-`podcast:remoteItem` with `medium="music"` on a publisher feed. ADR 0049
-section 8 owns this route.
+Gives the number of listed publisher links of the path, by resolution. A
+listed link is an item of a publisher feed with a held target feed in the group
+of the path (ADR 0110 section 7.6). The `medium` attribute of the item has no
+effect. An item with no held target is not a listed link. ADR 0049 section 8
+owns this endpoint.
 
 - **Authentication:** None
 
@@ -2779,8 +2823,9 @@ section 8 owns this route.
 ```
 
 `listed_links` is the sum of `resolved_by_guid`, `resolved_by_feed_url` and
-`unresolved`. The `refresh` pass of the crawler reads this route after each
-run, so an operator can see the unresolved count change over time.
+`unresolved`. `unresolved` is always 0, because an item with no held target is
+in no group and is not a listed link. The `refresh` pass of the crawler reads
+this endpoint after each run.
 
 ---
 

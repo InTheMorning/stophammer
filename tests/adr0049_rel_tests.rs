@@ -102,6 +102,44 @@ async fn ingest(app: axum::Router, payload: &serde_json::Value) {
             .await
             .expect("send naming feed");
         assert_eq!(music_response.status(), 200);
+
+        for item in payload["feed_data"]["remote_items"]
+            .as_array()
+            .expect("publisher remote items")
+        {
+            let target_guid = item["remote_feed_guid"].as_str().expect("target GUID");
+            let target_url = item["remote_feed_url"].as_str().expect("target URL");
+            let target_payload = serde_json::json!({
+                "canonical_url":target_url,
+                "source_url":target_url,
+                "crawl_token":crawl_token,
+                "http_status":200,
+                "content_hash":format!("target-{target_guid}"),
+                "feed_data":{
+                    "feed_guid":target_guid,
+                    "title":"Held target feed",
+                    "raw_medium":"music",
+                    "explicit":false,
+                    "tracks":[],
+                    "remote_items":[]
+                }
+            });
+            let target_response = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method("POST")
+                        .uri("/ingest/feed")
+                        .header("Content-Type", "application/json")
+                        .body(Body::from(
+                            serde_json::to_vec(&target_payload).expect("serialize target feed"),
+                        ))
+                        .expect("build target request"),
+                )
+                .await
+                .expect("send target feed");
+            assert_eq!(target_response.status(), 200);
+        }
     }
     let resp = app
         .oneshot(

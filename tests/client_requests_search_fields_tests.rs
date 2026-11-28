@@ -276,13 +276,14 @@ async fn a_search_for_a_track_gives_the_artist_and_duration() {
     clippy::too_many_lines,
     reason = "the test ingests a publisher and an album, deletes the album and reads the publisher in one sequence"
 )]
-async fn a_deleted_album_feed_gives_unresolved_on_publisher_read() {
+async fn a_deleted_album_feed_leaves_the_publisher_read() {
     let token = "publisher-delete-token";
     let db = common::test_db_arc();
     let st = state(Arc::clone(&db), token);
 
     let publisher_guid = "test-publisher-feed";
     let album_guid = "test-album-to-delete";
+    let kept_guid = "test-album-kept";
 
     // Ingest the publisher feed first
     let publisher_payload = serde_json::json!({
@@ -302,6 +303,12 @@ async fn a_deleted_album_feed_gives_unresolved_on_publisher_read() {
                     "remote_feed_guid": album_guid,
                     "remote_feed_url": "https://example.com/album.xml",
                     "medium": "music"
+                },
+                {
+                    "position": 2,
+                    "remote_feed_guid": kept_guid,
+                    "remote_feed_url": "https://example.com/kept.xml",
+                    "medium": "music"
                 }
             ]
         }
@@ -311,6 +318,29 @@ async fn a_deleted_album_feed_gives_unresolved_on_publisher_read() {
         stophammer::api::build_router(Arc::clone(&st)),
         "/ingest/feed",
         &publisher_payload,
+    )
+    .await;
+
+    // The second album keeps the publisher feed in the path after the delete
+    // (ADR 0110 section 7.6).
+    let kept_payload = serde_json::json!({
+        "canonical_url": "https://example.com/kept.xml",
+        "source_url": "https://example.com/kept.xml",
+        "crawl_token": token,
+        "http_status": 200,
+        "content_hash": "hash-kept",
+        "feed_data": {
+            "feed_guid": kept_guid,
+            "title": "Album to Keep",
+            "raw_medium": "music",
+            "explicit": false,
+            "remote_items": []
+        }
+    });
+    let _ingest_resp = post(
+        stophammer::api::build_router(Arc::clone(&st)),
+        "/ingest/feed",
+        &kept_payload,
     )
     .await;
 
@@ -386,14 +416,18 @@ async fn a_deleted_album_feed_gives_unresolved_on_publisher_read() {
     let publisher_links_after = body_after_delete["data"]["publisher"]
         .as_array()
         .expect("publisher include");
-    let album_entry_after = publisher_links_after
-        .iter()
-        .find(|e| e["music_feed_guid"] == album_guid)
-        .expect("album entry should still exist");
-
-    assert_eq!(
-        album_entry_after["publisher_link_resolution"].as_str(),
-        Some("unresolved"),
-        "ADR 0049 section 3: after delete, the album entry must give unresolved"
+    // ADR 0110 section 7.5 replaces ADR 0049 section 3 for this row: an item with
+    // no held target is in no group, so the publisher read does not give it.
+    assert!(
+        publisher_links_after
+            .iter()
+            .all(|e| e["music_feed_guid"] != album_guid && e["remote_feed_guid"] != album_guid),
+        "ADR 0110 section 7.5: after delete, the publisher read must not give the album"
+    );
+    assert!(
+        publisher_links_after
+            .iter()
+            .any(|e| e["music_feed_guid"] == kept_guid),
+        "the album that the node still holds stays in the publisher read"
     );
 }

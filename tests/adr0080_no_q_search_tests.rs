@@ -102,12 +102,28 @@ fn seeded() -> Arc<Mutex<rusqlite::Connection>> {
         ];
         for (feed, host, date, indexed) in rows {
             let track = format!("t{feed}");
+            // ADR 0110 §7.6: a publisher feed has no group, and a held feed with a
+            // medium has one. `fn` has no medium and so no group.
+            let is_publisher = indexed == Some("publisher");
+            let raw_medium = is_publisher.then_some("publisher");
+            let group = (!is_publisher && feed != "fn").then_some("music");
             conn.execute(
                 "INSERT INTO feeds (feed_guid, feed_url, title, title_lower, feed_host, \
-                 newest_item_at, created_at, updated_at) VALUES (?1, ?2, ?1, ?1, ?3, ?4, 1, 1)",
-                rusqlite::params![feed, format!("https://{host}/{feed}"), host, date],
+                 newest_item_at, raw_medium, medium_group, created_at, updated_at) \
+                 VALUES (?1, ?2, ?1, ?1, ?3, ?4, ?5, ?6, 1, 1)",
+                rusqlite::params![
+                    feed,
+                    format!("https://{host}/{feed}"),
+                    host,
+                    date,
+                    raw_medium,
+                    group
+                ],
             )
             .expect("insert feed");
+            if is_publisher {
+                common::list_target_raw(&conn, feed, "fa");
+            }
             conn.execute(
                 "INSERT INTO tracks (track_guid, feed_guid, title, title_lower, pub_date, \
                  duration_secs, created_at, updated_at) VALUES (?1, ?2, ?1, ?1, ?3, 10, 1, 1)",

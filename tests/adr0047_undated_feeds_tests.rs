@@ -55,6 +55,7 @@ async fn ingest_feed(
     medium: &str,
     track_dates: &[Option<i64>],
 ) {
+    let mut listed = None;
     if medium.eq_ignore_ascii_case("publisher") {
         let url = format!("https://example.com/{guid}.xml");
         let payload = serde_json::json!({
@@ -62,7 +63,7 @@ async fn ingest_feed(
             "crawl_token": token,
             "feed_data": {"feed_guid": guid, "raw_medium": "publisher"}
         });
-        common::name_publisher_from_payload(&app, &payload).await;
+        listed = common::name_publisher_from_payload(&app, &payload).await;
     }
     let tracks: Vec<serde_json::Value> = track_dates
         .iter()
@@ -86,7 +87,7 @@ async fn ingest_feed(
             })
         })
         .collect();
-    let payload = serde_json::json!({
+    let mut payload = serde_json::json!({
         "canonical_url": format!("https://example.com/{guid}.xml"),
         "source_url": format!("https://example.com/{guid}.xml"),
         "crawl_token": token,
@@ -100,6 +101,8 @@ async fn ingest_feed(
             "tracks": tracks
         }
     });
+    // ADR 0110 §7.6: a publisher feed is in a path only when it lists a held feed.
+    common::list_target(&mut payload, listed);
     let resp = app
         .oneshot(
             Request::builder()

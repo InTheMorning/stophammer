@@ -8,9 +8,44 @@ use http::Request;
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
-#[tokio::test]
-async fn publisher_with_musicl_items_is_ingested_and_read_back() {
-    let crawl_token = "adr0101-crawl-token";
+/// Ingests a held `musicL` playlist feed that a publisher feed can list.
+async fn ingest_playlist(app: &axum::Router, crawl_token: &str, guid: &str, url: &str) {
+    let playlist = serde_json::json!({
+        "canonical_url": url,
+        "source_url": url,
+        "crawl_token": crawl_token,
+        "http_status": 200,
+        "content_hash": format!("adr0101-{guid}-hash"),
+        "feed_data": {
+            "feed_guid": guid,
+            "title": "Playlist",
+            "explicit": false,
+            "raw_medium": "musicL",
+            "remote_items": [],
+            "feed_payment_routes": [{
+                "recipient_name": "Test",
+                "route_type": "node",
+                "address": "test-address",
+                "split": 100,
+                "fee": false
+            }],
+            "tracks": [],
+            "live_items": []
+        }
+    });
+    let req = Request::builder()
+        .method("POST")
+        .uri("/ingest/feed")
+        .header("Content-Type", "application/json")
+        .body(Body::from(
+            serde_json::to_vec(&playlist).expect("serialize playlist"),
+        ))
+        .expect("build playlist request");
+    let response = app.clone().oneshot(req).await.expect("playlist request");
+    assert_eq!(response.status(), 200);
+}
+
+fn build_app(crawl_token: &str) -> axum::Router {
     let db = common::test_db_arc();
     let signer = Arc::new(common::temp_signer("adr0101-publisher"));
     let node_pubkey_hex = signer.pubkey_hex().to_string();
@@ -35,7 +70,13 @@ async fn publisher_with_musicl_items_is_ingested_and_read_back() {
         groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     });
-    let app = stophammer::api::build_router(state);
+    stophammer::api::build_router(state)
+}
+
+#[tokio::test]
+async fn publisher_with_musicl_items_is_ingested_and_read_back() {
+    let crawl_token = "adr0101-crawl-token";
+    let app = build_app(crawl_token);
     let guid = "a778e463-ecc3-5219-8f05-f33b3983e173";
     // ADR 0110 section 7.2a: a held music feed must name the publisher feed.
     common::name_publisher_with_music_feed(
@@ -43,6 +84,22 @@ async fn publisher_with_musicl_items_is_ingested_and_read_back() {
         crawl_token,
         guid,
         "https://example.com/chadf-publisher.xml",
+    )
+    .await;
+    // ADR 0110 section 7.6: a publisher item is in the group of its target feed.
+    // The node holds the two playlists that the publisher feed lists.
+    ingest_playlist(
+        &app,
+        crawl_token,
+        "playlist-iam",
+        "https://example.com/iam.xml",
+    )
+    .await;
+    ingest_playlist(
+        &app,
+        crawl_token,
+        "playlist-mmm",
+        "https://example.com/mmm.xml",
     )
     .await;
     let payload = serde_json::json!({

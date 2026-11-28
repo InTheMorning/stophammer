@@ -44,6 +44,49 @@ fn state(db: Arc<std::sync::Mutex<rusqlite::Connection>>) -> Arc<stophammer::api
 }
 
 async fn post_feed(st: &Arc<stophammer::api::AppState>, guid: &str, podroll: Value, n: u8) {
+    post_feed_listing(st, guid, podroll, n, json!([])).await;
+}
+
+/// Ingests a held music feed. It is a target that a feed can list or name in
+/// its podroll (ADR 0110 sections 7.6 and 7.7).
+async fn post_music_feed(st: &Arc<stophammer::api::AppState>, guid: &str) {
+    let url = format!("https://example.com/{guid}.xml");
+    let payload = json!({
+        "canonical_url": url,
+        "source_url": url,
+        "crawl_token": TOKEN,
+        "http_status": 200,
+        "content_hash": format!("music-{guid}"),
+        "feed_data": {
+            "feed_guid": guid,
+            "title": format!("Feed {guid}"),
+            "raw_medium": "music",
+            "explicit": false,
+            "tracks": [],
+            "remote_items": []
+        }
+    });
+    let response = stophammer::api::build_router(Arc::clone(st))
+        .oneshot(
+            Request::post("/ingest/feed")
+                .header("content-type", "application/json")
+                .body(Body::from(serde_json::to_vec(&payload).unwrap()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(response.status().is_success());
+}
+
+/// Ingests the publisher feed `guid`. It lists `remote_items`, and its
+/// podroll is `podroll`.
+async fn post_feed_listing(
+    st: &Arc<stophammer::api::AppState>,
+    guid: &str,
+    podroll: Value,
+    n: u8,
+    remote_items: Value,
+) {
     let url = format!("https://example.com/{guid}.xml");
     let naming_url = format!("https://example.com/naming-{guid}.xml");
     let music_payload = json!({
@@ -88,7 +131,7 @@ async fn post_feed(st: &Arc<stophammer::api::AppState>, guid: &str, podroll: Val
             "explicit": false,
             "tracks": [],
             "podroll": podroll,
-            "remote_items": []
+            "remote_items": remote_items
         }
     });
     let response = stophammer::api::build_router(Arc::clone(st))
@@ -121,19 +164,22 @@ async fn get_feed(st: &Arc<stophammer::api::AppState>, guid: &str, include: &str
 async fn ingest_keeps_the_podroll() {
     let db = common::test_db_arc();
     let st = state(Arc::clone(&db));
-    post_feed(&st, "held-feed", json!([]), 1).await;
-    post_feed(&st, "podroll-owner", json!([
+    post_music_feed(&st, "held-feed").await;
+    // The owner is in the path because it lists a held feed (ADR 0110 §7.6).
+    post_feed_listing(&st, "podroll-owner", json!([
         {"position": 0, "medium": "music", "remote_feed_guid": "held-feed", "remote_feed_url": "https://example.com/held.xml"},
         {"position": 1, "medium": "music", "remote_feed_guid": "missing-feed", "remote_feed_url": null}
-    ]), 1).await;
+    ]), 1, json!([
+        {"position": 0, "remote_feed_guid": "held-feed", "remote_feed_url": "https://example.com/held.xml"}
+    ])).await;
     let owner = get_feed(&st, "podroll-owner", "podroll").await;
     let rows = owner["data"]["podroll"].as_array().unwrap();
-    assert_eq!(rows.len(), 2);
+    // ADR 0110 §7.7: a podroll item with no held target is in no group, so the
+    // read does not give it. The node still stores it.
+    assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["position"], 0);
     assert_eq!(rows[0]["remote_feed_guid"], "held-feed");
     assert_eq!(rows[0]["remote_feed_title"], "Feed held-feed");
-    assert_eq!(rows[1]["position"], 1);
-    assert_eq!(rows[1]["remote_feed_title"], Value::Null);
     let conn = db.lock().unwrap();
     let count: i64 = conn
         .query_row(
@@ -214,18 +260,30 @@ async fn retire_deletes_the_podroll() {
 async fn podroll_entry_is_not_a_remote_item() {
     let db = common::test_db_arc();
     let st = state(Arc::clone(&db));
-    post_feed(&st, "held-album", json!([]), 1).await;
-    post_feed(
+    post_music_feed(&st, "held-album").await;
+    post_music_feed(&st, "held-target").await;
+    // The publisher feed lists `held-target` only, so it is in the path
+    // (ADR 0110 §7.6). It names `held-album` in its podroll.
+    post_feed_listing(
         &st,
         "podroll-publisher",
         json!([{"position": 0, "medium": "music", "remote_feed_guid": "held-album", "remote_feed_url": null}]),
         1,
+        json!([{"position": 0, "remote_feed_guid": "held-target", "remote_feed_url": null}]),
     )
     .await;
     let owner = get_feed(&st, "podroll-publisher", "remote_items,publisher,podroll").await;
-    assert_eq!(owner["data"]["remote_items"], json!([]));
-    assert_eq!(owner["data"]["publisher"], json!([]));
-    assert_eq!(owner["data"]["podroll"].as_array().unwrap().len(), 1);
+    let remote_guids = |include: &str| -> Vec<String> {
+        owner["data"][include]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["remote_feed_guid"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(remote_guids("remote_items"), ["held-target"]);
+    assert_eq!(remote_guids("publisher"), ["held-target"]);
+    assert_eq!(remote_guids("podroll"), ["held-album"]);
 }
 
 fn count_remote_items_events(db: &Arc<std::sync::Mutex<rusqlite::Connection>>, guid: &str) -> i64 {

@@ -63,7 +63,7 @@ struct Feed<'a> {
 }
 
 async fn ingest(st: &Arc<stophammer::api::AppState>, feed: &Feed<'_>) {
-    let payload = json!({
+    let mut payload = json!({
         "canonical_url": feed.url,
         "source_url": feed.url,
         "crawl_token": TOKEN,
@@ -80,8 +80,12 @@ async fn ingest(st: &Arc<stophammer::api::AppState>, feed: &Feed<'_>) {
             "tracks": feed.tracks,
         }
     });
-    common::name_publisher_from_payload(&stophammer::api::build_router(Arc::clone(st)), &payload)
-        .await;
+    let listed = common::name_publisher_from_payload(
+        &stophammer::api::build_router(Arc::clone(st)),
+        &payload,
+    )
+    .await;
+    common::list_target(&mut payload, listed);
     let resp = stophammer::api::build_router(Arc::clone(st))
         .oneshot(
             Request::builder()
@@ -214,13 +218,13 @@ async fn a_publisher_read_gives_the_summary_of_each_album() {
         "ADR 0059 guard 1: a publisher read gives the artist source of each indexed album"
     );
 
-    let missing = find(rows, "remote_feed_guid", "album-missing");
-    for key in SUMMARY_KEYS {
-        assert!(
-            missing.get(key).is_some_and(Value::is_null),
-            "ADR 0059 §1: an unresolved publisher entry gives the key {key} with null"
-        );
-    }
+    // ADR 0110 §7.5: an item with no held target is in no group, so a
+    // publisher row does not give it.
+    assert!(
+        rows.iter()
+            .all(|row| row["remote_feed_guid"] != "album-missing"),
+        "ADR 0110 §7.5: a publisher read does not give an item with no held target"
+    );
 }
 
 #[tokio::test]

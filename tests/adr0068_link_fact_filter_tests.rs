@@ -48,16 +48,14 @@ async fn send(
     uri: &str,
     body: Option<&Value>,
 ) -> Value {
-    if method == "POST"
-        && uri == "/ingest/feed"
-        && let Some(payload) = body
-    {
-        common::name_publisher_from_payload(
-            &stophammer::api::build_router(Arc::clone(st)),
-            payload,
-        )
-        .await;
-    }
+    let named = match body {
+        Some(payload) if method == "POST" && uri == "/ingest/feed" => Some(
+            common::with_publisher_target(&stophammer::api::build_router(Arc::clone(st)), payload)
+                .await,
+        ),
+        _ => None,
+    };
+    let body = named.as_ref().or(body);
     let mut req = Request::builder().method(method).uri(uri);
     let body = match body {
         Some(value) => {

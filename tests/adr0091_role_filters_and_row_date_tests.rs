@@ -96,8 +96,9 @@ async fn ingest(
             "tracks": tracks,
         }
     });
-    common::name_publisher_from_payload(&stophammer::api::build_router(Arc::clone(st)), &payload)
-        .await;
+    let payload =
+        common::with_publisher_target(&stophammer::api::build_router(Arc::clone(st)), &payload)
+            .await;
     let resp = stophammer::api::build_router(Arc::clone(st))
         .oneshot(
             Request::builder()
@@ -526,10 +527,12 @@ async fn a_publisher_row_gives_the_date_of_the_named_feed() {
         Value::Null,
         "ADR 0091 §2: a held feed with no dated item gives null"
     );
-    assert_eq!(
-        find("album-missing")["newest_item_at"],
-        Value::Null,
-        "ADR 0091 §2: an entry the node does not hold gives null"
+    // ADR 0110 §7.5 replaces the null of ADR 0091 §2 for an entry that the node
+    // does not hold: such an entry is in no group, so a publisher row omits it.
+    assert!(
+        rows.iter()
+            .all(|r| r["remote_feed_guid"] != "album-missing"),
+        "ADR 0110 §7.5: a publisher row does not give an entry the node does not hold"
     );
 }
 

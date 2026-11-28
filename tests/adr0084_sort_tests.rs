@@ -506,6 +506,8 @@ async fn recent_link_filter_follows_the_direction_and_keeps_its_scan_limit() {
     let db = common::test_db_arc();
     {
         let conn = db.lock().expect("db lock");
+        stophammer::db::upsert_feed(&conn, &music_feed("held-target", "target", None))
+            .expect("upsert target");
         for (guid, ts) in [
             ("p-1", 10),
             ("p-2", 20),
@@ -516,6 +518,8 @@ async fn recent_link_filter_follows_the_direction_and_keeps_its_scan_limit() {
             let mut feed = music_feed(guid, guid, Some(ts));
             feed.raw_medium = Some("publisher".into());
             stophammer::db::upsert_feed(&conn, &feed).expect("upsert feed");
+            // ADR 0110 §7.6: a publisher feed is in the path with a held target.
+            common::list_target_raw(&conn, guid, "held-target");
         }
     }
     let st = list_state(db);
@@ -536,10 +540,15 @@ async fn recent_filter_scan_limit_is_the_same_in_the_reversed_direction() {
     let db = common::test_db_arc();
     {
         let conn = db.lock().expect("db lock");
+        stophammer::db::upsert_feed(&conn, &music_feed("held-target", "target", None))
+            .expect("upsert target");
         for n in 0..1_005_i64 {
-            let mut feed = music_feed(&format!("s-{n:05}"), "scan", Some(n));
+            let guid = format!("s-{n:05}");
+            let mut feed = music_feed(&guid, "scan", Some(n));
             feed.raw_medium = Some("publisher".into());
             stophammer::db::upsert_feed(&conn, &feed).expect("upsert feed");
+            // ADR 0110 §7.6: a publisher feed is in the path with a held target.
+            common::list_target_raw(&conn, &guid, "held-target");
         }
     }
     let st = list_state(db);
@@ -723,6 +732,8 @@ fn artist_state() -> Arc<stophammer::api::AppState> {
         let mut publisher = music_feed("pub-tie", "Tie", None);
         publisher.raw_medium = Some("publisher".into());
         stophammer::db::upsert_feed(&conn, &publisher).expect("upsert publisher");
+        // ADR 0110 §7.6: a publisher feed is in the path with a held target.
+        common::list_target_raw(&conn, "pub-tie", "a-1");
     }
     list_state(db)
 }
@@ -1125,6 +1136,10 @@ fn seeded_search() -> (Arc<stophammer::api::AppState>, Vec<SeedItem>) {
                 feed.raw_medium = Some("publisher".into());
             }
             stophammer::db::upsert_feed(&conn, &feed).expect("upsert feed");
+            if publisher {
+                // ADR 0110 §7.6: a publisher feed is in the path with a held target.
+                common::list_target_raw(&conn, guid, "fd-1");
+            }
             let kind = if publisher { "publisher" } else { "feed" };
             stophammer::search::populate_search_index(&conn, kind, guid, title, title, "common")
                 .expect("populate");

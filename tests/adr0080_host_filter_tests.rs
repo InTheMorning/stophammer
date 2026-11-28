@@ -385,13 +385,23 @@ fn seeded() -> Arc<Mutex<rusqlite::Connection>> {
             ("p2", "https://notwavlake.com/p"),
         ];
         for (feed, url) in rows {
+            let is_publisher = feed.starts_with('p');
+            // ADR 0110 §7.6: a publisher feed has no group, and a music feed has one.
             conn.execute(
                 "INSERT INTO feeds (feed_guid, feed_url, title, title_lower, feed_host, \
-                 created_at, updated_at) VALUES (?1, ?2, ?1, ?1, ?3, 1, 1)",
-                rusqlite::params![feed, url, stophammer::db::feed_host_of(url)],
+                 raw_medium, medium_group, created_at, updated_at) \
+                 VALUES (?1, ?2, ?1, ?1, ?3, ?4, ?5, 1, 1)",
+                rusqlite::params![
+                    feed,
+                    url,
+                    stophammer::db::feed_host_of(url),
+                    if is_publisher { "publisher" } else { "music" },
+                    if is_publisher { None } else { Some("music") },
+                ],
             )
             .expect("insert feed");
-            if feed.starts_with('p') {
+            if is_publisher {
+                common::list_target_raw(&conn, feed, "f1");
                 stophammer::search::populate_search_index(
                     &conn,
                     "publisher",

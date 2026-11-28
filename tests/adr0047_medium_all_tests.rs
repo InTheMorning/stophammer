@@ -38,6 +38,7 @@ fn state(
 }
 
 async fn ingest(app: axum::Router, token: &str, guid: &str, medium: &str) {
+    let mut listed = None;
     if medium.eq_ignore_ascii_case("publisher") {
         let url = format!("https://example.com/{guid}.xml");
         let payload = serde_json::json!({
@@ -45,9 +46,9 @@ async fn ingest(app: axum::Router, token: &str, guid: &str, medium: &str) {
             "crawl_token": token,
             "feed_data": {"feed_guid": guid, "raw_medium": "publisher"}
         });
-        common::name_publisher_from_payload(&app, &payload).await;
+        listed = common::name_publisher_from_payload(&app, &payload).await;
     }
-    let payload = serde_json::json!({
+    let mut payload = serde_json::json!({
         "canonical_url": format!("https://example.com/{guid}.xml"),
         "source_url": format!("https://example.com/{guid}.xml"),
         "crawl_token": token,
@@ -61,6 +62,8 @@ async fn ingest(app: axum::Router, token: &str, guid: &str, medium: &str) {
             "tracks": []
         }
     });
+    // ADR 0110 §7.6: a publisher feed is in a path only when it lists a held feed.
+    common::list_target(&mut payload, listed);
     let resp = app
         .oneshot(
             Request::builder()

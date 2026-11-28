@@ -1159,20 +1159,91 @@ fn ensure_track_title_sort_filled(conn: &mut Connection) -> Result<(), DbError> 
     Ok(())
 }
 
-/// The SQL condition that a feed row is in a group (ADR 0110 §6.2).
+/// The SQL expression for the held feed that a listed item resolves to.
 ///
-/// `alias` is the name of the `feeds` table in the statement, and `param` is the
-/// number of the bound parameter that holds `group.name()`. A feed with no group is
-/// a publisher feed. It stays on the music paths, as before the groups, and
-/// it is in no other path until ADR 0110 §7.6 changes that.
-#[must_use]
-pub fn feed_group_condition(alias: &str, param: usize) -> String {
+/// `alias` names a row of `feed_remote_items_raw` or `feed_podroll_items`. The
+/// expression follows the order of [`resolve_listed_feed`]: the GUID, the
+/// observed URL, then the stored URL. It gives null when no held feed fits.
+fn listed_feed_guid(alias: &str) -> String {
     format!(
-        "({alias}.medium_group = ?{param} OR ({alias}.medium_group IS NULL AND ?{param} = 'music'))"
+        "COALESCE(\
+         (SELECT t.feed_guid FROM feeds t WHERE t.feed_guid = {alias}.remote_feed_guid), \
+         (SELECT t.feed_guid FROM feed_url_observations o JOIN feeds t ON t.feed_guid = o.feed_guid \
+            WHERE o.url = {alias}.remote_feed_url), \
+         (SELECT t.feed_guid FROM feeds t WHERE t.feed_url = {alias}.remote_feed_url))"
     )
 }
 
-/// Returns whether the feed `feed_guid` is held and is in `group`.
+/// The SQL expression for the group of a listed item (ADR 0110 §7.1).
+///
+/// The group of an item is the group of its target feed. The expression gives
+/// null when no held feed fits the item (§7.5), and when the target is a
+/// publisher feed. This expression is the one join of §7.6. Each read of a
+/// publisher feed calls it, in SQL or through [`listed_item_group`].
+#[must_use]
+pub fn listed_feed_group(alias: &str) -> String {
+    format!(
+        "(SELECT g.medium_group FROM feeds g WHERE g.feed_guid = {})",
+        listed_feed_guid(alias)
+    )
+}
+
+/// Gives the group of the target feed of one listed item, or `None`.
+///
+/// This function runs [`listed_feed_group`] on one pair of values. A caller
+/// that reads items one by one uses it, so that it applies the same join as
+/// the lists and the search.
+///
+/// # Errors
+///
+/// Returns [`DbError`] if the query fails.
+pub fn listed_item_group(
+    conn: &Connection,
+    remote_feed_guid: &str,
+    remote_feed_url: Option<&str>,
+) -> Result<Option<String>, DbError> {
+    let sql = format!(
+        "SELECT {} FROM (SELECT ?1 AS remote_feed_guid, ?2 AS remote_feed_url) item",
+        listed_feed_group("item")
+    );
+    Ok(conn
+        .prepare_cached(&sql)?
+        .query_row(params![remote_feed_guid, remote_feed_url], |row| row.get(0))?)
+}
+
+/// The SQL condition that an ordinary feed row is in a group (ADR 0110 §6.2).
+///
+/// `alias` names the `feeds` table in the statement. Publisher feeds have no
+/// stored group; callers use [`publisher_group_condition`] for those rows.
+#[must_use]
+pub fn feed_group_condition(alias: &str, param: usize) -> String {
+    format!(
+        "({alias}.medium_group = ?{param} OR ({alias}.medium_group IS NULL AND lower(COALESCE({alias}.raw_medium, '')) != 'publisher' AND ?{param} = 'music'))"
+    )
+}
+
+/// The SQL condition that a publisher feed has an item in a group (ADR 0110 §7.6).
+#[must_use]
+pub fn publisher_group_condition(feed_guid: &str, param: usize) -> String {
+    let target_group = listed_feed_group("item");
+    format!(
+        "EXISTS(SELECT 1 FROM feed_remote_items_raw item WHERE item.feed_guid = {feed_guid} AND ({target_group}) = ?{param})"
+    )
+}
+
+/// The SQL condition that a feed row belongs to a group's path (ADR 0110 §7.6).
+#[must_use]
+pub fn feed_path_condition(alias: &str, param: usize) -> String {
+    format!(
+        "({} OR (lower({alias}.raw_medium) = 'publisher' AND {}))",
+        feed_group_condition(alias, param),
+        publisher_group_condition(&format!("{alias}.feed_guid"), param)
+    )
+}
+
+/// Returns whether the feed `feed_guid` is held and is in the path of `group`.
+///
+/// A publisher feed is in a path by the join of ADR 0110 §7.6.
 ///
 /// # Errors
 ///
@@ -1184,7 +1255,7 @@ pub fn feed_in_group(
 ) -> Result<bool, DbError> {
     let sql = format!(
         "SELECT EXISTS(SELECT 1 FROM feeds WHERE feed_guid = ?1 AND {})",
-        feed_group_condition("feeds", 2)
+        feed_path_condition("feeds", 2)
     );
     Ok(conn.query_row(&sql, params![feed_guid, group.name()], |row| row.get(0))?)
 }
@@ -1202,7 +1273,7 @@ pub fn feed_in_other_group(
 ) -> Result<bool, DbError> {
     let sql = format!(
         "SELECT EXISTS(SELECT 1 FROM feeds WHERE feed_guid = ?1 AND NOT {})",
-        feed_group_condition("feeds", 2)
+        feed_path_condition("feeds", 2)
     );
     Ok(conn.query_row(&sql, params![feed_guid, group.name()], |row| row.get(0))?)
 }
@@ -6606,53 +6677,39 @@ pub struct PublisherLinkStats {
     pub unresolved: i64,
 }
 
-/// Returns the resolution counts of each listed publisher link, for `GET
-/// /v1/publisher-links/stats` (ADR 0049 §8, plan decision 9).
+/// Returns the resolution counts of the listed publisher links of one path,
+/// for `GET /v1/publisher-links/stats` (ADR 0049 §8, ADR 0110 §7.6).
 ///
-/// A listed link is a `feed_remote_items_raw` row with `medium = "music"`
-/// whose feed has `raw_medium = "publisher"`. The `raw_medium` comparison is
-/// case-insensitive, in SQL, the way [`crate::medium::is_publisher`]
-/// compares it in Rust. The `medium` comparison is the exact match the
-/// `publisher` view itself uses, so this count agrees with that view.
-///
-/// This function resolves each listed link with [`resolve_listed_feed`] and
-/// counts each resolution kind.
+/// A listed link is a `feed_remote_items_raw` row of a feed with
+/// `raw_medium = "publisher"`. The comparison is case-insensitive, in SQL,
+/// the way [`crate::medium::is_publisher`] compares it in Rust. The link counts
+/// only when its target feed is held and is in `group`, so `unresolved` is
+/// always zero. The `medium` attribute of the item does not select it
+/// (§7.4). The group comes from [`listed_feed_group`].
 ///
 /// # Errors
 ///
 /// Returns [`DbError`] if a query fails.
-pub fn get_publisher_link_stats(conn: &Connection) -> Result<PublisherLinkStats, DbError> {
-    let mut stmt = conn.prepare(
-        "SELECT r.remote_feed_guid, r.remote_feed_url \
+pub fn get_publisher_link_stats(
+    conn: &Connection,
+    group: stophammer_parser::medium_group::MediumGroup,
+) -> Result<PublisherLinkStats, DbError> {
+    let sql = format!(
+        "SELECT COUNT(*), \
+                COALESCE(SUM(EXISTS(SELECT 1 FROM feeds t WHERE t.feed_guid = r.remote_feed_guid)), 0) \
          FROM feed_remote_items_raw r \
          JOIN feeds f ON f.feed_guid = r.feed_guid \
-         WHERE r.medium = 'music' AND lower(f.raw_medium) = 'publisher'",
-    )?;
-    let rows = stmt.query_map([], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
-    })?;
-
-    let mut listed_links = Vec::new();
-    for row in rows {
-        listed_links.push(row?);
-    }
-
-    let mut resolved_by_guid = 0i64;
-    let mut resolved_by_feed_url = 0i64;
-    let mut unresolved = 0i64;
-    for (remote_feed_guid, remote_feed_url) in &listed_links {
-        match resolve_listed_feed(conn, remote_feed_guid, remote_feed_url.as_deref())? {
-            ListedFeedResolution::Guid { .. } => resolved_by_guid += 1,
-            ListedFeedResolution::FeedUrl { .. } => resolved_by_feed_url += 1,
-            ListedFeedResolution::Unresolved => unresolved += 1,
-        }
-    }
-
+         WHERE lower(f.raw_medium) = 'publisher' AND {} = ?1",
+        listed_feed_group("r")
+    );
+    let (listed_links, resolved_by_guid): (i64, i64) = conn
+        .prepare_cached(&sql)?
+        .query_row(params![group.name()], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(PublisherLinkStats {
-        listed_links: resolved_by_guid + resolved_by_feed_url + unresolved,
+        listed_links,
         resolved_by_guid,
-        resolved_by_feed_url,
-        unresolved,
+        resolved_by_feed_url: listed_links - resolved_by_guid,
+        unresolved: 0,
     })
 }
 

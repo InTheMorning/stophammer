@@ -95,8 +95,9 @@ async fn ingest(
             "remote_items": remote_items,
         }
     });
-    common::name_publisher_from_payload(&stophammer::api::build_router(Arc::clone(st)), &payload)
-        .await;
+    let payload =
+        common::with_publisher_target(&stophammer::api::build_router(Arc::clone(st)), &payload)
+            .await;
     let resp = stophammer::api::build_router(Arc::clone(st))
         .oneshot(
             Request::builder()
@@ -459,10 +460,32 @@ async fn scan_state(head: &[&str], tail: &[&str]) -> Arc<stophammer::api::AppSta
     let db = common::test_db_arc();
     {
         let conn = db.lock().expect("db lock");
+        // ADR 0110 §7.6: a publisher feed is in the path only when an item has
+        // a held target. Each filler lists this held music feed.
+        let mut target = filler("fill-target", "target");
+        target.raw_medium = Some("music".into());
+        stophammer::db::upsert_feed(&conn, &target).expect("upsert target");
         for n in 0..stophammer::query::LINK_FACT_FILTER_SCAN_MAX + 50 {
             let guid = format!("fill-{n:05}");
             stophammer::db::upsert_feed(&conn, &filler(&guid, &format!("m {n:05}")))
                 .expect("upsert filler");
+            stophammer::db::replace_feed_remote_items_raw(
+                &conn,
+                &guid,
+                &[stophammer::model::FeedRemoteItemRaw {
+                    id: None,
+                    feed_guid: guid.clone(),
+                    position: 0,
+                    medium: None,
+                    remote_feed_guid: "fill-target".into(),
+                    remote_feed_url: None,
+                    rel: None,
+                    source: "test".into(),
+                    remote_item_guid: None,
+                    remote_item_title: None,
+                }],
+            )
+            .expect("list target");
         }
     }
     let st = state(db);
@@ -629,6 +652,28 @@ fn title_state() -> Arc<stophammer::api::AppState> {
             .expect("populate track");
         }
         for (guid, title) in [("pb1", "Moonlight Pub"), ("pb2", "Other Pub")] {
+            // ADR 0110 §7.6: a publisher feed is in the path only when an item
+            // has a held target. Each publisher lists the held feed `fa`.
+            let mut feed = title_feed(guid, title, 0, 100);
+            feed.raw_medium = Some("publisher".into());
+            stophammer::db::upsert_feed(&conn, &feed).expect("upsert publisher feed");
+            stophammer::db::replace_feed_remote_items_raw(
+                &conn,
+                guid,
+                &[stophammer::model::FeedRemoteItemRaw {
+                    id: None,
+                    feed_guid: guid.into(),
+                    position: 0,
+                    medium: None,
+                    remote_feed_guid: "fa".into(),
+                    remote_feed_url: None,
+                    rel: None,
+                    source: "test".into(),
+                    remote_item_guid: None,
+                    remote_item_title: None,
+                }],
+            )
+            .expect("list target");
             stophammer::search::populate_search_index(
                 &conn,
                 "publisher",

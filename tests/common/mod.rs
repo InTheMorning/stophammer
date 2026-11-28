@@ -152,12 +152,15 @@ pub fn test_groups_with_publisher_chain() -> Arc<stophammer::node_mediums::NodeG
 }
 
 #[allow(dead_code, reason = "used by publisher ingest tests")]
+/// Ingests a held music feed that names the publisher feed `guid` (ADR 0110
+/// §7.2a). It gives the GUID and the URL of that music feed. The music feed is a
+/// held target that the publisher feed can list (ADR 0110 §7.6).
 pub async fn name_publisher_with_music_feed(
     app: &axum::Router,
     token: &str,
     guid: &str,
     url: &str,
-) {
+) -> (String, String) {
     use axum::body::Body;
     use http::Request;
     use http_body_util::BodyExt;
@@ -220,17 +223,73 @@ pub async fn name_publisher_with_music_feed(
     let body: serde_json::Value = serde_json::from_slice(&body).expect("parse response");
     assert_eq!(status, http::StatusCode::OK);
     assert_eq!(body["accepted"], true, "{body}");
+    (music_guid, music_url)
 }
 
+/// Names the publisher feed of `payload` with a held music feed, and gives
+/// that feed as a remote item that the publisher feed can list. It gives
+/// `None` when `payload` is not a publisher feed.
 #[allow(dead_code, reason = "used by publisher ingest tests")]
-pub async fn name_publisher_from_payload(app: &axum::Router, payload: &serde_json::Value) {
+pub async fn name_publisher_from_payload(
+    app: &axum::Router,
+    payload: &serde_json::Value,
+) -> Option<serde_json::Value> {
     if payload["feed_data"]["raw_medium"] != "publisher" {
-        return;
+        return None;
     }
     let token = payload["crawl_token"].as_str().expect("crawl token");
     let guid = payload["feed_data"]["feed_guid"]
         .as_str()
         .expect("feed GUID");
     let url = payload["source_url"].as_str().expect("source URL");
-    name_publisher_with_music_feed(app, token, guid, url).await;
+    let (music_guid, music_url) = name_publisher_with_music_feed(app, token, guid, url).await;
+    Some(serde_json::json!({
+        "position": 0,
+        "remote_feed_guid": music_guid,
+        "remote_feed_url": music_url
+    }))
+}
+
+/// Gives the publisher feed in `payload` the held target `item`, when the feed
+/// lists no item. A feed that lists an item keeps its own list. `item` is the
+/// value of [`name_publisher_from_payload`].
+#[allow(dead_code, reason = "used by publisher ingest tests")]
+pub fn list_target(payload: &mut serde_json::Value, item: Option<serde_json::Value>) {
+    let Some(item) = item else { return };
+    let feed_data = &mut payload["feed_data"];
+    let lists_none = feed_data["remote_items"]
+        .as_array()
+        .is_none_or(Vec::is_empty);
+    if lists_none {
+        feed_data["remote_items"] = serde_json::json!([item]);
+    }
+}
+
+/// Names the publisher feed of `payload` with a held music feed (ADR 0110
+/// §7.2a), and gives back a copy of `payload` that lists that feed as its
+/// target when the feed lists no item (ADR 0110 §7.6). A payload that is not a
+/// publisher feed comes back unchanged.
+#[allow(dead_code, reason = "used by publisher ingest tests")]
+pub async fn with_publisher_target(
+    app: &axum::Router,
+    payload: &serde_json::Value,
+) -> serde_json::Value {
+    let item = name_publisher_from_payload(app, payload).await;
+    let mut payload = payload.clone();
+    list_target(&mut payload, item);
+    payload
+}
+
+/// Raw SQL fixture. Gives the publisher feed `publisher_guid` one remote item
+/// with the held feed `target_guid` as its target, so that the publisher feed
+/// is in the path of that feed (ADR 0110 §7.6).
+#[allow(dead_code, reason = "used by raw SQL fixtures")]
+pub fn list_target_raw(conn: &Connection, publisher_guid: &str, target_guid: &str) {
+    conn.execute(
+        "INSERT INTO feed_remote_items_raw \
+         (feed_guid, position, medium, remote_feed_guid, remote_feed_url, source) \
+         VALUES (?1, 0, NULL, ?2, NULL, 'test')",
+        rusqlite::params![publisher_guid, target_guid],
+    )
+    .expect("list the target of the publisher feed");
 }

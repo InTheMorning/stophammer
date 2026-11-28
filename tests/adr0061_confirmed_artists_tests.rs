@@ -67,8 +67,9 @@ async fn ingest(st: &Arc<stophammer::api::AppState>, feed: &Feed<'_>) {
             "remote_items": feed.remote_items,
         }
     });
-    common::name_publisher_from_payload(&stophammer::api::build_router(Arc::clone(st)), &payload)
-        .await;
+    let payload =
+        common::with_publisher_target(&stophammer::api::build_router(Arc::clone(st)), &payload)
+            .await;
     let resp = stophammer::api::build_router(Arc::clone(st))
         .oneshot(
             Request::builder()
@@ -436,18 +437,29 @@ async fn unresolved_listed_album_is_not_counted() {
     let p_guid = "p-unresolved";
     let p_url = "https://p.example/unresolved.xml";
 
+    // ADR 0110 §7.6: a publisher feed is in the path only when one item has a
+    // held target. A held album with a placeholder artist gives that target
+    // and adds no artist to a list.
+    ingest(
+        &st,
+        &plain_album("album-held", "https://a.example/held.xml", "Held", None),
+    )
+    .await;
     ingest(
         &st,
         &publisher(
             p_guid,
             p_url,
             "Publisher Unresolved",
-            json!([remote_item(
-                0,
-                "music",
-                "album-never-ingested",
-                "https://a.example/never-ingested.xml"
-            )]),
+            json!([
+                remote_item(0, "music", "album-held", "https://a.example/held.xml"),
+                remote_item(
+                    1,
+                    "music",
+                    "album-never-ingested",
+                    "https://a.example/never-ingested.xml"
+                )
+            ]),
         ),
     )
     .await;

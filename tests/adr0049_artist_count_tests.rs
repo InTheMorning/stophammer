@@ -81,7 +81,13 @@ async fn body_json(resp: axum::response::Response) -> serde_json::Value {
 }
 
 async fn ingest(app: axum::Router, payload: &serde_json::Value) {
-    common::name_publisher_from_payload(&app, payload).await;
+    // ADR 0110 §7.6: a publisher feed is in a path only when it lists a held feed.
+    let mut listed_payload = payload.clone();
+    common::list_target(
+        &mut listed_payload,
+        common::name_publisher_from_payload(&app, payload).await,
+    );
+    let payload = &listed_payload;
     let resp = app
         .oneshot(
             Request::builder()
@@ -438,6 +444,10 @@ async fn publisher_with_no_album_gives_zero_and_empty_list() {
 
     let p_guid = "artist-count-p-empty";
     let p_url = "https://example.com/artist-count/p-empty.xml";
+    // ADR 0110 §7.6: the item resolves to a held music feed, which has no
+    // `itunes_author`, so the publisher feed is in the path with no album.
+    let (target_guid, target_url) =
+        common::name_publisher_with_music_feed(&app, crawl_token, p_guid, p_url).await;
     let payload = serde_json::json!({
         "feed_guid": p_guid,
         "title": "Artist Count Publisher With No Album",
@@ -446,8 +456,8 @@ async fn publisher_with_no_album_gives_zero_and_empty_list() {
         "remote_items": [{
             "position": 0,
             "medium": "music",
-            "remote_feed_guid": "artist-count-p-empty-never-ingested",
-            "remote_feed_url": "https://example.com/artist-count/never-ingested.xml"
+            "remote_feed_guid": target_guid,
+            "remote_feed_url": target_url
         }]
     });
     ingest(

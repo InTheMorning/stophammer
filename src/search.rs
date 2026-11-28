@@ -709,14 +709,14 @@ struct RankRows<'a> {
     group: Option<MediumGroup>,
 }
 
-/// The condition of the group on `e.medium_group` (ADR 0110 §5.4 and §6.2).
-///
-/// A row with no group is a `publisher` row. It stays on the music paths, as
-/// before the groups. ADR 0110 §7.6 changes that rule.
+/// The condition of the group on a search row (ADR 0110 §5.4 and §7.6).
 fn group_condition(group: MediumGroup, values: &mut Vec<Value>) -> String {
     values.push(Value::Text(group.name().to_owned()));
     let n = values.len();
-    format!("(e.medium_group = ?{n} OR (e.medium_group IS NULL AND ?{n} = 'music'))")
+    format!(
+        "(e.medium_group = ?{n} OR (e.medium_group IS NULL AND e.entity_type != 'publisher' AND ?{n} = 'music') OR (e.entity_type = 'publisher' AND {}))",
+        crate::db::publisher_group_condition("e.entity_id", n)
+    )
 }
 
 /// The feed row types that a `medium` parameter selects, in one group.

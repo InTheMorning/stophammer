@@ -83,6 +83,23 @@ fn seeded() -> Arc<Mutex<rusqlite::Connection>> {
         put("track", &track("f2", "t2"), "Other Band", "Cut");
         put("publisher", "p1", "", "Pub Night");
         put("publisher", "p2", "", "Quiet");
+        // ADR 0110 §7.6: a publisher feed is in the path only when an item has
+        // a held target. Each publisher feed lists the held feed `f1`.
+        for (guid, medium, group) in [
+            ("f1", "music", Some("music")),
+            ("p1", "publisher", None),
+            ("p2", "publisher", None),
+        ] {
+            conn.execute(
+                "INSERT INTO feeds (feed_guid, feed_url, title, title_lower, raw_medium, \
+                 medium_group, created_at, updated_at) VALUES (?1, ?2, ?1, ?1, ?3, ?4, 1, 1)",
+                rusqlite::params![guid, format!("https://example.test/{guid}"), medium, group],
+            )
+            .expect("insert feed");
+            if medium == "publisher" {
+                common::list_target_raw(&conn, guid, "f1");
+            }
+        }
     }
     db
 }

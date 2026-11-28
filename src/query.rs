@@ -2229,7 +2229,7 @@ async fn handle_get_feed(
             .query_row(
                 &format!(
                     "SELECT {FEED_ROW_COLUMNS} FROM feeds WHERE feed_guid = ?1 AND {}",
-                    db::feed_group_condition("feeds", 2)
+                    db::feed_path_condition("feeds", 2)
                 ),
                 params![feed_guid, group.name()],
                 feed_row_from_sql,
@@ -2340,14 +2340,22 @@ impl PublisherFeedName {
 /// Builds the derived artist count of a publisher feed, ADR 0049 §7.
 ///
 /// Reads the albums of `feed_guid` with
-/// [`db::get_publisher_album_release_artists`], keeps the album with the
+/// [`db::get_publisher_album_release_artists`], keeps only the albums in
+/// `group` (ADR 0110 §7.6), keeps the album with the
 /// lowest `feed_guid` for each distinct normalized `release_artist`, and
 /// gives the count and the raw values, sorted by the normalized value.
 fn publisher_artist_count(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: &str,
 ) -> Result<(i64, Vec<String>), api::ApiError> {
-    let mut albums = db::get_publisher_album_release_artists(conn, feed_guid)?;
+    let mut albums = Vec::new();
+    // ADR 0110 §7.6: the count counts only the albums of the group of the path.
+    for album in db::get_publisher_album_release_artists(conn, feed_guid)? {
+        if db::feed_in_group(conn, group, &album.feed_guid)? {
+            albums.push(album);
+        }
+    }
     albums.sort_by(|a, b| a.feed_guid.cmp(&b.feed_guid));
 
     // A `BTreeMap` keyed by the normalized value both dedupes and sorts by
@@ -2666,6 +2674,7 @@ fn build_feed_response(
     params: &ListQuery,
 ) -> Result<FeedResponse, api::ApiError> {
     let feed_guid = row.feed_guid.clone();
+    let is_publisher_feed = medium::is_publisher(row.raw_medium.as_deref());
     let (publisher_feed_guid, publisher_feed_title) =
         PublisherFeedName::into_fields(resolve_publisher_feed(conn, &feed_guid)?);
     let (copy_count, _newest_open_copy_first_seen) = db::open_copy_summary(conn, &feed_guid)?;
@@ -2742,7 +2751,7 @@ fn build_feed_response(
     // include below can reuse it instead of calling `load_publisher` again.
     let mut publisher_rows: Option<Vec<PublisherResponse>> = None;
     if medium::is_publisher(resp.raw_medium.as_deref()) {
-        let (count, artists) = publisher_artist_count(conn, &feed_guid)?;
+        let (count, artists) = publisher_artist_count(conn, group, &feed_guid)?;
         resp.distinct_release_artist_count = Some(count);
         resp.distinct_release_artists = Some(artists);
 
@@ -2848,6 +2857,18 @@ fn build_feed_response(
             "remote_items" => {
                 let mut items = Vec::new();
                 for item in db::get_feed_remote_items_for_feed(conn, &feed_guid)? {
+                    // ADR 0110 §7.6: a publisher feed gives only the items of
+                    // the group of the path.
+                    if is_publisher_feed
+                        && !listed_item_in_group(
+                            conn,
+                            group,
+                            &item.remote_feed_guid,
+                            item.remote_feed_url.as_deref(),
+                        )?
+                    {
+                        continue;
+                    }
                     items.push(feed_remote_item_response(conn, group, item)?);
                 }
                 resp.remote_items = Some(items);
@@ -2855,6 +2876,16 @@ fn build_feed_response(
             "podroll" => {
                 let mut items = Vec::new();
                 for item in db::get_feed_podroll_for_feed(conn, &feed_guid)? {
+                    // ADR 0110 §7.7: a podroll item follows the rule of the
+                    // items of a publisher feed.
+                    if !listed_item_in_group(
+                        conn,
+                        group,
+                        &item.remote_feed_guid,
+                        item.remote_feed_url.as_deref(),
+                    )? {
+                        continue;
+                    }
                     let resolution = db::resolve_listed_feed(
                         conn,
                         &item.remote_feed_guid,
@@ -3230,7 +3261,7 @@ fn named_feed_summary(
             &format!(
                 "SELECT title, image_url, release_artist, release_artist_source, episode_count, \
                  newest_item_at FROM feeds WHERE feed_guid = ?1 AND {}",
-                db::feed_group_condition("feeds", 2)
+                db::feed_path_condition("feeds", 2)
             ),
             params![feed_guid, group.name()],
             |row| {
@@ -3419,16 +3450,7 @@ fn music_to_publisher_facts(
     let mut matched_item_rel = None;
 
     if let Some(publisher_guid) = publisher_resolution.feed_guid() {
-        for candidate in db::get_feed_remote_items_for_feed(conn, publisher_guid)?
-            .into_iter()
-            .filter(|item| {
-                if medium::is_musicl(current_feed.raw_medium.as_deref()) {
-                    medium::is_musicl(item.medium.as_deref())
-                } else {
-                    item.medium.as_deref() == Some("music")
-                }
-            })
-        {
+        for candidate in db::get_feed_remote_items_for_feed(conn, publisher_guid)? {
             let candidate_resolution = db::resolve_listed_feed(
                 conn,
                 &candidate.remote_feed_guid,
@@ -3721,12 +3743,35 @@ fn build_publisher_row(
     current_feed_remote_items: &[crate::model::FeedRemoteItemRaw],
     item: &PublisherRowItem<'_>,
 ) -> Result<Option<PublisherResponse>, api::ApiError> {
-    let Some(direction) = publisher_direction(current_feed, item.medium) else {
+    let is_publisher_feed = medium::is_publisher(current_feed.raw_medium.as_deref());
+    if !is_publisher_feed && publisher_direction(current_feed, item.medium).is_none() {
+        return Ok(None);
+    }
+    // ADR 0110 §7.1 and §7.6: the item of a publisher feed is in the group of
+    // its target feed. No attribute of the item selects the direction.
+    if is_publisher_feed
+        && !listed_item_in_group(conn, group, item.remote_feed_guid, item.remote_feed_url)?
+    {
+        return Ok(None);
+    }
+    let remote_resolution =
+        db::resolve_listed_feed(conn, item.remote_feed_guid, item.remote_feed_url)?;
+    let remote_feed_medium = remote_resolution
+        .feed_guid()
+        .map(|guid| db::get_feed(conn, guid))
+        .transpose()?
+        .flatten()
+        .and_then(|feed| feed.raw_medium);
+    let Some(direction) = publisher_direction(
+        current_feed,
+        if is_publisher_feed {
+            remote_feed_medium.as_deref()
+        } else {
+            item.medium
+        },
+    ) else {
         return Ok(None);
     };
-
-    let remote_feed_medium =
-        db::get_feed(conn, item.remote_feed_guid)?.and_then(|feed| feed.raw_medium);
 
     let facts = match direction {
         "music_to_publisher" => music_to_publisher_facts(
@@ -3943,9 +3988,29 @@ fn load_track_publisher(
     Ok(rows)
 }
 
+/// Whether a listed item is in `group` (ADR 0110 §7.1 and §7.5).
+///
+/// The group of an item is the group of its held target feed, from
+/// [`db::listed_item_group`]. An item with no held target is in no group.
+fn listed_item_in_group(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    remote_feed_guid: &str,
+    remote_feed_url: Option<&str>,
+) -> Result<bool, api::ApiError> {
+    Ok(
+        db::listed_item_group(conn, remote_feed_guid, remote_feed_url)?.as_deref()
+            == Some(group.name()),
+    )
+}
+
 fn publisher_direction(current_feed: &Feed, item_medium: Option<&str>) -> Option<&'static str> {
-    if medium::is_publisher(current_feed.raw_medium.as_deref()) && medium::is_musicl(item_medium) {
-        return Some("publisher_to_playlist");
+    if medium::is_publisher(current_feed.raw_medium.as_deref()) {
+        return if medium::is_musicl(item_medium) {
+            Some("publisher_to_playlist")
+        } else {
+            Some("publisher_to_music")
+        };
     }
     match item_medium {
         Some("publisher") => Some("music_to_publisher"),
@@ -5118,7 +5183,7 @@ fn recent_feed_rows(
            AND (?5 IS NULL OR feed_guid IN (SELECT value FROM json_each(?5))) \
          ORDER BY {order_clause} \
          LIMIT ?4",
-        in_group = db::feed_group_condition("feeds", 6)
+        in_group = db::feed_path_condition("feeds", 6)
     ))?;
     let rows = stmt
         .query_map(
@@ -5677,7 +5742,7 @@ fn by_name_feed_rows(
            AND (?6 IS NULL OR feed_guid IN (SELECT value FROM json_each(?6))) \
          ORDER BY title_sort {order}, feed_guid {order} \
          LIMIT ?5",
-        in_group = db::feed_group_condition("feeds", 7)
+        in_group = db::feed_path_condition("feeds", 7)
     ))?;
     let rows = stmt
         .query_map(
@@ -6010,9 +6075,10 @@ impl ArtistNameGroup {
     }
 }
 
-/// Reads every feed with the medium `publisher`: its GUID, title and image
-/// URL. ADR 0070 §3: every such feed gives a `publisher` row, even one that
-/// no music feed names.
+/// Reads every publisher feed that is in the path of `group`: its GUID, title
+/// and image URL. ADR 0070 §3: every such feed gives a `publisher` row, even
+/// one that no music feed names. A publisher feed is in a path by the join of
+/// ADR 0110 §7.6.
 fn publisher_feed_rows(
     conn: &rusqlite::Connection,
     group: MediumGroup,
@@ -6020,7 +6086,7 @@ fn publisher_feed_rows(
     let mut stmt = conn.prepare(&format!(
         "SELECT feed_guid, title, image_url, release_artist, release_artist_source \
          FROM feeds WHERE lower(raw_medium) = 'publisher' AND {}",
-        db::feed_group_condition("feeds", 1)
+        db::feed_path_condition("feeds", 1)
     ))?;
     let rows = stmt
         .query_map([group.name()], |row| {
@@ -7890,25 +7956,6 @@ impl From<db::PublisherLinkStats> for PublisherLinkStatsResponse {
     }
 }
 
-/// The counts of the music links of the publisher feeds. A publisher feed
-/// is on the music paths only in this version, so another group gives zero
-/// counts. ADR 0110 task 007 changes the rule for publisher rows.
-fn publisher_link_stats(
-    conn: &rusqlite::Connection,
-    group: MediumGroup,
-) -> Result<db::PublisherLinkStats, db::DbError> {
-    if group == MediumGroup::Music {
-        db::get_publisher_link_stats(conn)
-    } else {
-        Ok(db::PublisherLinkStats {
-            listed_links: 0,
-            resolved_by_guid: 0,
-            resolved_by_feed_url: 0,
-            unresolved: 0,
-        })
-    }
-}
-
 async fn handle_publisher_link_stats(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
@@ -7920,7 +7967,7 @@ async fn handle_publisher_link_stats(
             message: format!("database reader pool error: {e}"),
             www_authenticate: None,
         })?;
-        let link_stats = publisher_link_stats(&conn, group)?;
+        let link_stats = db::get_publisher_link_stats(&conn, group)?;
         Ok::<_, api::ApiError>(QueryResponse {
             data: PublisherLinkStatsResponse::from(link_stats),
             pagination: Pagination {
