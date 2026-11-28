@@ -48,7 +48,7 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) and
   [ADR 0109](docs/adr/0109-our-podcast-group-holds-a-curated-list.md) are
   Proposed. No code is written. The version with the operator choices of
-  musicindex-research `b04ea41` waits for a gap check of the orchestrator.
+  musicindex-research `e4cbbdb` waits for a gap check of the orchestrator.
   ADR 0110 open point 2 (the ADR 0038 consolidation) closes before the
   operator accepts the two records together. Open points 3 and 4 stay open
   after the acceptance.

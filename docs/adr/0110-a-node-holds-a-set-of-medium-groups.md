@@ -475,23 +475,35 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    refusal for a limit of this item. It counts the other refusals of this
    item.
 
-   2a. A held feed of the group `music` names a publisher feed in one of
-   these conditions:
-   - The publisher reference of the music feed (a remote item with the
-     medium `publisher`) resolves to the publisher feed with
-     `db::resolve_listed_feed`. This is the `music_to_publisher` link.
-   - A remote item of the publisher feed resolves to the music feed (item 1).
+   2a. A held feed of the group `music` names a publisher feed through its
+   publisher reference, a remote item with the medium `publisher`. The
+   reference gives the `podcast:guid` or the source URL of the publisher
+   feed. This is the
+   `music_to_publisher` link, which section 7.11 keeps.
+   - The check compares the GUID and the source URL of the incoming
+     publisher feed with the stored publisher references of the held music
+     feeds. It does not use `db::resolve_listed_feed`, because that function
+     finds only a held feed (`src/db.rs:6220-6250`). At the first ingest the
+     node does not hold the publisher feed.
+   - A remote item of the publisher feed that lists a held music feed does
+     not name the publisher feed. A third party can list the GUID of each
+     music feed, so only the music feed confirms its publisher.
+   - The check runs before the verifier chain, out of the chain list, as the
+     admission check of section 3.7 does. A `VERIFIER_CHAIN_PUBLISHER` value
+     cannot remove it.
+   - A feed of another group does not name a publisher feed. Thus a
+     publisher feed that lists only podcasts is refused (open point 4).
+   - The refusal has the fixed reason `[publisher] publisher_not_named`. The
+     crawler does not cache it as the node answer (section 9.9). A music
+     feed can name the publisher feed later, with no change to the publisher
+     feed.
 
-   The check runs before the verifier chain, out of the chain list, as the
-   admission check of section 3.7 does. A `VERIFIER_CHAIN_PUBLISHER` value
-   cannot remove it. A feed of another group does not name a publisher feed.
-   Thus a publisher feed that lists only podcasts is refused (open point 4).
-
-   On the backup, 1,768 of the 1,819 publisher feeds are named by the first
-   condition, and 1,793 by the second. The 26 feeds of item 9 meet neither.
-   A publisher feed that arrives before each of its music feeds is refused.
-   The crawler reaches it again from the publisher reference of a music feed
-   (section 9.7).
+   On the backup, a held music feed names 1,768 of the 1,819 publisher feeds.
+   The other 51 retire under section 10. 26 of them are the feeds of item 9.
+   The other 25 list held music feeds, but these music feeds do not name
+   them. A publisher feed that
+   arrives before each of its music feeds is refused. The crawler reaches it
+   again from the publisher reference of a music feed (section 9.7).
 3. Ingest drops the local tracks and live items of a publisher feed, as it
    does for a `musicL` feed (`src/api.rs:3264`). The one publisher track of
    the backup leaves at the next ingest of its feed. A publisher feed has no
@@ -520,8 +532,7 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    gives status 404 for it. The node keeps it until section 10 retires it,
    and the crawler finds it through `GET /node/publisher-feeds`
    (section 8.4). A held publisher feed that item 2a no longer accepts gets
-   counted refusals. Thus the 26 feeds of item 9 retire after two crawls 24
-   hours or more apart.
+   counted refusals, so it retires after two crawls 24 hours or more apart.
 9. This changes the publisher answers of `/v1` today:
    - An item with no `medium` attribute and a music target feed now gives a
      `publisher_to_music` row. On the backup, the Doerfels publisher gains
@@ -595,6 +606,11 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
 8. The crawler skips a URL for seven days after each node `413`, also for a
    feed with a medium. This changes the rule of `feed_skip.rs:31-40`, which
    applies only to a feed with no medium.
+9. The crawler adds `publisher_not_named` (section 7.2a) to
+   `UNCACHED_NODE_REASONS` (`stophammer-crawler/src/crawl.rs:980`). After a `304`, the crawler then
+   sends the kept body again. A refusal that section 10.2 counts for a held
+   feed does not need an entry. Section 10.5 gives the same result while the
+   retire waits.
 
 ### 10. A stale copy retires
 
@@ -751,6 +767,10 @@ The operator wants one node with the two groups.
   feed that fails the checks two times 24 hours apart. Examples are a music
   feed that loses its `podcast:medium` tag or its value block, and a podcast
   that loses its funding tag. Today such a feed stays with its old rows.
+- **A publisher feed depends on its music feeds.** Section 10 can retire
+  the last music feed that names a publisher feed. Or that music feed can
+  remove its publisher reference. Then the publisher feed gets counted
+  refusals. It retires 24 hours or more later.
 - **Six records change.** ADR 0034, ADR 0099, ADR 0100, ADR 0101,
   ADR 0102 and ADR 0079 each get a "Changed by: ADR 0110" line when the operator accepts
   this record. The line of ADR 0101 is its third. ADR 0038 needs a
@@ -818,7 +838,10 @@ the revisions (`f046171` and `b546e1e`):
 | G3 | Section 7.2 gives the status, and section 10.2 does not count it. |
 | G4 | Section 10.6. |
 | G5 | ADR 0079 is under Changes, and section 10.4 names the contract text. |
-| G6 | Section 7.2a. A held music feed must name the publisher feed. Open point 3 keeps the artist with no release open. |
+| G6 | Section 7.2a. The publisher reference of a held music feed must name the publisher feed. Open point 3 keeps the artist with no release open. |
+| G11 | Section 7.2a compares the stored publisher references, not the resolver. |
+| G12 | Section 9.9. |
+| G13 | Consequences. |
 | G7 | The default chain of section 7.2 is `feed_guid`. |
 | G8 | Consequences. |
 | G9 | The operator read of section 3.9. |
@@ -839,12 +862,13 @@ Mechanical. Each criterion is a test:
 - A node with `music,podcast` selects the chain from the medium. A podcast
   feed does not run `medium_music` or `v4v_payment`. A publisher feed runs
   only `VERIFIER_CHAIN_PUBLISHER`.
-- A publisher feed with no item attribute is accepted when its item resolves
-  to a held music feed. A publisher feed that a held music feed names is
-  accepted, also with only unresolved items.
-- A publisher feed is refused in two cases: it has only podcast items, or it
-  has only unresolved items and no music feed names it. The reason starts
-  with `[publisher]`, and section 10 counts the refusal.
+- A held music feed names a publisher feed. The first ingest of that
+  publisher feed is accepted, also with only unresolved items. The test uses
+  each of the GUID and the source URL of the publisher feed.
+- A publisher feed is refused with `[publisher] publisher_not_named` in
+  these cases: it lists only podcasts, it lists only held music feeds that
+  do not name it, or no music feed names it. For a held publisher feed,
+  section 10 counts the refusal.
 - A publisher feed with 1,001 remote items gives status 400. A publisher body
   of 3 MiB gives status 413. Each reason starts with `[publisher]`, and
   section 10.2 does not count it.
@@ -908,7 +932,9 @@ Mechanical. Each criterion is a test:
   an item with the attribute `podcast` on a node with `podcast` `list`.
 - The crawler skips a URL for seven days after a node `413` for a feed with a
   medium. After its first start with this release, the crawler sends the kept
-  body after a `304` for a URL whose cached answer was `rejected`. After a counted refusal, the crawler sends its kept body after a
+  body after a `304` for a URL whose cached answer was `rejected`. The
+  crawler does not cache `publisher_not_named`, and it sends the kept body
+  after a `304`. After a counted refusal, the crawler sends its kept body after a
   `304`, and no skip applies until the next node answer.
 
 Visual: none.
