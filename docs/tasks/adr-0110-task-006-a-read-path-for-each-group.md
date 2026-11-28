@@ -52,6 +52,21 @@ Publisher rows keep the rule of today in this task. Task 007 changes them.
    The test `each_route_has_a_class` fails for a route with no class. Its
    failure message names ADR 0110 §6.7 and tells the author to add the route
    to the table.
+   Main session choice of 2026-11-28:
+   - One function `group_routes()` gives the `group` routes with paths
+     that do not start with `/v1`, for example `/feeds/{guid}`.
+     `build_router` and `build_readonly_router` nest it once for each
+     held group, with a layer `Extension(group)` on each nest.
+   - A handler of a `group` route reads `Extension<MediumGroup>`. Each
+     `db` or `query` read function that the handler calls takes
+     `MediumGroup` as an argument. That argument is the compile check of
+     §6.3. A test that calls each route on each path finds a missing layer.
+   - The `operator` routes at `/v1/...` stay on the outer router. Axum
+     0.8 merges two method sets on one path. If it does not, stop and
+     report.
+   - The work has two parts. Part A is steps 1, 2, 3 and 6, with
+     criteria 1 to 5, 8 and 9. Part B is steps 4, 5 and 7, with
+     criteria 6 and 7. The main session commits each part.
 7. `src/openapi.rs`: the document gives the paths of each group of the node.
    Update `tests/fixtures/v1-schema-fields.json` for `medium_groups` and the
    new route. Document the paths in `docs/API.md` and `api.html`.
