@@ -39,7 +39,7 @@ fn state(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -55,6 +55,15 @@ async fn ingest_feed(
     medium: &str,
     track_dates: &[Option<i64>],
 ) {
+    if medium.eq_ignore_ascii_case("publisher") {
+        let url = format!("https://example.com/{guid}.xml");
+        let payload = serde_json::json!({
+            "source_url": url,
+            "crawl_token": token,
+            "feed_data": {"feed_guid": guid, "raw_medium": "publisher"}
+        });
+        common::name_publisher_from_payload(&app, &payload).await;
+    }
     let tracks: Vec<serde_json::Value> = track_dates
         .iter()
         .enumerate()
@@ -229,9 +238,17 @@ async fn medium_all_lists_dated_and_undated_feeds_once_each_dated_first() {
     .map(str::to_string)
     .collect();
     assert_eq!(
+        all_guids
+            .iter()
+            .filter(|guid| guid.starts_with("00000000-0000-4000-8000-"))
+            .count(),
+        2,
+        "the two publisher references must have held music feeds"
+    );
+    assert_eq!(
         all_guids.len(),
-        expected.len(),
-        "each of the 6 feeds must appear exactly once, got {all_guids:?}"
+        expected.len() + 2,
+        "the six fixture feeds and two naming feeds must appear, got {all_guids:?}"
     );
     for guid in &expected {
         let count = all_guids.iter().filter(|g| *g == guid).count();
@@ -332,8 +349,7 @@ async fn a_page_ending_on_an_undated_row_has_a_working_non_null_cursor() {
         .await;
     }
 
-    // limit=2 with 3 feeds (1 dated, 2 undated): the first page ends on an
-    // undated row (dated feed first, then the higher-feed_guid publisher).
+    // The first page ends on an undated row. Two naming feeds also appear.
     let page1 = recent_page(
         stophammer::api::build_router(Arc::clone(&st)),
         "?limit=2&medium=all",
@@ -353,13 +369,25 @@ async fn a_page_ending_on_an_undated_row_has_a_working_non_null_cursor() {
     .await;
     assert_eq!(
         page2.guids.len(),
-        1,
-        "the second page must hold the one remaining feed"
+        2,
+        "the second page must hold the publisher and its naming feed"
     );
-    assert!(!page2.has_more, "no feed remains after the second page");
+    assert!(page2.has_more, "the last naming feed remains");
+    let cursor = page2
+        .cursor
+        .clone()
+        .expect("has_more: true must carry a non-null cursor");
+    let page3 = recent_page(
+        stophammer::api::build_router(Arc::clone(&st)),
+        &format!("?limit=2&medium=all&cursor={cursor}"),
+    )
+    .await;
+    assert_eq!(page3.guids.len(), 1, "the last page must hold one feed");
+    assert!(!page3.has_more, "no feed remains after the last page");
 
     let mut all_guids = page1.guids.clone();
     all_guids.extend(page2.guids.clone());
+    all_guids.extend(page3.guids.clone());
     for guid in ["boundary-dated", "boundary-pub-a", "boundary-pub-b"] {
         assert!(
             all_guids.contains(&guid.to_string()),

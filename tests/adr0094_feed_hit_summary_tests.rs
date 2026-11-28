@@ -30,7 +30,7 @@ fn state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::AppState>
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -98,6 +98,8 @@ async fn ingest(
             "tracks": track_rows,
         }
     });
+    common::name_publisher_from_payload(&stophammer::api::build_router(Arc::clone(st)), &payload)
+        .await;
     let response = stophammer::api::build_router(Arc::clone(st))
         .oneshot(
             Request::builder()

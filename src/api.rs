@@ -193,6 +193,10 @@ fn refused_medium_group(reason: &str) -> IngestBlockingOutput {
     )
 }
 
+fn refused_publisher(reason: &str) -> IngestBlockingOutput {
+    refused_medium_group(&format!("[publisher] {reason}"))
+}
+
 /// Outcome of the read-only verification phase of `handle_ingest_feed`.
 ///
 /// The reader connection that produces this value is dropped before any of
@@ -642,6 +646,12 @@ pub fn rate_limit_key(
 /// 2 MiB is sufficient for the largest legitimate ingest payload (a feed with
 /// ~200 tracks and payment routes). Larger payloads are rejected with 413.
 const MAX_BODY_BYTES: usize = node_mediums::GROUP_INGEST_LIMITS[0].1.body_bytes;
+
+/// Maximum ingest body of a publisher feed (ADR 0110 section 7.2).
+const PUBLISHER_MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
+
+/// Maximum remote items of a publisher feed (ADR 0110 section 7.2).
+const PUBLISHER_MAX_REMOTE_ITEMS: usize = 1_000;
 
 /// Maximum number of `have` event refs in a `POST /sync/reconcile` request.
 const MAX_RECONCILE_HAVE: usize = 10_000;
@@ -2792,6 +2802,36 @@ async fn handle_ingest_feed(
                 }
             }
 
+            // ADR 0110 sections 7.2 and 7.2a: a publisher feed has no group.
+            // A held music feed must name it, and it has its own limits.
+            if let Some(feed_data) = req.feed_data.as_ref().filter(|feed_data| {
+                stophammer_parser::medium_group::classify(feed_data.raw_medium.as_deref())
+                    == stophammer_parser::medium_group::MediumClass::Publisher
+            }) {
+                if !db::music_feed_names_publisher(&reader, &feed_data.feed_guid, &req.source_url)?
+                {
+                    return Ok(refused_publisher("publisher_not_named"));
+                }
+                if body_len > PUBLISHER_MAX_BODY_BYTES {
+                    return Err(ApiError {
+                        status: StatusCode::PAYLOAD_TOO_LARGE,
+                        message: format!(
+                            "[publisher] ingest body exceeds {PUBLISHER_MAX_BODY_BYTES} bytes"
+                        ),
+                        www_authenticate: None,
+                    });
+                }
+                if feed_data.remote_items.len() > PUBLISHER_MAX_REMOTE_ITEMS {
+                    return Err(ApiError {
+                        status: StatusCode::BAD_REQUEST,
+                        message: format!(
+                            "[publisher] feed contains more than {PUBLISHER_MAX_REMOTE_ITEMS} remote items"
+                        ),
+                        www_authenticate: None,
+                    });
+                }
+            }
+
             // ADR 0052 sections 1 and 2, task 006: a move must not stop at
             // `no_change`. Check the move here, before the chain runs, and
             // force the chain to re-ingest when it is one. The other
@@ -2873,6 +2913,9 @@ async fn handle_ingest_feed(
                         .groups
                         .chain(group, &state2.chain)
                         .unwrap_or_else(|| Arc::clone(&state2.chain)),
+                    Some(stophammer_parser::medium_group::MediumClass::Publisher) => {
+                        state2.groups.publisher_chain()
+                    }
                     _ => Arc::clone(&state2.chain),
                 };
                 match chain.run(&ctx) {
@@ -3334,8 +3377,9 @@ async fn handle_ingest_feed(
         }
 
         let is_musicl = medium::is_musicl(feed_data.raw_medium.as_deref());
-        let tracks: &[ingest::IngestTrackData] = if is_musicl { &[] } else { &feed_data.tracks };
-        let raw_live_items: &[ingest::IngestLiveItemData] = if is_musicl {
+        let is_container = is_musicl || medium::is_publisher(feed_data.raw_medium.as_deref());
+        let tracks: &[ingest::IngestTrackData] = if is_container { &[] } else { &feed_data.tracks };
+        let raw_live_items: &[ingest::IngestLiveItemData] = if is_container {
             &[]
         } else {
             &feed_data.live_items

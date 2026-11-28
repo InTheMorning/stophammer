@@ -57,6 +57,20 @@ fn node_mediums_parse_the_environment() {
     assert_eq!(both.groups[1].chain.as_deref(), Some("feed_guid"));
 }
 
+#[test]
+fn publisher_chain_defaults_and_checks_its_verifiers() {
+    let defaults = NodeMediums::from_vars(&HashMap::new()).expect("default settings");
+    assert_eq!(defaults.publisher_chain, None);
+
+    let settings = NodeMediums::from_vars(&vars(&[("VERIFIER_CHAIN_PUBLISHER", "feed_guid")]))
+        .expect("publisher chain");
+    assert_eq!(settings.publisher_chain.as_deref(), Some("feed_guid"));
+
+    let error = NodeMediums::from_vars(&vars(&[("VERIFIER_CHAIN_PUBLISHER", "unknown")]))
+        .expect_err("unknown publisher verifier must stop start");
+    assert!(error.contains("VERIFIER_CHAIN_PUBLISHER"));
+}
+
 /// A label, the variables and the section that the error must name.
 type BadCase<'a> = (&'a str, Vec<(&'a str, &'a str)>, &'a str);
 

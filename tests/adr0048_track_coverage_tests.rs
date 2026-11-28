@@ -154,15 +154,15 @@ fn an_invalid_feed_block_is_refused_even_when_each_track_is_covered() {
 }
 
 #[test]
-fn a_publisher_feed_stays_exempt() {
+fn a_publisher_feed_needs_a_value_block_when_its_chain_checks_it() {
     let mut feed = detox_album();
     feed["raw_medium"] = json!("publisher");
     feed["feed_payment_routes"] = json!([]);
     feed["tracks"][0]["payment_routes"] = json!([]);
 
     assert!(
-        matches!(verify(&feed), VerifyResult::Pass),
-        "ADR 0048 rule 5: the publisher and musicL exemption is unchanged"
+        matches!(verify(&feed), VerifyResult::Fail(_)),
+        "ADR 0110 §4.3: v4v_payment checks a publisher feed in its configured chain"
     );
 }
 

@@ -38,7 +38,7 @@ fn state(db: Db) -> Arc<stophammer::api::AppState> {
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: vec![GONE_HOST.to_string()],
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -104,6 +104,12 @@ async fn send(
     admin: bool,
     body: Option<&serde_json::Value>,
 ) -> (u16, serde_json::Value) {
+    if method == "POST"
+        && uri == "/ingest/feed"
+        && let Some(payload) = body
+    {
+        common::name_publisher_from_payload(&app, payload).await;
+    }
     let mut builder = Request::builder().method(method).uri(uri);
     if admin {
         builder = builder.header("X-Admin-Token", ADMIN_TOKEN);

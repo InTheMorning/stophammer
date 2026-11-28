@@ -2033,6 +2033,23 @@ pub fn get_feed_remote_items_for_feed(
     Ok(items)
 }
 
+/// Returns whether a held music feed names the publisher by GUID or source URL.
+pub fn music_feed_names_publisher(
+    conn: &Connection,
+    publisher_guid: &str,
+    publisher_url: &str,
+) -> Result<bool, DbError> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM feed_remote_items_raw r \
+         JOIN feeds f ON f.feed_guid = r.feed_guid \
+         WHERE f.medium_group = 'music' AND lower(r.medium) = 'publisher' \
+         AND (r.remote_feed_guid = ?1 OR r.remote_feed_url = ?2))",
+        params![publisher_guid, publisher_url],
+        |row| row.get(0),
+    )
+    .map_err(DbError::from)
+}
+
 /// Gets the podroll rows of a feed in position sequence (ADR 0107 §2).
 ///
 /// # Errors

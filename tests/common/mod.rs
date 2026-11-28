@@ -136,3 +136,101 @@ pub fn adr0049_feed_data(name: &str) -> serde_json::Value {
     serde_json::from_str(&raw)
         .unwrap_or_else(|err| panic!("failed to parse fixture {}: {err}", path.display()))
 }
+
+#[allow(dead_code, reason = "used by publisher ingest tests")]
+pub fn test_groups_with_publisher_chain() -> Arc<stophammer::node_mediums::NodeGroups> {
+    let settings =
+        stophammer::node_mediums::NodeMediums::from_vars(&std::collections::HashMap::from([(
+            "VERIFIER_CHAIN_PUBLISHER".to_owned(),
+            "content_hash".to_owned(),
+        )]))
+        .expect("valid publisher test chain");
+    Arc::new(stophammer::node_mediums::NodeGroups::from_settings(
+        &settings,
+        "publisher-test-chain-token",
+    ))
+}
+
+#[allow(dead_code, reason = "used by publisher ingest tests")]
+pub async fn name_publisher_with_music_feed(
+    app: &axum::Router,
+    token: &str,
+    guid: &str,
+    url: &str,
+) {
+    use axum::body::Body;
+    use http::Request;
+    use http_body_util::BodyExt;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use tower::ServiceExt;
+
+    static NEXT_FEED: AtomicU64 = AtomicU64::new(1);
+    let number = NEXT_FEED.fetch_add(1, Ordering::Relaxed);
+    let music_guid = format!("00000000-0000-4000-8000-{number:012x}");
+    let music_url = format!("https://example.test/publisher-reference-{number}.xml");
+    let payload = serde_json::json!({
+        "canonical_url": music_url,
+        "source_url": music_url,
+        "crawl_token": token,
+        "http_status": 200,
+        "content_hash": format!("publisher-reference-{number}"),
+        "feed_data": {
+            "feed_guid": music_guid,
+            "title": "Publisher reference test feed",
+            "raw_medium": "music",
+            "explicit": false,
+            "feed_payment_routes": [{
+                "recipient_name": "Test",
+                "route_type": "node",
+                "address": "test-address",
+                "split": 100,
+                "fee": false
+            }],
+            "remote_items": [{
+                "position": 0,
+                "medium": "publisher",
+                "remote_feed_guid": guid,
+                "remote_feed_url": url
+            }],
+            "tracks": [],
+            "live_items": []
+        }
+    });
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/ingest/feed")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&payload).expect("serialize payload"),
+                ))
+                .expect("build request"),
+        )
+        .await
+        .expect("send naming feed");
+    let status = response.status();
+    let body = response
+        .into_body()
+        .collect()
+        .await
+        .expect("read response")
+        .to_bytes();
+    let body: serde_json::Value = serde_json::from_slice(&body).expect("parse response");
+    assert_eq!(status, http::StatusCode::OK);
+    assert_eq!(body["accepted"], true, "{body}");
+}
+
+#[allow(dead_code, reason = "used by publisher ingest tests")]
+pub async fn name_publisher_from_payload(app: &axum::Router, payload: &serde_json::Value) {
+    if payload["feed_data"]["raw_medium"] != "publisher" {
+        return;
+    }
+    let token = payload["crawl_token"].as_str().expect("crawl token");
+    let guid = payload["feed_data"]["feed_guid"]
+        .as_str()
+        .expect("feed GUID");
+    let url = payload["source_url"].as_str().expect("source URL");
+    name_publisher_with_music_feed(app, token, guid, url).await;
+}

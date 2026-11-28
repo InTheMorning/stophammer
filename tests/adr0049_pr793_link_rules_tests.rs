@@ -35,7 +35,7 @@ fn state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::AppState>
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -59,6 +59,16 @@ async fn send(
     uri: &str,
     body: Option<&Value>,
 ) -> Value {
+    if method == "POST"
+        && uri == "/ingest/feed"
+        && let Some(payload) = body
+    {
+        common::name_publisher_from_payload(
+            &stophammer::api::build_router(Arc::clone(st)),
+            payload,
+        )
+        .await;
+    }
     let mut req = Request::builder().method(method).uri(uri);
     let body = match body {
         Some(value) => {

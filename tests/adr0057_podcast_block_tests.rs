@@ -50,7 +50,7 @@ fn test_app_state_with_chain(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -108,6 +108,7 @@ async fn body_json(resp: axum::response::Response) -> serde_json::Value {
 }
 
 async fn ingest(app: axum::Router, payload: &serde_json::Value) -> (u16, serde_json::Value) {
+    common::name_publisher_from_payload(&app, payload).await;
     let req = Request::builder()
         .method("POST")
         .uri("/ingest/feed")

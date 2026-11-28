@@ -42,7 +42,7 @@ fn test_app_state_with_crawl_token(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -576,6 +576,14 @@ async fn feed_query_exposes_publisher_rss_truth() {
             "tracks": []
         }
     });
+
+    common::name_publisher_with_music_feed(
+        &app,
+        crawl_token,
+        publisher_feed_guid,
+        "https://wavlake.com/feed/artist/publisher-truth",
+    )
+    .await;
 
     let publisher_resp = app
         .clone()

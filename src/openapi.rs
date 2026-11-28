@@ -805,7 +805,7 @@ fn spec_value(mode: DocMode) -> Value {
             json!({
                 "post": operation(
                     "Submit crawl data",
-                    "Crawler submission endpoint. The node selects the verifier chain and limits from the group of podcast:medium. It refuses a feed with no group or a group that it does not hold, with a [medium_group] reason. The crawl token is supplied in the JSON body.",
+                    "Crawler submission endpoint. The node selects the verifier chain and limits from the group of podcast:medium. It refuses a feed with no group or a group that it does not hold, with a [medium_group] reason. A publisher feed needs a held music feed reference by GUID or source URL. Otherwise, it gets [publisher] publisher_not_named before its chain runs. VERIFIER_CHAIN_PUBLISHER defaults to feed_guid. A publisher feed can have at most 1,000 remote items. A larger list gets status 400 with a [publisher] reason. A body over 2 MiB gets status 413. The crawl token is supplied in the JSON body.",
                     "Ingest",
                     vec![],
                     Some(json_request_body(
@@ -824,7 +824,9 @@ fn spec_value(mode: DocMode) -> Value {
                                 "warnings": [],
                                 "source_url": null
                             })
-                        )
+                        ),
+                        "400": error_response("Invalid ingest data. A publisher feed with more than 1,000 remote items gets a [publisher] reason."),
+                        "413": error_response("The request body exceeds the 2 MiB route limit."),
                     }),
                     None
                 )

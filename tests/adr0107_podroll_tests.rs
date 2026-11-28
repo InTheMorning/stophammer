@@ -19,6 +19,11 @@ fn state(db: Arc<std::sync::Mutex<rusqlite::Connection>>) -> Arc<stophammer::api
         &stophammer::verify::ChainSpec { names: vec![] },
         TOKEN.to_string(),
     );
+    let settings = stophammer::node_mediums::NodeMediums::from_vars(&HashMap::from([(
+        "VERIFIER_CHAIN_PUBLISHER".to_owned(),
+        "content_hash".to_owned(),
+    )]))
+    .expect("valid publisher chain");
     Arc::new(stophammer::api::AppState {
         db: stophammer::db_pool::DbPool::from_writer_only(db),
         chain: Arc::new(chain),
@@ -31,13 +36,45 @@ fn state(db: Arc<std::sync::Mutex<rusqlite::Connection>>) -> Arc<stophammer::api
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: Arc::new(stophammer::node_mediums::NodeGroups::from_settings(
+            &settings, TOKEN,
+        )),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
 
 async fn post_feed(st: &Arc<stophammer::api::AppState>, guid: &str, podroll: Value, n: u8) {
     let url = format!("https://example.com/{guid}.xml");
+    let naming_url = format!("https://example.com/naming-{guid}.xml");
+    let music_payload = json!({
+        "canonical_url": naming_url,
+        "source_url": naming_url,
+        "crawl_token": TOKEN,
+        "http_status": 200,
+        "content_hash": format!("naming-{guid}"),
+        "feed_data": {
+            "feed_guid": format!("naming-{guid}"),
+            "title": "Naming music feed",
+            "raw_medium": "music",
+            "explicit": false,
+            "remote_items": [{
+                "position": 0,
+                "medium": "publisher",
+                "remote_feed_guid": guid,
+                "remote_feed_url": url
+            }]
+        }
+    });
+    let naming_response = stophammer::api::build_router(Arc::clone(st))
+        .oneshot(
+            Request::post("/ingest/feed")
+                .header("content-type", "application/json")
+                .body(Body::from(serde_json::to_vec(&music_payload).unwrap()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert!(naming_response.status().is_success());
     let payload = json!({
         "canonical_url": url,
         "source_url": url,

@@ -36,7 +36,7 @@ fn state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::AppState>
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -47,6 +47,16 @@ async fn send(
     uri: &str,
     body: Option<&Value>,
 ) -> Value {
+    if method == "POST"
+        && uri == "/ingest/feed"
+        && let Some(payload) = body
+    {
+        common::name_publisher_from_payload(
+            &stophammer::api::build_router(Arc::clone(st)),
+            payload,
+        )
+        .await;
+    }
     let mut req = Request::builder().method(method).uri(uri);
     let body = match body {
         Some(value) => {
@@ -401,13 +411,22 @@ async fn the_list_without_the_filter_does_not_change() {
     let st = stored().await;
     for route in ROUTES {
         let body = send(&st, "GET", &format!("{route}?medium=music&limit=200"), None).await;
+        let guids = guid_set(&body);
+        for guid in ["album-two", "album-ghost", "album-none", "album-oneway"] {
+            assert!(guids.contains(guid), "{route}: missing {guid}: {body}");
+        }
         assert_eq!(
-            guid_set(&body),
-            ["album-two", "album-ghost", "album-none", "album-oneway"]
-                .into_iter()
-                .map(str::to_string)
-                .collect::<BTreeSet<_>>(),
-            "{route}: without named_feed_guid, the release list gives each music feed: {body}"
+            guids.len(),
+            7,
+            "{route}: three naming feeds must appear: {body}"
+        );
+        assert_eq!(
+            guids
+                .iter()
+                .filter(|guid| guid.starts_with("00000000-0000-4000-8000-"))
+                .count(),
+            3,
+            "{route}: each publisher needs a music feed"
         );
     }
 }

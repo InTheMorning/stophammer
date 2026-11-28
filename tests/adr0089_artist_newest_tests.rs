@@ -31,7 +31,7 @@ fn state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::AppState>
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -42,6 +42,16 @@ async fn send(
     uri: &str,
     body: Option<&Value>,
 ) -> Value {
+    if method == "POST"
+        && uri == "/ingest/feed"
+        && let Some(payload) = body
+    {
+        common::name_publisher_from_payload(
+            &stophammer::api::build_router(Arc::clone(st)),
+            payload,
+        )
+        .await;
+    }
     let mut req = Request::builder().method(method).uri(uri);
     let body = match body {
         Some(value) => {
@@ -376,6 +386,7 @@ async fn sort_date_gives_the_newest_first_with_nulls_last_and_ties_ascending() {
             "name:cora band",
             "publisher:pub-empty",
             "name:gamma band",
+            "name:unknown artist",
         ]),
         "ADR 0089 §2: newest first, null last, ties by (sort_name, kind, key) ascending"
     );
@@ -392,6 +403,7 @@ async fn sort_date_with_reverse_gives_the_oldest_first_with_nulls_last_and_ties_
             "name:beta band",
             "name:alpha band",
             "publisher:pub-x",
+            "name:unknown artist",
             "name:gamma band",
             "publisher:pub-empty",
         ]),
@@ -409,6 +421,7 @@ async fn sort_name_and_no_sort_give_the_name_sequence() {
         "publisher:pub-empty",
         "publisher:pub-x",
         "name:gamma band",
+        "name:unknown artist",
     ]);
     // A publisher row sorts by its feed title, "Feed pub-empty" and
     // "Feed pub-x", so both come before "gamma band".
@@ -434,7 +447,7 @@ async fn paging_over_sort_date_gives_each_row_one_time() {
         let whole = row_ids(&st, uri, 50).await;
         let one = row_ids(&st, uri, 1).await;
         let two = row_ids(&st, uri, 2).await;
-        assert_eq!(whole.len(), 6, "ADR 0089 §2: six rows in all for {uri}");
+        assert_eq!(whole.len(), 7, "ADR 0089 §2: seven rows in all for {uri}");
         assert_eq!(
             one, whole,
             "ADR 0089 §2: limit=1 paging gives the sequence of one page for {uri}"

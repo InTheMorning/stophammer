@@ -121,6 +121,8 @@ Warning messages are formatted as `[verifier_name] message` automatically by the
 
 `VERIFIER_CHAIN` gives the chain for the group `music`. Each other group uses
 `VERIFIER_CHAIN_<GROUP>`, for example `VERIFIER_CHAIN_PODCAST` (ADR 0110 §4.4).
+Publisher feeds use `VERIFIER_CHAIN_PUBLISHER`. Its default chain is
+`feed_guid`. The start stops when the variable names an unknown verifier.
 
 The `VERIFIER_CHAIN` environment variable controls which quality verifiers run and in what order. It is a comma-separated list of verifier names. `crawl_token` is not a correct name here ([ADR 0051](adr/archive/0051-feed-content-comes-from-its-source-url.md) section 4). The node always checks the crawl token first. `build_chain` panics if the list names it.
 
@@ -234,9 +236,9 @@ No other files need to change. The chain order and which verifiers run is contro
 
 - **File:** `src/verifiers/medium_music.rs`
 - **Effect:** Rejects feeds where `podcast:medium` is absent or set outside the accepted set
-- **Result:** `Pass` for `music`, `publisher`, and `musicL`; `Fail` otherwise
+- **Result:** `Pass` for `music` and `musicL`; `Fail` otherwise
 - **Env vars:** None
-- **Notes:** `publisher` and `musicL` are accepted as container/source-layer mediums. Under ADR 0101 §1, `publisher` requires at least one `remoteItem` child with `medium="music"` or `medium="musicL"`. When `podcast:medium` is absent, the verifier rejects (`Fail`). Operators who want to accept feeds without the tag should remove this verifier from the chain.
+- **Notes:** `musicL` feeds are source-layer containers. Publisher feeds use their own chain. When `podcast:medium` is absent, this verifier rejects (`Fail`).
 
 ### Feed blocking (not a chain entry)
 

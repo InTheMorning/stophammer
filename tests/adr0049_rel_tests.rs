@@ -30,6 +30,11 @@ fn test_app_state_with_crawl_token(
 
     let spec = stophammer::verify::ChainSpec { names: vec![] };
     let chain = stophammer::verify::build_chain(&spec, crawl_token.to_string());
+    let settings = stophammer::node_mediums::NodeMediums::from_vars(&HashMap::from([(
+        "VERIFIER_CHAIN_PUBLISHER".to_owned(),
+        "content_hash".to_owned(),
+    )]))
+    .expect("valid publisher chain");
 
     Arc::new(stophammer::api::AppState {
         db: stophammer::db_pool::DbPool::from_writer_only(db),
@@ -43,7 +48,10 @@ fn test_app_state_with_crawl_token(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: Arc::new(stophammer::node_mediums::NodeGroups::from_settings(
+            &settings,
+            crawl_token,
+        )),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -59,6 +67,42 @@ async fn body_json(resp: axum::response::Response) -> serde_json::Value {
 }
 
 async fn ingest(app: axum::Router, payload: &serde_json::Value) {
+    if payload["feed_data"]["raw_medium"] == "publisher" {
+        let publisher_guid = payload["feed_data"]["feed_guid"]
+            .as_str()
+            .expect("publisher GUID");
+        let publisher_url = payload["source_url"].as_str().expect("publisher URL");
+        let crawl_token = payload["crawl_token"].as_str().expect("crawl token");
+        let music_payload = serde_json::json!({
+            "canonical_url":"https://example.com/naming-music.xml",
+            "source_url":"https://example.com/naming-music.xml",
+            "crawl_token":crawl_token,
+            "http_status":200,
+            "content_hash":format!("naming-{publisher_guid}"),
+            "feed_data":{
+                "feed_guid":format!("naming-{publisher_guid}"),
+                "title":"Naming music feed",
+                "raw_medium":"music",
+                "explicit":false,
+                "remote_items":[{"position":0,"medium":"publisher","remote_feed_guid":publisher_guid,"remote_feed_url":publisher_url}]
+            }
+        });
+        let music_response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/ingest/feed")
+                    .header("Content-Type", "application/json")
+                    .body(Body::from(
+                        serde_json::to_vec(&music_payload).expect("serialize naming feed"),
+                    ))
+                    .expect("build naming request"),
+            )
+            .await
+            .expect("send naming feed");
+        assert_eq!(music_response.status(), 200);
+    }
     let resp = app
         .oneshot(
             Request::builder()

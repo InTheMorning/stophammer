@@ -117,6 +117,30 @@ async fn ingest(app: axum::Router, payload: &serde_json::Value) {
     );
 }
 
+async fn ingest_music_that_names_publisher(
+    app: axum::Router,
+    crawl_token: &str,
+    publisher_guid: &str,
+    publisher_url: &str,
+) {
+    let payload = serde_json::json!({
+        "canonical_url":"https://example.com/naming-music.xml",
+        "source_url":"https://example.com/naming-music.xml",
+        "crawl_token":crawl_token,
+        "http_status":200,
+        "content_hash":"role-test-naming-music",
+        "feed_data":{
+            "feed_guid":"00000000-0000-4000-8000-000000000099",
+            "title":"Naming music feed",
+            "raw_medium":"music",
+            "explicit":false,
+            "feed_payment_routes":[{"recipient_name":"Test","route_type":"node","address":"test-address","split":100,"fee":false}],
+            "remote_items":[{"position":0,"medium":"publisher","remote_feed_guid":publisher_guid,"remote_feed_url":publisher_url}]
+        }
+    });
+    ingest(app, &payload).await;
+}
+
 async fn get_feed_with_publisher(app: axum::Router, feed_guid: &str) -> serde_json::Value {
     let resp = app
         .oneshot(
@@ -151,6 +175,13 @@ async fn sirlibre_album_row_reports_label_from_both_sides() {
     let app = stophammer::api::build_router(state);
 
     let label_feed_data = common::adr0049_feed_data("sirlibre-label");
+    ingest_music_that_names_publisher(
+        app.clone(),
+        crawl_token,
+        SIRLIBRE_LABEL_GUID,
+        SIRLIBRE_LABEL_URL,
+    )
+    .await;
     ingest(
         app.clone(),
         &ingest_payload(
@@ -239,9 +270,17 @@ async fn publisher_item_with_rel_producer_gives_role_producer() {
     );
     let app = stophammer::api::build_router(state);
 
-    let p_guid = "role-producer-publisher-p";
+    let p_guid = "00000000-0000-4000-8000-000000000041";
     let a_guid = "role-producer-album-a";
     let a_url = "https://example.com/role-producer/a.xml";
+
+    ingest_music_that_names_publisher(
+        app.clone(),
+        crawl_token,
+        p_guid,
+        "https://example.com/role-producer/p.xml",
+    )
+    .await;
 
     ingest(
         app.clone(),
@@ -291,8 +330,16 @@ async fn publisher_item_with_comma_rel_is_one_value() {
     );
     let app = stophammer::api::build_router(state);
 
-    let p_guid = "role-list-publisher-p";
+    let p_guid = "00000000-0000-4000-8000-000000000042";
     let a_guid = "role-list-album-a";
+
+    ingest_music_that_names_publisher(
+        app.clone(),
+        crawl_token,
+        p_guid,
+        "https://example.com/role-list/p.xml",
+    )
+    .await;
     let a_url = "https://example.com/role-list/a.xml";
 
     ingest(
@@ -354,6 +401,13 @@ async fn detox_row_has_no_rel_on_either_side_and_states_no_role() {
     let app = stophammer::api::build_router(state);
 
     let artist_feed_data = common::adr0049_feed_data("detox-artist");
+    ingest_music_that_names_publisher(
+        app.clone(),
+        crawl_token,
+        "137aaa9c-75ff-4916-9f23-e02968b2d15e",
+        DETOX_ARTIST_URL,
+    )
+    .await;
     ingest(
         app.clone(),
         &ingest_payload(

@@ -26,5 +26,5 @@ pub fn resolver_excluded(raw_medium: Option<&str>) -> bool {
 
 #[must_use]
 pub fn payment_exempt(raw_medium: Option<&str>) -> bool {
-    is_publisher(raw_medium) || is_musicl(raw_medium)
+    is_musicl(raw_medium)
 }

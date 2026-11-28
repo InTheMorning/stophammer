@@ -36,7 +36,7 @@ fn state(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -57,6 +57,9 @@ async fn body_json(resp: axum::response::Response) -> serde_json::Value {
 }
 
 async fn post(app: axum::Router, uri: &str, payload: &serde_json::Value) -> serde_json::Value {
+    if uri == "/ingest/feed" {
+        common::name_publisher_from_payload(&app, payload).await;
+    }
     let resp = app
         .oneshot(
             Request::builder()

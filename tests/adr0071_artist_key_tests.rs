@@ -33,7 +33,7 @@ fn state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::AppState>
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -44,6 +44,16 @@ async fn send(
     uri: &str,
     body: Option<&Value>,
 ) -> Value {
+    if method == "POST"
+        && uri == "/ingest/feed"
+        && let Some(payload) = body
+    {
+        common::name_publisher_from_payload(
+            &stophammer::api::build_router(Arc::clone(st)),
+            payload,
+        )
+        .await;
+    }
     let mut req = Request::builder().method(method).uri(uri);
     let body = match body {
         Some(value) => {
@@ -277,8 +287,16 @@ async fn the_list_without_the_filter_does_not_change() {
     let st = stored().await;
     let guids = all_pages(&st, "/v1/feeds/by-name?medium=music").await;
     assert_eq!(
+        guids
+            .iter()
+            .filter(|guid| guid.starts_with("00000000-0000-4000-8000-"))
+            .count(),
+        1,
+        "the publisher needs a held music reference"
+    );
+    assert_eq!(
         guids.len(),
-        5,
-        "without artist_key, the release list gives each music feed: {guids:?}"
+        6,
+        "the five fixture feeds and the naming feed must appear: {guids:?}"
     );
 }

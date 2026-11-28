@@ -43,7 +43,7 @@ fn state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::AppState>
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -71,7 +71,7 @@ fn state_with_cache_interval(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::new(min_rebuild_interval),
     })
 }
@@ -82,6 +82,16 @@ async fn send(
     uri: &str,
     body: Option<&Value>,
 ) -> Value {
+    if method == "POST"
+        && uri == "/ingest/feed"
+        && let Some(payload) = body
+    {
+        common::name_publisher_from_payload(
+            &stophammer::api::build_router(Arc::clone(st)),
+            payload,
+        )
+        .await;
+    }
     let mut req = Request::builder().method(method).uri(uri);
     let body = match body {
         Some(value) => {
@@ -224,7 +234,7 @@ fn find_row<'a>(rows: &'a [Value], kind: &str, key: &str) -> Option<&'a Value> {
 // ── A publisher row for every publisher feed ────────────────────────────────
 
 #[tokio::test]
-async fn a_publisher_feed_with_no_music_feed_gives_a_publisher_row() {
+async fn a_publisher_feed_with_no_music_target_gives_a_publisher_row() {
     let st = state(common::test_db_arc());
     ingest_titled(
         &st,
@@ -515,10 +525,10 @@ async fn pages_of_two_give_each_row_one_time_and_from_starts_at_the_first_key_at
     unique.dedup();
     assert_eq!(
         seen.len(),
-        5,
-        "each of the 5 rows must appear exactly one time: {seen:?}"
+        6,
+        "each expected row and the naming music feed must appear once: {seen:?}"
     );
-    assert_eq!(unique.len(), 5, "no row repeats across pages: {seen:?}");
+    assert_eq!(unique.len(), 6, "no row repeats across pages: {seen:?}");
 
     let from_body = artist_names(&st, "from=h").await;
     let from_rows = rows_of(&from_body);
@@ -532,6 +542,7 @@ async fn pages_of_two_give_each_row_one_time_and_from_starts_at_the_first_key_at
             "page-harbor-pub",
             stophammer::model::sort_key("Honey Artist").as_str(),
             stophammer::model::sort_key("Mango Artist").as_str(),
+            stophammer::model::sort_key("Unknown Artist").as_str(),
             stophammer::model::sort_key("Zephyr Artist").as_str(),
         ],
         "ADR 0070 §3: from=h starts at the first key at or after the sort key of \"h\": {from_rows:?}"

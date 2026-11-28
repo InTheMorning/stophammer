@@ -32,12 +32,21 @@ fn state(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
 
 async fn ingest(app: axum::Router, token: &str, guid: &str, medium: &str) {
+    if medium.eq_ignore_ascii_case("publisher") {
+        let url = format!("https://example.com/{guid}.xml");
+        let payload = serde_json::json!({
+            "source_url": url,
+            "crawl_token": token,
+            "feed_data": {"feed_guid": guid, "raw_medium": "publisher"}
+        });
+        common::name_publisher_from_payload(&app, &payload).await;
+    }
     let payload = serde_json::json!({
         "canonical_url": format!("https://example.com/{guid}.xml"),
         "source_url": format!("https://example.com/{guid}.xml"),

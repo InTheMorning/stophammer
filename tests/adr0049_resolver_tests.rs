@@ -255,6 +255,45 @@ async fn ingest(app: axum::Router, payload: &serde_json::Value) {
     );
 }
 
+async fn ingest_music_that_names_publisher(
+    app: axum::Router,
+    crawl_token: &str,
+    publisher_guid: &str,
+    publisher_url: &str,
+) {
+    let feed_data = serde_json::json!({
+        "feed_guid": "00000000-0000-4000-8000-000000000099",
+        "title": "Naming music feed",
+        "raw_medium": "music",
+        "explicit": false,
+        "feed_payment_routes": [{
+            "recipient_name": "Test",
+            "route_type": "node",
+            "address": "test-address",
+            "split": 100,
+            "fee": false
+        }],
+        "remote_items": [{
+            "position": 0,
+            "medium": "publisher",
+            "remote_feed_guid": publisher_guid,
+            "remote_feed_url": publisher_url
+        }],
+        "tracks": [], "live_items": [], "persons": [], "entity_ids": [], "links": []
+    });
+    ingest(
+        app.clone(),
+        &ingest_payload(
+            "https://example.test/naming-music.xml",
+            "https://example.test/naming-music.xml",
+            crawl_token,
+            "naming-music-hash",
+            &feed_data,
+        ),
+    )
+    .await;
+}
+
 async fn get_feed_with_publisher(app: axum::Router, feed_guid: &str) -> serde_json::Value {
     let resp = app
         .oneshot(
@@ -289,6 +328,13 @@ async fn detox_album_two_way_validates_through_a_feed_url_resolution() {
     let app = stophammer::api::build_router(state);
 
     let artist_feed_data = common::adr0049_feed_data("detox-artist");
+    ingest_music_that_names_publisher(
+        app.clone(),
+        crawl_token,
+        "137aaa9c-75ff-4916-9f23-e02968b2d15e",
+        DETOX_ARTIST_URL,
+    )
+    .await;
     ingest(
         app.clone(),
         &ingest_payload(
@@ -404,6 +450,8 @@ async fn rssblue_publisher_and_album_resolve_by_guid() {
     let publisher_guid = "844e0b32-7c69-5850-bf62-5abb28b3830b";
     let album_guid = "38edc858-5731-5221-86bf-86db9f886e2b";
 
+    ingest_music_that_names_publisher(app.clone(), crawl_token, publisher_guid, publisher_url)
+        .await;
     let publisher_feed_data = common::adr0049_feed_data("rssblue-publisher");
     ingest(
         app.clone(),
@@ -464,7 +512,7 @@ async fn rssblue_publisher_and_album_resolve_by_guid() {
 }
 
 #[tokio::test]
-async fn jimmyv_publisher_is_refused_with_the_medium_music_reason() {
+async fn jimmyv_publisher_is_refused_when_no_music_feed_names_it() {
     let crawl_token = "adr0049-resolver-jimmyv-token";
     let db = common::test_db_arc();
     let state = default_chain_state(Arc::clone(&db), crawl_token);
@@ -481,13 +529,12 @@ async fn jimmyv_publisher_is_refused_with_the_medium_music_reason() {
     assert_eq!(
         body["accepted"].as_bool(),
         Some(false),
-        "jimmyv-publisher has no remote item with medium == music and must \
-         be refused: {body:?}"
+        "no held music feed names this publisher: {body:?}"
     );
     let reason = body["reason"].as_str().unwrap_or_default();
     assert!(
-        reason.contains("medium_music"),
-        "the refusal reason must name the medium_music verifier, got {reason:?}"
+        reason == "[publisher] publisher_not_named",
+        "the refusal reason must name the missing publisher reference, got {reason:?}"
     );
 }
 
@@ -535,9 +582,31 @@ async fn publisher_lists_an_album_that_names_a_different_publisher() {
     );
     let app = stophammer::api::build_router(state);
 
-    let p_guid = "listed-by-publisher-p";
-    let q_guid = "listed-by-publisher-q";
+    let p_guid = "00000000-0000-4000-8000-000000000031";
+    let q_guid = "00000000-0000-4000-8000-000000000032";
     let a_guid = "listed-by-album-a";
+
+    let naming_music = serde_json::json!({
+        "feed_guid": "00000000-0000-4000-8000-000000000099",
+        "title": "Naming music feed",
+        "raw_medium": "music",
+        "explicit": false,
+        "remote_items": [{
+            "position": 0, "medium": "publisher", "remote_feed_guid": p_guid,
+            "remote_feed_url": "https://example.com/listed-by/p.xml"
+        }]
+    });
+    ingest(
+        app.clone(),
+        &ingest_payload(
+            "https://example.com/listed-by/naming-music.xml",
+            "https://example.com/listed-by/naming-music.xml",
+            crawl_token,
+            "listed-by-naming-music-hash",
+            &naming_music,
+        ),
+    )
+    .await;
 
     let p_payload = serde_json::json!({
         "canonical_url": "https://example.com/listed-by/p.xml",

@@ -62,6 +62,7 @@ pub fn ingest_limits(group: MediumGroup) -> IngestLimits {
 pub struct NodeGroups {
     held: HashSet<MediumGroup>,
     chains: HashMap<MediumGroup, Arc<VerifierChain>>,
+    publisher_chain: Arc<VerifierChain>,
 }
 
 impl Default for NodeGroups {
@@ -71,6 +72,12 @@ impl Default for NodeGroups {
         Self {
             held: HashSet::from([MediumGroup::Music]),
             chains: HashMap::new(),
+            publisher_chain: Arc::new(build_chain(
+                &ChainSpec {
+                    names: vec!["feed_guid".into()],
+                },
+                "unused-publisher-chain-token".into(),
+            )),
         }
     }
 }
@@ -82,6 +89,15 @@ impl NodeGroups {
         let mut result = Self {
             held: settings.groups.iter().map(|item| item.group).collect(),
             chains: HashMap::new(),
+            publisher_chain: Arc::new(build_chain(
+                &ChainSpec::parse_checked(
+                    settings.publisher_chain.as_deref().unwrap_or("feed_guid"),
+                )
+                .unwrap_or(ChainSpec {
+                    names: vec!["feed_guid".into()],
+                }),
+                crawl_token.to_owned(),
+            )),
         };
         for item in &settings.groups {
             if item.group != MediumGroup::Music {
@@ -119,6 +135,12 @@ impl NodeGroups {
         }
     }
 
+    /// Returns the chain for publisher container feeds.
+    #[must_use]
+    pub fn publisher_chain(&self) -> Arc<VerifierChain> {
+        Arc::clone(&self.publisher_chain)
+    }
+
     /// Gives the largest request body size held by this node.
     #[must_use]
     pub fn max_body_bytes(&self) -> usize {
@@ -149,6 +171,8 @@ pub struct GroupSettings {
 pub struct NodeMediums {
     /// The groups, in the sequence of `NODE_MEDIUMS`.
     pub groups: Vec<GroupSettings>,
+    /// The publisher container chain, with `feed_guid` as its default.
+    pub publisher_chain: Option<String>,
 }
 
 impl NodeMediums {
@@ -191,6 +215,9 @@ impl NodeMediums {
                 continue;
             };
             let Some(group) = MediumGroup::from_name(&suffix.to_ascii_lowercase()) else {
+                if name.as_str() == "VERIFIER_CHAIN_PUBLISHER" {
+                    continue;
+                }
                 return Err(format!(
                     "ADR 0110 §4.6: the variable {name} names the group '{}'. \
                      That group does not exist. Remove the variable.",
@@ -206,6 +233,16 @@ impl NodeMediums {
                 ));
             }
         }
+        let publisher_chain = vars
+            .get("VERIFIER_CHAIN_PUBLISHER")
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+            .map(|text| {
+                ChainSpec::parse_checked(text)
+                    .map(|spec| spec.names.join(","))
+                    .map_err(|err| format!("{err} (VERIFIER_CHAIN_PUBLISHER)"))
+            })
+            .transpose()?;
         if vars.contains_key("VERIFIER_CHAIN_MUSIC") {
             return Err("ADR 0110 §4.6: VERIFIER_CHAIN_MUSIC is not a variable. \
                  The chain of the group music is VERIFIER_CHAIN."
@@ -254,7 +291,10 @@ impl NodeMediums {
                 chain,
             });
         }
-        Ok(Self { groups })
+        Ok(Self {
+            groups,
+            publisher_chain,
+        })
     }
 
     /// The set in the form of `/node/info` (ADR 0110 section 8.1).

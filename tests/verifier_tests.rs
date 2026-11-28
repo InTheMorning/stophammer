@@ -62,19 +62,16 @@ fn content_hash_unchanged() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn medium_music_or_publisher() {
-    let accepted = ["music", "publisher"];
+fn medium_music_or_musicl() {
+    let accepted = ["music", "musicL"];
     for m in &accepted {
-        assert!(
-            *m == "music" || *m == "publisher",
-            "'{m}' should be accepted"
-        );
+        assert!(*m == "music" || *m == "musicL", "'{m}' should be accepted");
     }
 
     let invalid_mediums = ["podcast", "video", "audiobook", "Music", "MUSIC", ""];
     for m in &invalid_mediums {
         assert!(
-            *m != "music" && *m != "publisher",
+            *m != "music" && *m != "musicL",
             "should reject medium: '{m}'"
         );
     }

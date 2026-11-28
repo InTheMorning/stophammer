@@ -37,6 +37,14 @@ async fn publisher_with_musicl_items_is_ingested_and_read_back() {
     });
     let app = stophammer::api::build_router(state);
     let guid = "a778e463-ecc3-5219-8f05-f33b3983e173";
+    // ADR 0110 section 7.2a: a held music feed must name the publisher feed.
+    common::name_publisher_with_music_feed(
+        &app,
+        crawl_token,
+        guid,
+        "https://example.com/chadf-publisher.xml",
+    )
+    .await;
     let payload = serde_json::json!({
         "canonical_url": "https://example.com/chadf-publisher.xml",
         "source_url": "https://example.com/chadf-publisher.xml",

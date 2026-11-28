@@ -212,7 +212,7 @@ fn test_search_app_state() -> Arc<stophammer::api::AppState> {
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
-        groups: Arc::default(),
+        groups: common::test_groups_with_publisher_chain(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -1409,7 +1409,7 @@ async fn community_push_bad_signature_rejected() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn medium_music_verifier_pass_publisher_with_music_children() {
+fn medium_music_verifier_refuses_publisher_feed() {
     use stophammer::verifiers::medium_music::MediumMusicVerifier;
     use stophammer::verify::{Verifier, VerifyResult};
 
@@ -1460,7 +1460,7 @@ fn medium_music_verifier_pass_publisher_with_music_children() {
     };
     let ctx = verifier_ctx(&req, &conn);
     let v = MediumMusicVerifier;
-    assert!(matches!(v.verify(&ctx), VerifyResult::Pass));
+    assert!(matches!(v.verify(&ctx), VerifyResult::Fail(_)));
 }
 
 // ---------------------------------------------------------------------------
@@ -1468,7 +1468,7 @@ fn medium_music_verifier_pass_publisher_with_music_children() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn medium_music_verifier_rejects_publisher_no_music_children() {
+fn medium_music_verifier_refuses_publisher_without_children() {
     use stophammer::verifiers::medium_music::MediumMusicVerifier;
     use stophammer::verify::{Verifier, VerifyResult};
 
@@ -1528,67 +1528,6 @@ fn medium_music_verifier_rejects_publisher_no_music_children() {
     }
 }
 
-#[test]
-fn medium_music_verifier_pass_publisher_with_musicl_children() {
-    use stophammer::verifiers::medium_music::MediumMusicVerifier;
-    use stophammer::verify::{Verifier, VerifyResult};
-
-    let conn = common::test_db();
-    let mut req = stophammer::ingest::IngestFeedRequest {
-        crawl_token: String::new(),
-        canonical_url: String::new(),
-        source_url: String::new(),
-        http_status: 200,
-        content_hash: String::new(),
-        force_reingest: false,
-        redirects: vec![],
-        feed_data: Some(stophammer::ingest::IngestFeedData {
-            feed_guid: "guid-pub-musicl".into(),
-            title: "Playlist Publisher".into(),
-            description: None,
-            image_url: None,
-            language: None,
-            explicit: false,
-            itunes_type: None,
-            raw_medium: Some("publisher".into()),
-            last_build_date: None,
-            new_feed_url: None,
-            locked: None,
-            locked_owner: None,
-            author_name: None,
-            owner_name: None,
-            pub_date: None,
-            remote_items: vec![],
-            podroll: vec![],
-            persons: vec![],
-            entity_ids: vec![],
-            links: vec![],
-            feed_payment_routes: vec![],
-            live_items: vec![],
-            blocks: vec![],
-            tracks: vec![],
-        }),
-    };
-    for medium_name in ["musicL", "MusicL"] {
-        req.feed_data.as_mut().expect("feed data").remote_items =
-            vec![stophammer::ingest::IngestRemoteFeedRef {
-                position: 0,
-                medium: Some(medium_name.into()),
-                remote_feed_guid: "playlist-guid".into(),
-                remote_feed_url: Some("https://example.com/playlist.xml".into()),
-                rel: None,
-                item_guid: None,
-                item_title: None,
-                publisher_reference: false,
-            }];
-        let ctx = verifier_ctx(&req, &conn);
-        assert!(matches!(
-            MediumMusicVerifier.verify(&ctx),
-            VerifyResult::Pass
-        ));
-    }
-}
-
 // ---------------------------------------------------------------------------
 // 26c. MediumMusicVerifier accepts musicL medium
 // ---------------------------------------------------------------------------
@@ -1637,59 +1576,6 @@ fn medium_music_verifier_accepts_musicl() {
     let ctx = verifier_ctx(&req, &conn);
     let v = MediumMusicVerifier;
     assert!(matches!(v.verify(&ctx), VerifyResult::Pass));
-}
-
-// ---------------------------------------------------------------------------
-// 27. V4VPaymentVerifier skips check for publisher feeds
-// ---------------------------------------------------------------------------
-
-#[test]
-fn v4v_payment_verifier_pass_publisher_no_routes() {
-    use stophammer::verifiers::v4v_payment::V4VPaymentVerifier;
-    use stophammer::verify::{Verifier, VerifyResult};
-
-    let conn = common::test_db();
-    let req = stophammer::ingest::IngestFeedRequest {
-        crawl_token: String::new(),
-        canonical_url: String::new(),
-        source_url: String::new(),
-        http_status: 200,
-        content_hash: String::new(),
-        force_reingest: false,
-        redirects: vec![],
-        feed_data: Some(stophammer::ingest::IngestFeedData {
-            feed_guid: "guid-pub-v4v".into(),
-            title: "Test Publisher".into(),
-            description: None,
-            image_url: None,
-            language: None,
-            explicit: false,
-            itunes_type: None,
-            raw_medium: Some("publisher".into()),
-            last_build_date: None,
-            new_feed_url: None,
-            locked: None,
-            locked_owner: None,
-            author_name: None,
-            owner_name: None,
-            pub_date: None,
-            remote_items: vec![],
-            podroll: vec![],
-            persons: vec![],
-            entity_ids: vec![],
-            links: vec![],
-            feed_payment_routes: vec![],
-            live_items: vec![],
-            blocks: vec![],
-            tracks: vec![],
-        }),
-    };
-    let ctx = verifier_ctx(&req, &conn);
-    let v = V4VPaymentVerifier;
-    assert!(
-        matches!(v.verify(&ctx), VerifyResult::Pass),
-        "publisher feeds should pass V4V check even with no routes"
-    );
 }
 
 #[test]
