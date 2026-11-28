@@ -679,8 +679,11 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
 - A filter on a community node that keeps only some groups.
 - Groups other than `music` and `podcast`.
 - A rename of the tables.
-- An album that moved from a retired host with the same GUID. ADR 0079 §2
-  refuses it with `retired_source_conflict` (decision note §6.3).
+- An album that moved from a retired host with the same GUID. If such an
+  album arrives, ADR 0079 §2 refuses it with `retired_source_conflict`
+  (decision note §6.3). The node holds 123 retired GUIDs of one host that
+  can cause this refusal. The check of decision note §8 (musicindex-research
+  `07caa08`) found no such refusal.
 
 ### 12. Open points
 
