@@ -31,9 +31,13 @@ the limits of the group. This task does not change a publisher feed. Task
    (§4.4, task 002). The handler runs the chain of the group of the feed.
 3. Ingest limits (§4.5): a table in code gives the maximum body size and the
    maximum item count of each group. `music` keeps 2 MiB
-   (`MAX_BODY_BYTES`) and 500 items (`MAX_TRACKS_PER_INGEST`). `podcast`
-   uses the same two values until an accepted record gives other values
-   (ADR 0109 is not accepted).
+   (`MAX_BODY_BYTES`) and 500 items (`MAX_TRACKS_PER_INGEST`).
+   - In this task, `podcast` uses the same two values.
+   - [ADR 0112](../adr/0112-the-podcast-ingest-limits-and-the-push-batches.md)
+     §1 gives `podcast` 16 MiB and 5,000 items. ADR 0112 is Proposed, and its
+     §5 puts the push batches before those values. Thus task 011 sets the
+     values after the operator accepts ADR 0112.
+   - Write the table so that task 011 changes only the `podcast` row.
    - `build_router`: only `POST /ingest/feed` gets a `DefaultBodyLimit` of
      the largest size of the groups of the node, as a layer on that route.
      Each other primary route keeps 2 MiB. The community router does not

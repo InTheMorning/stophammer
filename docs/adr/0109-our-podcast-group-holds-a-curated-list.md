@@ -32,7 +32,7 @@ On 2026-11-27 the operator changed the design in the session of stophammer:
 
 - stophammer is one general program (ADR 0110). Our running node holds the
   groups `music` and `podcast`. This record gives our configuration of the
-  group `podcast`, its verifier, its list mode and its ingest limits. It
+  group `podcast`, its verifier and its list mode. It
   replaces the separate podcast node of the earlier versions.
 - A feed with no `podcast:medium` is refused (ADR 0110 §1.4).
 - The node gives no copy of the PI API. Podcast clients read
@@ -40,8 +40,16 @@ On 2026-11-27 the operator changed the design in the session of stophammer:
 
 The orchestrator examined the earlier versions for gaps (musicindex-research
 commits `10fa897`, `556064d` and `f046171`). ADR 0110 gives the result for
-each item. Gaps S9 and S10 of `f046171` change section 4.2 of this record.
+each item. Gaps S9 and S10 of `f046171` changed the former section 4.2 of
+this record. ADR 0112 holds that section now.
 
+On 2026-11-28 the operator chose, through the orchestrator session, that the
+group `podcast` gets its ingest limits before the rule-based admission.
+Thus [ADR 0112](0112-the-podcast-ingest-limits-and-the-push-batches.md)
+holds the former section 4 and the context of the size of a long podcast.
+
+- Revised: 2026-11-28. Section 4 and its context, alternative and checks
+  moved to ADR 0112.
 - Bar: crosses repositories (node, crawler and the suite podcast search). An
   agent can make the opposite choice by mistake: accept each podcast, or use
   `v4v_payment` for podcasts.
@@ -104,39 +112,8 @@ items.
 
 ### The size of a long podcast
 
-On 2026-11-27 this session parsed the Bowl After Bowl feed with
-`stophammer-parse`, the command of the parser crate:
-
-| Measure | Value | Limit of today |
-|---|---|---|
-| RSS body | 5.76 MB | 16 MiB in the crawler (`MAX_FEED_BODY_BYTES`, `stophammer-crawler/src/crawl.rs:281`) |
-| Items | 469 | 500 for each ingest (`MAX_TRACKS_PER_INGEST`, `src/api.rs:630`) |
-| Ingest JSON | 3.97 MB | 2 MiB (`MAX_BODY_BYTES`, `src/api.rs:626`) |
-
-The largest parts of the JSON:
-
-| Part | Size |
-|---|---|
-| `podcast_namespace` | 1.45 MB |
-| Item descriptions after the HTML removal | 1.16 MB |
-| Item payment routes | 0.50 MB |
-| Persons | 0.20 MB |
-| Value time splits | 0.13 MB |
-
-- The node does not read `podcast_namespace`. `IngestFeedData` in
-  `src/ingest.rs` has no such field. Inference: the crawler sends it, because
-  it sends the parser output (`stophammer-crawler/src/crawl.rs:627`).
-- Without `podcast_namespace`, the JSON is 2.52 MB. That is still larger than
-  the limit.
-- The comment of `MAX_BODY_BYTES` gives its basis: "a feed with ~200 tracks".
-
-Thus the node refuses this feed today with status 413, after its publisher
-adds the medium tag.
-
-A community node rebuilds the search rows of each track of a feed after each
-`TrackUpserted` (`src/apply.rs:127`, `src/db.rs:1727`). A feed of N items
-then costs about N² track writes on each community node. For 469 items that is
-about 110,000 writes.
+ADR 0112 gives the measures of the Bowl After Bowl feed and the push limits
+of today.
 
 ## Decision
 
@@ -213,42 +190,8 @@ about 110,000 writes.
 
 ### 4. The ingest limits of the group `podcast`
 
-1. The group `podcast` has a maximum ingest size of 16 MiB and a maximum of
-   5,000 items (ADR 0110 §4.5). 16 MiB is the maximum RSS body of the
-   crawler. The JSON of a feed is smaller than its RSS body when the crawler
-   sends no `podcast_namespace` (Context).
-2. These tasks are preconditions. They end before the operator sets
-   `NODE_MEDIUMS=music,podcast`:
-   - The crawler sends no `podcast_namespace` in an ingest request. The node
-     does not read it.
-   - The primary divides the events of one ingest into push batches. Each
-     batch is in the limits of the community push route: 2 MiB and 1,000
-     events (`src/community.rs:52-55`). Today the primary sends the events of
-     one ingest in one `POST /sync/push` (`src/api.rs:4160`). The first ingest
-     of a long podcast is larger than these limits. After 10 failures of a
-     peer (`MAX_PEER_FAILURES`, `src/db.rs:6780`), the primary removes the
-     peer from its push list.
-   - The primary sends the pushes to one peer one at a time, in the sequence
-     of the event log. Today it starts one push task for each ingest
-     (`src/api.rs:4159`), so two pushes can arrive in the wrong sequence.
-     After a failed batch, the primary sends no later batch to that peer
-     until the peer polls.
-   - Each push gives `prev_seq`: the seq of the event before its first event.
-     The community node refuses a push whose `prev_seq` is not its cursor,
-     with status 409. Then its poll of `/sync/events` fills the gap. The
-     primary does not count a 409 as a peer failure.
-
-     This also corrects a defect of today. The cursor is the largest applied
-     seq (`src/apply.rs:412-520`). Thus a later batch can move the cursor
-     past a failed batch, and the events of that batch are lost.
-   - The primary does not push one event that is larger than 2 MiB. It stops
-     the push before that event, and the community node gets it through its
-     poll. The task examines the response limit of the poll for such an
-     event.
-   - A community node rebuilds the search rows of a feed one time for each
-     feed in each applied batch, not after each `TrackUpserted`. A batch is
-     one push or one page of `/sync/events`. A community node does not know
-     where one ingest ends.
+ADR 0112 gives the limits of the group `podcast` and the tasks that end
+before them.
 
 ### 5. Out of scope
 
@@ -286,24 +229,18 @@ submits. Thus the node keeps the list, and the crawler keeps none.
 It refuses a podcast with a funding tag and no value block, and a podcast with
 a value block on some episodes only. The operator rule accepts both.
 
-### The music ingest limits for podcasts
-
-2 MiB and 500 items have no incident for music. They refuse Bowl After Bowl
-today, and a weekly podcast passes 500 items after about ten years.
-
 ## Consequences
 
 - **Our node keeps its music behavior.** `/v1` gives only music. The
   publisher answers change as ADR 0110 §7.9 gives.
-- **The version.** A new verifier, the ingest limits of a group and the new
-  crawler flags raise MINOR (ADR 0066 §4), in the same release as ADR 0110.
+- **The version.** A new verifier and the new crawler flags raise MINOR (ADR 0066 §4), in the same release as ADR 0110.
 - **No refill pass (ADR 0077).** This record keeps no new value from a feed
   body.
 - **The suite.** The podcast search of the suite calls `/podcast/v1/search`
   on our node. The orchestrator owns that change and selects the client.
 - **Operator work.** `packaging/env/primary.compose.env` gets the variables of
   section 1.1. The operator starts the service `crawler-list-podcast`
-  (section 2.6) after the preconditions of section 4.2.
+  (section 2.6) after the tasks of ADR 0112.
 - **Four listed feeds are refused today.** They have no `podcast:medium`. The
   list change report does not show them, because they stay on the list. The
   log of each refused ingest names the reason.
@@ -323,18 +260,6 @@ Mechanical. Each criterion is a test:
 - Ingest a podcast with a split to a music track. The node stores the
   `value_time_splits` row. `/podcast/v1` gives the episode with the GUIDs of
   the split, and `/v1` does not give the episode.
-- A podcast ingest with 501 items and 3 MB of JSON is accepted. A podcast
-  ingest with 5,001 items gives status 400.
-- The ingest request of the crawler has no `podcast_namespace`.
-- Ingest a podcast with 5,000 items and 16 MiB of JSON for the first time.
-  Each push batch is 2 MiB or less, with 1,000 events or less. A community node
-  applies each batch with status 200. The primary counts no peer failure.
-- The primary pushes batch B before batch A. The community node refuses B
-  with status 409 and gets each event of A and B through its poll.
-- An event of 3 MiB is not pushed. The community node gets it through its
-  poll.
-- A community node that applies one batch with N items of one feed rebuilds
-  the search rows of the feed one time.
 - A publisher feed that lists only podcasts is refused.
 - The crawler parses an OPML list into its URLs and sends them with
   `PUT /ingest/admission/podcast`. It writes the added and the removed URLs of

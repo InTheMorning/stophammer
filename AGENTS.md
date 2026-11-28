@@ -46,14 +46,18 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0103](docs/adr/0103-a-marked-publisher-feed-is-a-person.md) is
   Proposed. No code is written.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
-  Accepted. No code is written. The `adr-0110-task-*` files in `docs/tasks/`
-  give the work. Its open points 1, 3 and 4 stay open. The deploy keeps
+  Accepted. The `adr-0110-task-*` files in `docs/tasks/` give the work.
+  Task 001 is in `stophammer-parser` (`0ccee57`). Its open points 1, 3 and 4 stay open. The deploy keeps
   `NODE_MEDIUMS` unset, so the node holds `music` only. Before the deploy,
   compare the `/v1` answers of the running node and the new build on a
   backup. Each difference must be in ADR 0110 §7.9.
 - [ADR 0109](docs/adr/0109-our-podcast-group-holds-a-curated-list.md) is
   Proposed. It waits for the rule-based admission of the orchestrator. No
   task starts from it.
+- [ADR 0112](docs/adr/0112-the-podcast-ingest-limits-and-the-push-batches.md)
+  is Proposed. It gives the ingest limits of the group `podcast` and the
+  ordered push batches. Task 011 and the podcast values of task 003 wait for
+  its acceptance.
 - [ADR 0106](docs/adr/0106-a-feed-changes-its-guid-in-place.md): no release
   holds it. After the deploy, the next submission of each source URL with a
   new GUID changes its record in place.
