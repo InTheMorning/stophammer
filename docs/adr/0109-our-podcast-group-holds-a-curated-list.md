@@ -1,10 +1,15 @@
 # ADR 0109: Our Podcast Group Holds A Curated List
 
 ## Status
-Proposed on 2026-11-27. No code is written. The operator accepts or changes
-this record before a task starts. It uses
-[ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md), which is also
-Proposed. The two records are accepted together.
+Proposed on 2026-11-27. No code is written. It uses
+[ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md), which the operator
+accepted on 2026-11-28.
+
+On 2026-11-28 the operator asked for a rule-based admission of music podcasts
+in place of a curated list. Thus this record waits for the rule-based
+admission that the orchestrator writes. The admission source of §1.1 and §2
+does not bind a change. A subsequent change of this record follows that
+proposal. Until then, no task starts from this record.
 
 On 2026-11-27 the operator decided two points, through the orchestrator
 session. The research note

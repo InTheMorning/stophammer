@@ -14,6 +14,10 @@ link, and the read view does not change.
   for the first item of §5. Accepted on 2026-11-17.
 - Changed by: [ADR 0103](0103-a-marked-publisher-feed-is-a-person.md) §3,
   for §1. Proposed on 2026-11-16.
+- Changed by: [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) §7.2 and §9.7, for §1
+  and §2. Accepted on 2026-11-28. The node accepts a publisher feed with no
+  check of the item attributes, and the crawler follows the items of each
+  open medium group.
 
 ## Date
 2026-11-16

@@ -26,6 +26,9 @@ Accepted
   An Artist List Takes The Role Filters.
 - Supersedes: [ADR 0092](archive/0092-an-artist-row-counts-its-releases-by-track-count.md),
   An Artist Row Counts Its Releases By Track Count.
+- Changed by: [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) §6 and §7. Accepted on
+  2026-11-28. A list reads only the medium group of its path, and a publisher
+  row gets its items from the target feeds.
 - Restates: the change of ADR 0091 §2 to ADR 0059 §1, in item 49.
 - Restates: the change of ADR 0092 to ADR 0076 §3, in item 14.
 - Revised: 2026-11-14. Item 18: the map and the count of a row come from the

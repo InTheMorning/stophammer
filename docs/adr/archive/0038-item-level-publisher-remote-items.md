@@ -1,7 +1,9 @@
 # 0038: Publisher-Feed Handling — Item-Level `remoteItem` Extraction and Non-Music Listing Filter
 
 ## Status
-Accepted on 2026-09-27.
+Accepted on 2026-09-27. Superseded on 2026-11-28 by
+[ADR 0111](../0111-the-publisher-links-of-a-feed-and-its-tracks.md). Read
+this file for research only.
 
 - Revised: 2026-09-27. `GET /v1/feeds/recent` keeps its `medium` parameter.
   See "Amendment Of 2026-09-27".
@@ -138,7 +140,7 @@ publisher-text policy.
 
 ##### Wavlake caveat (ADR 0035)
 
-> Superseded by [ADR 0049](archive/0049-publisher-relationships-are-rss-facts.md).
+> Superseded by [ADR 0049](0049-publisher-relationships-are-rss-facts.md).
 > This section and the Wavlake statements in Consequences state no rule.
 
 ADR 0035 fixes `feeds.publisher = "Wavlake"` for any feed whose canonical
@@ -236,13 +238,13 @@ of Decision B for this route does not apply. With no parameter, the route gives
 only `music` feeds. Another medium is an explicit request of the client, so a
 container never enters the default list. A removal of the parameter would be a
 breaking change of `v1` under
-[ADR 0044](archive/0044-api-contract-declares-its-fields.md).
+[ADR 0044](0044-api-contract-declares-its-fields.md).
 
 The other parts of Decision A and Decision B are implemented on this date.
 
 ## Amendment Of 2026-10-18
 
-[ADR 0071](archive/0071-a-list-row-links-what-it-names.md) §5 changes Decision B for
+[ADR 0071](0071-a-list-row-links-what-it-names.md) §5 changes Decision B for
 search. The search index holds each publisher feed as an entity of the type
 `publisher`. Only a search with `type=publisher` gives such a row. A search with
 `type=feed`, with `type=track` or with no `type` gives only music feeds and

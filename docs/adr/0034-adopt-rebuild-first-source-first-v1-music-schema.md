@@ -10,6 +10,10 @@ other decision.
 Amended on 2026-09-27: section 11 gives the sequence that removes the
 compatibility artist credit in two releases.
 
+- Changed by: [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) §5, accepted on
+  2026-11-28: the source tables hold the rows of each medium group, and
+  `feeds` gets the column `medium_group`.
+
 Date: 2026-04-08
 
 Supersedes [ADR 0025: Source Claims and Canonical Music Layers](0025-source-claims-and-canonical-music-layers.md) for the v1 schema direction.

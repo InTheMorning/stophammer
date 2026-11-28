@@ -45,13 +45,15 @@ Each line gives the owner, the condition and the next action.
 - ADR 0105: the first candidate runs the new jobs and the two open checks.
 - [ADR 0103](docs/adr/0103-a-marked-publisher-feed-is-a-person.md) is
   Proposed. No code is written.
-- [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) and
-  [ADR 0109](docs/adr/0109-our-podcast-group-holds-a-curated-list.md) are
-  Proposed. No code is written. The gap check of the orchestrator found no
-  gap (musicindex-research `066c31a`). Its section 7 gives two points for
-  the task files. ADR 0110 open point 2 (the ADR 0038 consolidation) closes before the
-  operator accepts the two records together. Open points 3 and 4 stay open
-  after the acceptance.
+- [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
+  Accepted. No code is written. The `adr-0110-task-*` files in `docs/tasks/`
+  give the work. Its open points 1, 3 and 4 stay open. The deploy keeps
+  `NODE_MEDIUMS` unset, so the node holds `music` only. Before the deploy,
+  compare the `/v1` answers of the running node and the new build on a
+  backup. Each difference must be in ADR 0110 §7.9.
+- [ADR 0109](docs/adr/0109-our-podcast-group-holds-a-curated-list.md) is
+  Proposed. It waits for the rule-based admission of the orchestrator. No
+  task starts from it.
 - [ADR 0106](docs/adr/0106-a-feed-changes-its-guid-in-place.md): no release
   holds it. After the deploy, the next submission of each source URL with a
   new GUID changes its record in place.

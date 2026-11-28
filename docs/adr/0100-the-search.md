@@ -19,6 +19,9 @@ Accepted
   A Feed Hit States Its Medium, Kind And Date.
 - Supersedes: ADR 0071 §5 and ADR 0085 §4 to §6. ADR 0099 supersedes the other
   sections of these two ADRs.
+- Changed by: [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) §5.4, §6.5 and §8, for
+  items 8 and 27. Accepted on 2026-11-28. The index holds the rows of each
+  medium group of the node, and each group path gives its capabilities.
 - Restates: the change of ADR 0078 to ADR 0022, in items 1 and 2.
 - Restates: the changes of ADR 0071 §5 and ADR 0094 to ADR 0038 Decision B,
   in items 7 to 9.

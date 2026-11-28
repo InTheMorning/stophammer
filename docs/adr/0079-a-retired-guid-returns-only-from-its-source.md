@@ -7,6 +7,8 @@ source URL.
 
 - Changes: ADR 0057 §4.
 - Changes: ADR 0067 §4.
+- Changed by: [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) §10.4, accepted on 2026-11-28: the
+  retire of a stale copy is a fourth path with no block, so it writes a hold.
 - Revised: 2026-10-24, before the deploy. A release marks the hold and keeps
   the row. The review found that a release that deletes the row lets the fill
   of §4 write the hold again at the next start.

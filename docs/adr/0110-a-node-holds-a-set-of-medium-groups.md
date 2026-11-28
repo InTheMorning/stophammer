@@ -1,8 +1,9 @@
 # ADR 0110: A Node Holds A Set Of Medium Groups
 
 ## Status
-Proposed on 2026-11-27. No code is written. The operator accepts or changes
-this record before a task starts.
+Accepted on 2026-11-28. The operator accepted this record through the
+orchestrator session on 2026-11-28. ADR 0109 stays Proposed. No code is
+written. The `adr-0110-task-*` files in `docs/tasks/` give the work.
 
 Our deployment is one stophammer node. That node keeps music and podcasts in
 one database, and it serves each medium on its own read path. We do not
@@ -12,8 +13,8 @@ mediums.
 
 On 2026-11-27 the operator gave the goal of this record in the session of
 stophammer: stophammer is one general program. An operator selects the
-mediums of a node. Our running node holds music and the curated podcasts of
-ADR 0109. Another operator can run a node that holds each Podcast Index (PI)
+mediums of a node. Our running node holds music. The podcast configuration of
+our node is open in ADR 0109. Another operator can run a node that holds each Podcast Index (PI)
 podcast with an explicit `podcast:medium`.
 
 The operator chose these points in the same session:
@@ -80,24 +81,25 @@ Date: 2026-11-27
 - Bar: crosses repositories (node, crawler and the suite clients), and is
   difficult to change later. Without this record, an agent can make a table
   for each medium, or can add a read with no group.
-- Changes, when the operator accepts this record:
-  - [ADR 0034](0034-adopt-rebuild-first-source-first-v1-music-schema.md): the
-    source tables hold each group (section 5).
-  - [ADR 0099](0099-the-lists-and-their-rows.md): the lists read only the
-    group of their path, and a publisher row gets its items from the target
-    feeds (sections 6 and 7).
-  - [ADR 0100](0100-the-search.md) items 8 and 27: the search index holds
-    the rows of each group that the node holds, and each path has its
-    capabilities (sections 5.4, 6.5 and 8).
-  - [ADR 0101](0101-a-publisher-feed-can-list-playlists.md) §1 and §2: the
-    node accepts a publisher feed with no check of the item attributes
-    (section 7.2), and the crawler follows the items of each open group
-    (section 9.7).
-  - [ADR 0102](0102-a-publisher-view-shows-its-playlists.md) §2: the
-    back-link check reads the target feed of each item, not its attribute
-    (section 7.10).
-  - [ADR 0079](0079-a-retired-guid-returns-only-from-its-source.md) §1: a
-    retire of section 10 is a fourth path with no block, so it writes a hold.
+- Changes: [ADR 0034](0034-adopt-rebuild-first-source-first-v1-music-schema.md):
+  the source tables hold each group (section 5).
+- Changes: [ADR 0099](0099-the-lists-and-their-rows.md): the lists read only
+  the group of their path, and a publisher row gets its items from the target
+  feeds (sections 6 and 7).
+- Changes: [ADR 0100](0100-the-search.md) items 8 and 27: the search index
+  holds the rows of each group that the node holds, and each path has its
+  capabilities (sections 5.4, 6.5 and 8).
+- Changes: [ADR 0101](0101-a-publisher-feed-can-list-playlists.md) §1 and §2:
+  the node accepts a publisher feed with no check of the item attributes
+  (section 7.2), and the crawler follows the items of each open group
+  (section 9.7).
+- Changes: [ADR 0102](0102-a-publisher-view-shows-its-playlists.md) §2: the
+  back-link check reads the target feed of each item, not its attribute
+  (section 7.10).
+- Changes: [ADR 0079](0079-a-retired-guid-returns-only-from-its-source.md) §1:
+  a retire of section 10 is a fourth path with no block, so it writes a hold.
+- [ADR 0111](0111-the-publisher-links-of-a-feed-and-its-tracks.md) restates
+  the live rules of ADR 0038 with the change of section 7.4.
 - Uses:
   - [ADR 0005](0005-pluggable-verifier-chain.md) and
     [ADR 0015](0015-verifier-plugin-architecture.md) for the verifier chain.
@@ -696,11 +698,10 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
 1. **The operator routes.** Section 6.7 keeps each `node` and `operator`
    route at its path of today. Recommendation: no change now. A move to an
    operator path, out of the music contract, is a separate change.
-2. **ADR 0038.** ADR 0038 describes the publisher direction from the
-   `medium` attribute, and it has three "Changed by" lines. Section 7.4
-   changes that source. Before the operator accepts this record, one current
-   record restates the live rules of ADR 0038 and names it as replaced.
-   Recommendation: write that record in the same change as the acceptance.
+2. **ADR 0038.** Closed on 2026-11-28.
+   [ADR 0111](0111-the-publisher-links-of-a-feed-and-its-tracks.md) restates
+   the live rules of ADR 0038 with the change of section 7.4, and ADR 0038 is
+   in the archive.
 3. **An artist with no release.** ADR 0103 (Proposed) accepts a marked
    person publisher feed with no release. The operator keeps the refusal of
    2026-11-16 of each publisher feed with no release. Section 7.2a refuses a
@@ -794,9 +795,8 @@ The operator wants one node with the two groups.
   remove its publisher reference. Then the publisher feed gets counted
   refusals. It retires 24 hours or more later.
 - **Six records change.** ADR 0034, ADR 0099, ADR 0100, ADR 0101,
-  ADR 0102 and ADR 0079 each get a "Changed by: ADR 0110" line when the operator accepts
-  this record. The line of ADR 0101 is its third. ADR 0038 needs a
-  consolidation first (open point 2).
+  ADR 0102 and ADR 0079 each have a "Changed by: ADR 0110" line. The line of
+  ADR 0101 is its third. ADR 0111 replaces ADR 0038 (open point 2).
 - **The version.** New paths, new environment variables, new routes and a
   new field of `/node/info` raise MINOR (ADR 0066 §4). The crawler and the
   node get the version together.
