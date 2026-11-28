@@ -450,6 +450,20 @@ section 2).
 | `source_gone` | A second accepted report, 24 hours or more after the first. The record is retired | Stop crawling this URL |
 | `source_gone_ignored` | The node did not accept the report. The URL is not a stored source URL. Or a redirect carried it. Or the report is a `404` from a host that is not listed | Nothing to do |
 
+A counted refusal of a held feed includes `retire_pending: true`. A refusal
+24 hours or more after the first retires the feed with reason
+`source_refused`. The node writes a hold and no block. The answer of that
+retire does not include `retire_pending`, because no record waits.
+
+**Feed retirement reasons:**
+
+| `FeedRetired` reason | Meaning |
+|---|---|
+| `podcast_block` | The source body blocks this index |
+| `source_gone` | The source URL returned two accepted gone reports a minimum of 24 hours apart |
+| `source_refused` | Two counted refusals of the held source body came a minimum of 24 hours apart |
+| `admin retired via API` | An operator retired the feed without a block |
+
 **Submission reasons for source URLs (ADR 0051 section 2 and ADR 0106):**
 
 The node checks each submission against the source URL of its record. Only

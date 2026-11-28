@@ -302,6 +302,8 @@ const MIGRATIONS: &[&str] = &[
     // Migration 70: the medium group of each feed row and track row of the
     // search index (ADR 0110 §5.4).
     include_str!("../migrations/0070_search_entities_medium_group.sql"),
+    // Entry 65 adds the refusal timer kind (ADR 0110 §10.3).
+    include_str!("../migrations/0071_source_gone_answer_kind.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -6138,6 +6140,7 @@ pub struct SourceGoneAnswer {
     pub first_gone_at: i64,
     pub last_gone_at: i64,
     pub last_status: i64,
+    pub kind: String,
 }
 
 /// Returns the `feed_guid` of the indexed feed whose stored `feed_url`
@@ -6222,7 +6225,12 @@ pub fn release_retired_source_hold(
 }
 
 /// The reasons of a retire that frees a GUID with no block (ADR 0079 section 1).
-const HOLD_RETIRE_REASONS: [&str; 3] = ["podcast_block", "source_gone", "admin retired via API"];
+const HOLD_RETIRE_REASONS: [&str; 4] = [
+    "podcast_block",
+    "source_gone",
+    "source_refused",
+    "admin retired via API",
+];
 
 /// Writes a hold for each GUID that a retire with no block freed before the
 /// hold existed (ADR 0079 section 4).
@@ -6333,7 +6341,7 @@ pub fn get_source_gone_answer(
     feed_guid: &str,
 ) -> Result<Option<SourceGoneAnswer>, DbError> {
     conn.query_row(
-        "SELECT feed_guid, source_url, first_gone_at, last_gone_at, last_status \
+        "SELECT feed_guid, source_url, first_gone_at, last_gone_at, last_status, kind \
          FROM source_gone_answers WHERE feed_guid = ?1",
         params![feed_guid],
         |row| {
@@ -6343,6 +6351,7 @@ pub fn get_source_gone_answer(
                 first_gone_at: row.get(2)?,
                 last_gone_at: row.get(3)?,
                 last_status: row.get(4)?,
+                kind: row.get(5)?,
             })
         },
     )
@@ -6369,12 +6378,54 @@ pub fn record_source_gone_answer(
 ) -> Result<(), DbError> {
     conn.execute(
         "INSERT INTO source_gone_answers \
-         (feed_guid, source_url, first_gone_at, last_gone_at, last_status) \
-         VALUES (?1, ?2, ?3, ?3, ?4) \
+         (feed_guid, source_url, first_gone_at, last_gone_at, last_status, kind) \
+         VALUES (?1, ?2, ?3, ?3, ?4, 'gone') \
          ON CONFLICT(feed_guid) DO UPDATE SET \
+           first_gone_at = CASE WHEN kind != 'gone' THEN excluded.first_gone_at ELSE first_gone_at END, \
+           kind = 'gone', \
            last_gone_at = excluded.last_gone_at, \
            last_status  = excluded.last_status",
         params![feed_guid, source_url, now, i64::from(status)],
+    )?;
+    Ok(())
+}
+
+/// Records a counted refusal of the held source URL (ADR 0110 section 10).
+///
+/// Keeps the first refusal time until an accepted body clears the row.
+///
+/// # Errors
+///
+/// Returns [`DbError`] if the statement fails.
+pub fn record_source_refusal(
+    conn: &Connection,
+    feed_guid: &str,
+    source_url: &str,
+    now: i64,
+) -> Result<(), DbError> {
+    conn.execute(
+        "INSERT INTO source_gone_answers \
+         (feed_guid, source_url, first_gone_at, last_gone_at, last_status, kind) \
+         VALUES (?1, ?2, ?3, ?3, 0, 'refused') \
+         ON CONFLICT(feed_guid) DO UPDATE SET \
+           first_gone_at = CASE WHEN kind != 'refused' THEN excluded.first_gone_at ELSE first_gone_at END, \
+           kind = 'refused', \
+           source_url = excluded.source_url, \
+           last_gone_at = excluded.last_gone_at",
+        params![feed_guid, source_url, now],
+    )?;
+    Ok(())
+}
+
+/// Deletes the local answer timer for `feed_guid` (ADR 0067 section 2, ADR 0110 section 10.3).
+///
+/// # Errors
+///
+/// Returns [`DbError`] if the statement fails.
+pub fn delete_source_answer(conn: &Connection, feed_guid: &str) -> Result<(), DbError> {
+    conn.execute(
+        "DELETE FROM source_gone_answers WHERE feed_guid = ?1",
+        params![feed_guid],
     )?;
     Ok(())
 }

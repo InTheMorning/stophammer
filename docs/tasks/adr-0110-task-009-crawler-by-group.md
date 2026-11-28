@@ -4,8 +4,9 @@ Owner: [ADR 0110](../adr/0110-a-node-holds-a-set-of-medium-groups.md) §9
 and §10.5 to §10.6 (the crawler side).
 
 Repository: `stophammer-crawler`, a separate Git repository at
-`stophammer/stophammer-crawler`. It needs task 008 and the field name of the
-task 008 hand-back.
+`stophammer/stophammer-crawler`. It needs task 008. The field of task 008 is
+`retire_pending: true` in the ingest answer. The answer of the retire itself
+does not have the field.
 
 ## Goal
 

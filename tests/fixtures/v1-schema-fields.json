@@ -290,6 +290,7 @@
       "events_emitted",
       "no_change",
       "reason",
+      "retire_pending",
       "source_url",
       "warnings"
     ]

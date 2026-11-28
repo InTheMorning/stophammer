@@ -186,6 +186,7 @@ fn refused_medium_group(reason: &str) -> IngestBlockingOutput {
             reason: Some(reason.to_owned()),
             events_emitted: vec![],
             warnings: vec![],
+            retire_pending: None,
             source_url: None,
         },
         vec![],
@@ -209,6 +210,8 @@ enum ReadPhaseOutcome {
     NoChange,
     /// A verifier refused the submission; carries the rejection reason.
     Rejected(String),
+    /// A refusal that can count for retirement after the reader is released.
+    CountedRefusal(IngestBlockingOutput),
 }
 
 /// Registry managing per-feed broadcast channels and ring buffers for SSE.
@@ -2203,11 +2206,10 @@ fn is_no_change_reason(reason: &str) -> bool {
 
 // ── ADR 0067: a gone source retires its feed ────────────────────────────────
 
-/// The number of seconds between the first and second counted gone answer of
-/// a record that retires it (ADR 0067 section 3). Compared against the same
-/// clock the rest of ingest uses, [`db::unix_now`], so a test can set the
-/// gap by writing `first_gone_at` directly.
-const SOURCE_GONE_RETIRE_AFTER_SECS: i64 = 24 * 60 * 60;
+/// The minimum gap between counted source answers before retirement (ADR 0067 section 3, ADR 0110 section 10.4).
+///
+/// Ingest uses [`db::unix_now`], so tests can set `first_gone_at` directly.
+const SOURCE_ANSWER_RETIRE_AFTER_SECS: i64 = 24 * 60 * 60;
 
 /// Returns the lowercased host of `url`, or `None` when `url` does not parse.
 fn source_gone_url_host(url: &str) -> Option<String> {
@@ -2229,19 +2231,18 @@ fn source_gone_report_counts(req: &ingest::IngestFeedRequest, hosts: &[String]) 
         }
 }
 
-/// Retires `feed_guid` for a gone source (ADR 0067 section 3): the same
-/// delete-with-event transition as the ADR 0057 retirement, with the reason
-/// `source_gone` and no block row.
-fn retire_for_source_gone(
+/// Retires `feed_guid` with `reason` and no block row (ADR 0057 task 003).
+fn retire_without_block(
     conn: &mut rusqlite::Connection,
     state: &AppState,
     feed_guid: &str,
     now: i64,
+    reason: &str,
 ) -> Result<Vec<event::Event>, ApiError> {
     let event_id = uuid::Uuid::new_v4().to_string();
     let payload = crate::event::FeedRetiredPayload {
         feed_guid: feed_guid.to_string(),
-        reason: Some("source_gone".to_string()),
+        reason: Some(reason.to_string()),
     };
     let payload_json = serde_json::to_string(&payload).map_err(|e| ApiError {
         status: StatusCode::INTERNAL_SERVER_ERROR,
@@ -2315,12 +2316,13 @@ fn handle_source_gone_report(
 
     let now = db::unix_now();
     let existing = db::get_source_gone_answer(&conn, &feed_guid)?;
-    let retire = existing
-        .as_ref()
-        .is_some_and(|row| now - row.first_gone_at >= SOURCE_GONE_RETIRE_AFTER_SECS);
+    let retire = existing.as_ref().is_some_and(|row| {
+        row.kind == "gone" && now - row.first_gone_at >= SOURCE_ANSWER_RETIRE_AFTER_SECS
+    });
 
     if retire {
-        let retirement_events = retire_for_source_gone(&mut conn, state, &feed_guid, now)?;
+        let retirement_events =
+            retire_without_block(&mut conn, state, &feed_guid, now, "source_gone")?;
         let event_ids: Vec<String> = retirement_events
             .iter()
             .map(|ev| ev.event_id.clone())
@@ -2365,11 +2367,55 @@ fn source_gone_response(
             reason: Some(reason.to_string()),
             events_emitted: event_ids,
             warnings: vec![],
+            retire_pending: None,
             source_url: None,
         },
         fanout_events,
         vec![],
     )
+}
+
+/// Records an eligible refusal of a held source URL (ADR 0110 section 10).
+fn handle_counted_source_refusal(
+    state: &AppState,
+    req: &ingest::IngestFeedRequest,
+    output: IngestBlockingOutput,
+) -> Result<IngestBlockingOutput, ApiError> {
+    let (mut response, mut events, sse_frames) = output;
+    let Some(feed_data) = req.feed_data.as_ref() else {
+        return Ok((response, events, sse_frames));
+    };
+    let mut conn = state.db.writer().lock().map_err(|_poison| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: "database mutex poisoned".into(),
+        www_authenticate: None,
+    })?;
+    let Some(feed_guid) = db::feed_guid_for_source_url(&conn, &req.source_url)? else {
+        return Ok((response, events, sse_frames));
+    };
+    let now = db::unix_now();
+    let existing = db::get_source_gone_answer(&conn, &feed_guid)?;
+    let retire = existing.as_ref().is_some_and(|row| {
+        row.kind == "refused" && now - row.first_gone_at >= SOURCE_ANSWER_RETIRE_AFTER_SECS
+    });
+
+    if retire {
+        events = retire_without_block(&mut conn, state, &feed_guid, now, "source_refused")?;
+        // The retire is done, so no record waits for it (ADR 0110 section 10.5).
+        response.events_emitted = events.iter().map(|event| event.event_id.clone()).collect();
+        tracing::info!(
+            feed_guid,
+            source_url = req.source_url.as_str(),
+            refused_guid = feed_data.feed_guid.as_str(),
+            reason = "source_refused",
+            "ADR 0110 section 10.4: stale copy retired after a counted refusal"
+        );
+        return Ok((response, events, sse_frames));
+    }
+
+    db::record_source_refusal(&conn, &feed_guid, &req.source_url, now)?;
+    response.retire_pending = Some(true);
+    Ok((response, events, sse_frames))
 }
 
 /// The destination and the name of the ADR 0052 trigger that moved a record
@@ -2653,6 +2699,7 @@ fn stale_submission_refusal(
         reason: Some("stale_submission".to_string()),
         events_emitted: vec![],
         warnings: vec![],
+        retire_pending: None,
         source_url: None,
     }))
 }
@@ -2699,6 +2746,7 @@ fn retired_source_refusal(
         reason: Some("retired_source_conflict".to_string()),
         events_emitted: vec![],
         warnings: vec![],
+        retire_pending: None,
         source_url: None,
     }))
 }
@@ -2760,6 +2808,7 @@ fn retire_for_source_block(
             reason: Some("source_blocked".to_string()),
             events_emitted: event_ids,
             warnings: vec![],
+            retire_pending: None,
             source_url: None,
         },
         retirement_events,
@@ -2955,6 +3004,7 @@ async fn handle_ingest_feed(
                     reason: Some(e.0),
                     events_emitted: vec![],
                     warnings: vec![],
+                    retire_pending: None,
                     source_url: None,
                 },
                 vec![],
@@ -2975,7 +3025,7 @@ async fn handle_ingest_feed(
         // Phase 1: verify against a READ-ONLY connection (reader pool).
         // This avoids holding the writer mutex during verification, so
         // non-trivial verifiers never block the global write path.
-        let read_outcome = {
+        let read_outcome = 'read_phase: {
             let reader = state2.db.reader().map_err(|e| ApiError {
                 status: StatusCode::INTERNAL_SERVER_ERROR,
                 message: format!("reader pool error: {e}"),
@@ -3003,6 +3053,7 @@ async fn handle_ingest_feed(
                         reason: Some("blocked".to_string()),
                         events_emitted: vec![],
                         warnings: vec![],
+                        retire_pending: None,
                         source_url: None,
                     },
                     vec![],
@@ -3014,22 +3065,22 @@ async fn handle_ingest_feed(
             if let Some(feed_data) = req.feed_data.as_ref() {
                 match stophammer_parser::medium_group::classify(feed_data.raw_medium.as_deref()) {
                     stophammer_parser::medium_group::MediumClass::Absent => {
-                        return Ok(refused_medium_group(
-                            "[medium_group] ADR 0110 §1.4: add podcast:medium to the feed.",
-                        ));
+                        break 'read_phase ReadPhaseOutcome::CountedRefusal(refused_medium_group(
+                                "[medium_group] ADR 0110 §1.4: add podcast:medium to the feed.",
+                            ));
                     }
                     stophammer_parser::medium_group::MediumClass::NoGroup => {
-                        return Ok(refused_medium_group(&format!(
-                            "[medium_group] ADR 0110 §1.3: medium '{}' has no group.",
-                            feed_data.raw_medium.as_deref().unwrap_or_default()
-                        )));
+                        break 'read_phase ReadPhaseOutcome::CountedRefusal(refused_medium_group(&format!(
+                                "[medium_group] ADR 0110 §1.3: medium '{}' has no group.",
+                                feed_data.raw_medium.as_deref().unwrap_or_default()
+                            )));
                     }
                     stophammer_parser::medium_group::MediumClass::Group(group) => {
                         if !state2.groups.holds(group) {
-                            return Ok(refused_medium_group(&format!(
-                                "[medium_group] ADR 0110 §4.1: this node does not hold group '{}'.",
-                                group.name()
-                            )));
+                            break 'read_phase ReadPhaseOutcome::CountedRefusal(refused_medium_group(&format!(
+                                    "[medium_group] ADR 0110 §4.1: this node does not hold group '{}'.",
+                                    group.name()
+                                )));
                         }
                         let max_body_bytes = node_mediums::ingest_limits(group).body_bytes;
                         if body_len > max_body_bytes {
@@ -3047,10 +3098,10 @@ async fn handle_ingest_feed(
                                 &req.source_url,
                             )?
                         {
-                            return Ok(refused_medium_group(&format!(
-                                "[medium_group] ADR 0110 §3.3: the feed URL is not on the admission list of group '{}'.",
-                                group.name()
-                            )));
+                            break 'read_phase ReadPhaseOutcome::CountedRefusal(refused_medium_group(&format!(
+                                    "[medium_group] ADR 0110 §3.3: the feed URL is not on the admission list of group '{}'.",
+                                    group.name()
+                                )));
                         }
                     }
                     stophammer_parser::medium_group::MediumClass::Publisher => {}
@@ -3065,7 +3116,9 @@ async fn handle_ingest_feed(
             }) {
                 if !db::music_feed_names_publisher(&reader, &feed_data.feed_guid, &req.source_url)?
                 {
-                    return Ok(refused_publisher("publisher_not_named"));
+                    break 'read_phase ReadPhaseOutcome::CountedRefusal(
+                        refused_publisher("publisher_not_named"),
+                    );
                 }
                 if body_len > PUBLISHER_MAX_BODY_BYTES {
                     return Err(ApiError {
@@ -3183,19 +3236,27 @@ async fn handle_ingest_feed(
         // reader is dropped here — writer lock is never contested by verification
 
         let mut warnings = match read_outcome {
+            ReadPhaseOutcome::CountedRefusal(output) => {
+                return handle_counted_source_refusal(&state2, &req, output);
+            }
             ReadPhaseOutcome::Rejected(reason) => {
-                return Ok((
-                    ingest::IngestResponse {
-                        accepted: false,
-                        no_change: false,
-                        reason: Some(reason),
-                        events_emitted: vec![],
-                        warnings: vec![],
-                        source_url: None,
-                    },
-                    vec![],
-                    vec![],
-                ));
+                return handle_counted_source_refusal(
+                    &state2,
+                    &req,
+                    (
+                        ingest::IngestResponse {
+                            accepted: false,
+                            no_change: false,
+                            reason: Some(reason),
+                            events_emitted: vec![],
+                            warnings: vec![],
+                            retire_pending: None,
+                            source_url: None,
+                        },
+                        vec![],
+                        vec![],
+                    ),
+                );
             }
             ReadPhaseOutcome::NoChange => {
                 // ADR 0049 Section 1: the feed body did not change, but the
@@ -3211,6 +3272,9 @@ async fn handle_ingest_feed(
                         message: "database mutex poisoned".into(),
                         www_authenticate: None,
                     })?;
+                    if let Some(feed_guid) = db::feed_guid_for_source_url(&conn, &req.source_url)? {
+                        db::delete_source_answer(&conn, &feed_guid)?;
+                    }
 
                     // ADR 0051 section 2: classify before recording an
                     // observation. Update, Mirror and NewFeed keep today's
@@ -3242,6 +3306,7 @@ async fn handle_ingest_feed(
                                 reason: Some(reason.to_string()),
                                 events_emitted: vec![],
                                 warnings: vec![],
+                                retire_pending: None,
                                 source_url: None,
                             },
                             vec![],
@@ -3309,6 +3374,7 @@ async fn handle_ingest_feed(
                         reason: None,
                         events_emitted: event_ids,
                         warnings: vec![],
+                        retire_pending: None,
                         source_url: None,
                     },
                     fanout_events,
@@ -3433,6 +3499,7 @@ async fn handle_ingest_feed(
                             reason: Some("source_blocked".to_string()),
                             events_emitted: vec![],
                             warnings: vec![],
+                            retire_pending: None,
                             source_url: None,
                         },
                         vec![],
@@ -3539,6 +3606,7 @@ async fn handle_ingest_feed(
                             reason: Some("source_conflict".to_string()),
                             events_emitted: event_ids,
                             warnings: refusal_warnings,
+                            retire_pending: None,
                             source_url: Some(source_url),
                         },
                         fanout_events,
@@ -3560,6 +3628,7 @@ async fn handle_ingest_feed(
                         reason: Some("record_conflict".to_string()),
                         events_emitted: vec![],
                         warnings: vec![],
+                        retire_pending: None,
                         source_url: None,
                     },
                     vec![],
@@ -4415,6 +4484,7 @@ async fn handle_ingest_feed(
                 reason: None,
                 events_emitted: event_ids,
                 warnings,
+                retire_pending: None,
                 source_url: None,
             },
             fanout_events,

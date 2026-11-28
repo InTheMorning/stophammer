@@ -369,6 +369,9 @@ pub struct IngestResponse {
     /// `source_conflict` reason (ADR 0051 section 5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_url: Option<String>,
+    /// `true` when a counted refusal waits for a later retirement (ADR 0110 section 10.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retire_pending: Option<bool>,
 }
 
 // ── OpenAPI schema registration (ADR 0044) ──────────────────────────────────

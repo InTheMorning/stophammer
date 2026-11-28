@@ -450,7 +450,8 @@ CREATE TABLE IF NOT EXISTS source_gone_answers (
     source_url    TEXT NOT NULL,
     first_gone_at INTEGER NOT NULL,
     last_gone_at  INTEGER NOT NULL,
-    last_status   INTEGER NOT NULL
+    last_status   INTEGER NOT NULL,
+    kind          TEXT NOT NULL DEFAULT 'gone' CHECK (kind IN ('gone', 'refused'))
 ) STRICT;
 
 -- The hold of a retire that writes no block (ADR 0079 section 1). Local to

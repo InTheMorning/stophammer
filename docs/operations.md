@@ -1068,6 +1068,18 @@ The answer is `204` when the node releases the hold, and `404` when the GUID
 has no active hold. The node keeps the row with the time of the release, so a
 restart does not write the hold again. The release signs no event.
 
+### A held feed gets a counted refusal
+
+The primary counts a refusal only from the held source URL. It counts a feed
+with a body when a medium check, admission check, verifier, or publisher check
+refuses it. It ignores limits, blocks, invalid crawl tokens, and node errors.
+
+The first counted refusal keeps the feed and sets `retire_pending: true` in
+the answer. A second counted refusal after 24 hours or more retires the feed
+with reason `source_refused`, and its answer has no `retire_pending`. The
+primary writes a hold and no block. An
+accepted body or a `no_change` answer from the source URL clears the timer.
+
 ### Ingest warns `move to ... refused`
 
 A record can leave a URL by a move or by an operator relocation. A later body

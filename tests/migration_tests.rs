@@ -1028,9 +1028,9 @@ fn open_db_runs_feed_url_observations_migration_at_the_adr_0046_watermark() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 64,
-        "the runner must record version 64 after migrations 0036, 0037, 0038, 0039, 0040, \
-         0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0050, 0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069 and 0070 run"
+        recorded_version, 65,
+        "the runner must record version 65 after migrations 0036, 0037, 0038, 0039, 0040, \
+         0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0050, 0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069, 0070 and 0071 run"
     );
 }
 
@@ -1148,9 +1148,9 @@ fn open_db_runs_feed_release_artist_source_migration_at_the_adr_0046_watermark()
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 64,
-        "the runner must record version 64 after migrations 0037, 0038, 0039, 0040, 0041, 0042, \
-         0043, 0044, 0045, 0046, 0047, 0048, 0049, 0050, 0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069 and 0070 run"
+        recorded_version, 65,
+        "the runner must record version 65 after migrations 0037, 0038, 0039, 0040, 0041, 0042, \
+         0043, 0044, 0045, 0046, 0047, 0048, 0049, 0050, 0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069, 0070 and 0071 run"
     );
 }
 
@@ -1205,9 +1205,9 @@ fn open_db_runs_source_gone_answers_migration_at_position_39() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 64,
-        "the runner must record version 64 after migrations 0045, 0046, 0047, 0048, 0049, 0050, \
-         0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069 and 0070 run"
+        recorded_version, 65,
+        "the runner must record version 65 after migrations 0045, 0046, 0047, 0048, 0049, 0050, \
+         0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069, 0070 and 0071 run"
     );
 }
 
@@ -1270,9 +1270,9 @@ fn open_db_runs_drop_proof_tables_migration_at_position_40() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 64,
-        "the runner must record version 64 after migrations 0046, 0047, 0048, 0049, 0050, 0051, \
-         0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069 and 0070 run"
+        recorded_version, 65,
+        "the runner must record version 65 after migrations 0046, 0047, 0048, 0049, 0050, 0051, \
+         0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069, 0070 and 0071 run"
     );
 
     let trigger_sql: String = conn
@@ -1620,4 +1620,33 @@ fn migration_with_marker_and_fk_violation_fails_and_changes_nothing() {
         foreign_keys_on, 1,
         "foreign_keys must be back on after a failed migration"
     );
+}
+
+// ADR 0110 task 008: migration 0071 adds the kind of the local answer timer.
+#[test]
+fn migration_0071_adds_the_source_answer_kind_at_position_65() {
+    let dir = tempfile::tempdir().expect("create temp dir");
+    let db_path = dir.path().join("source-answer-kind-migration.db");
+    {
+        let conn = rusqlite::Connection::open(&db_path).expect("open legacy db");
+        apply_migration_files_through(&conn, "0070_search_entities_medium_group.sql");
+        conn.execute_batch(
+            "CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at INTEGER NOT NULL
+            );
+            INSERT INTO schema_migrations (version, applied_at) VALUES (64, 1);",
+        )
+        .expect("set migration version 64");
+        assert!(!table_has_column(&conn, "source_gone_answers", "kind"));
+    }
+
+    let conn = stophammer::db::open_db(&db_path);
+    assert!(table_has_column(&conn, "source_gone_answers", "kind"));
+    let version: i64 = conn
+        .query_row("SELECT MAX(version) FROM schema_migrations", [], |row| {
+            row.get(0)
+        })
+        .expect("read migration version");
+    assert_eq!(version, 65);
 }
