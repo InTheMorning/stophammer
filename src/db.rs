@@ -297,6 +297,8 @@ const MIGRATIONS: &[&str] = &[
     // Migration 68: keep the medium group of each feed and the group set of
     // the node (ADR 0110 §2 and §5.2).
     include_str!("../migrations/0068_medium_groups.sql"),
+    // Migration 69: the admission list of each group (ADR 0110 §3.4).
+    include_str!("../migrations/0069_medium_admission_urls.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -7959,6 +7961,51 @@ pub fn get_left_urls(conn: &Connection, feed_guid: &str) -> Result<Vec<String>, 
         urls.push(row?);
     }
     Ok(urls)
+}
+
+/// Checks if a group admits a URL directly or through a recorded move.
+pub fn medium_admission_allows(
+    conn: &Connection,
+    group: &str,
+    feed_guid: &str,
+    url: &str,
+) -> Result<bool, DbError> {
+    Ok(conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM medium_admission_urls WHERE medium_group = ?1 AND url = ?2) \
+         OR EXISTS(SELECT 1 FROM feed_left_urls WHERE feed_guid = ?3 AND url IN \
+         (SELECT url FROM medium_admission_urls WHERE medium_group = ?1))",
+        params![group, url, feed_guid],
+        |row| row.get(0),
+    )?)
+}
+
+/// Replaces one group's admission URLs and returns the inserted and deleted URLs.
+pub fn replace_medium_admission_urls(
+    conn: &mut Connection,
+    group: &str,
+    urls: &[String],
+) -> Result<(Vec<String>, Vec<String>), DbError> {
+    let tx = conn.transaction()?;
+    let mut stmt = tx.prepare("SELECT url FROM medium_admission_urls WHERE medium_group = ?1")?;
+    let existing = stmt
+        .query_map(params![group], |row| row.get::<_, String>(0))?
+        .collect::<Result<std::collections::BTreeSet<_>, _>>()?;
+    drop(stmt);
+    let requested: std::collections::BTreeSet<_> = urls.iter().cloned().collect();
+    let added: Vec<_> = requested.difference(&existing).cloned().collect();
+    let removed: Vec<_> = existing.difference(&requested).cloned().collect();
+    tx.execute(
+        "DELETE FROM medium_admission_urls WHERE medium_group = ?1",
+        params![group],
+    )?;
+    for url in &requested {
+        tx.execute(
+            "INSERT INTO medium_admission_urls (medium_group, url) VALUES (?1, ?2)",
+            params![group, url],
+        )?;
+    }
+    tx.commit()?;
+    Ok((added, removed))
 }
 
 /// Adds `url` to the left URLs of `feed_guid`. A URL that is already held

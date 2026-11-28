@@ -57,6 +57,12 @@ CREATE TABLE IF NOT EXISTS node_medium_groups (
     admission    TEXT NOT NULL
 ) STRICT;
 
+CREATE TABLE IF NOT EXISTS medium_admission_urls (
+    medium_group TEXT NOT NULL,
+    url TEXT NOT NULL,
+    PRIMARY KEY (medium_group, url)
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS tracks (
     track_guid       TEXT NOT NULL,
     feed_guid        TEXT NOT NULL REFERENCES feeds(feed_guid),

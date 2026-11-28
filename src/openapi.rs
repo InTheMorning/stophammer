@@ -800,6 +800,8 @@ fn spec_value(mode: DocMode) -> Value {
         }),
     );
     if matches!(mode, DocMode::Primary) {
+        paths.insert("/ingest/admission/{group}".into(), json!({"put": operation("Set admission URLs", "Sets admitted URLs for a held group.", "Ingest", vec![path_param("group", "string", "Group name.")], Some(json_request_body("Update admission URLs.", json!({"crawl_token":"token", "urls":["https://example.com/feed.xml"]}))), json!({"200": json_response("Changed URLs.", json!({"$ref":"#/components/schemas/AdmissionUpdateResponse"}), json!({"added":[],"removed":[]})), "400":error_response("The URL list is empty."), "403":error_response("The crawl token is invalid."), "409":error_response("The group is not held with list admission.")}), None)}));
+        paths.insert("/v1/admission/{group}/unlisted".into(), json!({"get": operation("List unlisted feeds", "Lists held feeds when the source URL is not admitted.", "Ingest", vec![path_param("group", "string", "Group name.")], None, json!({"200": json_response("Unlisted feeds.", json!({"type":"array","items":{"$ref":"#/components/schemas/UnlistedAdmissionFeed"}}), json!([])), "403":error_response("The admin token is invalid."), "409":error_response("The group is not held with list admission.")}), None)}));
         paths.insert(
             "/ingest/feed".into(),
             json!({

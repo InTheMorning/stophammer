@@ -13,6 +13,9 @@
       "href"
     ]
   },
+  "AdmissionUpdateResponse": {
+    "properties": ["added", "removed"]
+  },
   "ArtistNameRow": {
     "properties": [
       "agreed_roles",
@@ -352,6 +355,9 @@
       "role_agreement",
       "two_way_validated"
     ]
+  },
+  "UnlistedAdmissionFeed": {
+    "properties": ["feed_guid", "source_url", "title", "updated_at"]
   },
   "NodeInfoResponse": {
     "properties": [

@@ -61,6 +61,7 @@ pub fn ingest_limits(group: MediumGroup) -> IngestLimits {
 #[derive(Debug)]
 pub struct NodeGroups {
     held: HashSet<MediumGroup>,
+    admissions: HashMap<MediumGroup, Admission>,
     chains: HashMap<MediumGroup, Arc<VerifierChain>>,
     publisher_chain: Arc<VerifierChain>,
 }
@@ -71,6 +72,7 @@ impl Default for NodeGroups {
     fn default() -> Self {
         Self {
             held: HashSet::from([MediumGroup::Music]),
+            admissions: HashMap::from([(MediumGroup::Music, Admission::Open)]),
             chains: HashMap::new(),
             publisher_chain: Arc::new(build_chain(
                 &ChainSpec {
@@ -83,11 +85,29 @@ impl Default for NodeGroups {
 }
 
 impl NodeGroups {
+    /// Returns `true` when the node holds `group` and its admission needs a
+    /// URL on the admission list (ADR 0110 section 3.3).
+    ///
+    /// This is the only match on the admission value. A subsequent record
+    /// that adds a value changes this function only.
+    #[must_use]
+    pub fn needs_admission_list(&self, group: MediumGroup) -> bool {
+        match self.admissions.get(&group) {
+            Some(Admission::List) => true,
+            Some(Admission::Open | Admission::Other(_)) | None => false,
+        }
+    }
+
     /// Builds the held group set and its non-music chains from startup settings.
     #[must_use]
     pub fn from_settings(settings: &NodeMediums, crawl_token: &str) -> Self {
         let mut result = Self {
             held: settings.groups.iter().map(|item| item.group).collect(),
+            admissions: settings
+                .groups
+                .iter()
+                .map(|item| (item.group, item.admission.clone()))
+                .collect(),
             chains: HashMap::new(),
             publisher_chain: Arc::new(build_chain(
                 &ChainSpec::parse_checked(

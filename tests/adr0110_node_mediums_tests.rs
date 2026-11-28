@@ -218,7 +218,6 @@ fn migration_paths() -> Vec<PathBuf> {
 #[test]
 fn the_migration_fills_the_medium_group() {
     let conn = Connection::open_in_memory().expect("open");
-    let mut last = None;
     for path in migration_paths() {
         let name = path
             .file_name()
@@ -226,7 +225,6 @@ fn the_migration_fills_the_medium_group() {
             .expect("name")
             .to_string();
         if name.as_str() >= "0068_medium_groups.sql" {
-            last = Some(path);
             continue;
         }
         // The runner turns foreign keys off for some migrations. The fixture
@@ -234,7 +232,7 @@ fn the_migration_fills_the_medium_group() {
         conn.execute_batch(&std::fs::read_to_string(&path).expect("read"))
             .expect("apply migration");
     }
-    let sql_0068 = std::fs::read_to_string(last.expect("0068 exists")).expect("read 0068");
+    let sql_0068 = std::fs::read_to_string("migrations/0068_medium_groups.sql").expect("read 0068");
     for (guid, medium) in [
         ("f-music", Some("music")),
         ("f-musicl", Some("musicL")),

@@ -65,6 +65,14 @@ Returns this node's ed25519 public key, git revision, and assembly time.
 
 ## 2. Ingest
 
+### PUT /ingest/admission/{group}
+
+Sets the URL list for a held group with `list` admission. Send the crawl token in the JSON body. The answer gives added and removed URLs. An empty list gives status 400.
+
+### GET /v1/admission/{group}/unlisted
+
+Lists feeds in a held group when their source URLs are not on its list. Send the admin token in `X-Admin-Token`. A move from a listed URL keeps a feed out of this answer.
+
 ### POST /ingest/feed
 
 Crawler submission endpoint. Validates the feed through the verifier chain and, on success, writes the feed, tracks, payment routes, and events atomically.

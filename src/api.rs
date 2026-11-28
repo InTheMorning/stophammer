@@ -26,7 +26,7 @@ use axum::{
     extract::{DefaultBodyLimit, Path, Query, State},
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     response::{Html, IntoResponse, Response},
-    routing::{delete, get, patch, post},
+    routing::{delete, get, patch, post, put},
 };
 use governor::{Quota, RateLimiter, clock::DefaultClock, state::keyed::DefaultKeyedStateStore};
 use rusqlite::{OptionalExtension, params};
@@ -1678,6 +1678,152 @@ pub struct ApiError {
     pub www_authenticate: Option<HeaderValue>,
 }
 
+#[derive(Deserialize)]
+struct AdmissionUpdateRequest {
+    crawl_token: String,
+    urls: Vec<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct AdmissionUpdateResponse {
+    added: Vec<String>,
+    removed: Vec<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+struct UnlistedAdmissionFeed {
+    feed_guid: String,
+    source_url: String,
+    title: String,
+    updated_at: i64,
+}
+
+/// Gives the group of an admission route, or status 409 when the node does
+/// not hold the group with list admission (ADR 0110 sections 3.5 and 3.9).
+fn list_admission_group(
+    state: &AppState,
+    group: &str,
+) -> Result<stophammer_parser::medium_group::MediumGroup, ApiError> {
+    stophammer_parser::medium_group::MediumGroup::from_name(group)
+        .filter(|medium| state.groups.needs_admission_list(*medium))
+        .ok_or_else(|| ApiError {
+            status: StatusCode::CONFLICT,
+            message: format!(
+                "ADR 0110 §3.5 and §3.9: this node does not hold the group '{group}' with list admission"
+            ),
+            www_authenticate: None,
+        })
+}
+
+async fn handle_put_admission(
+    State(state): State<Arc<AppState>>,
+    Path(group): Path<String>,
+    Json(request): Json<AdmissionUpdateRequest>,
+) -> Result<Json<AdmissionUpdateResponse>, ApiError> {
+    let auth_request = ingest::IngestFeedRequest {
+        canonical_url: String::new(),
+        source_url: String::new(),
+        crawl_token: request.crawl_token.clone(),
+        http_status: 200,
+        content_hash: String::new(),
+        feed_data: None,
+        force_reingest: false,
+        redirects: Vec::new(),
+    };
+    if state.chain.authenticate(&auth_request).is_err() {
+        return Err(ApiError {
+            status: StatusCode::FORBIDDEN,
+            message: "invalid crawl token".into(),
+            www_authenticate: None,
+        });
+    }
+    if request.urls.is_empty() {
+        return Err(ApiError {
+            status: StatusCode::BAD_REQUEST,
+            message: "urls must not be empty".into(),
+            www_authenticate: None,
+        });
+    }
+    let medium = list_admission_group(&state, &group)?;
+    let writer = Arc::clone(state.db.writer());
+    let urls = request.urls;
+    let (added, removed) = tokio::task::spawn_blocking(move || {
+        let mut conn = writer.lock().map_err(|_error| ApiError {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: "database lock failed".into(),
+            www_authenticate: None,
+        })?;
+        db::replace_medium_admission_urls(&mut conn, medium.name(), &urls).map_err(|error| {
+            ApiError {
+                status: StatusCode::INTERNAL_SERVER_ERROR,
+                message: error.to_string(),
+                www_authenticate: None,
+            }
+        })
+    })
+    .await
+    .map_err(|error| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: error.to_string(),
+        www_authenticate: None,
+    })??;
+    Ok(Json(AdmissionUpdateResponse { added, removed }))
+}
+
+async fn handle_unlisted_admission(
+    State(state): State<Arc<AppState>>,
+    Path(group): Path<String>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<UnlistedAdmissionFeed>>, ApiError> {
+    check_admin_token(&headers, &state.admin_token)?;
+    let medium = list_admission_group(&state, &group)?;
+    let reader = state.db.reader().map_err(|error| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: error.to_string(),
+        www_authenticate: None,
+    })?;
+    // ADR 0110 section 3.9: a feed at a listed URL, or that moved from a
+    // listed URL, is not a row.
+    let mut statement = reader
+        .prepare(
+            "SELECT feed_guid, feed_url, title, updated_at FROM feeds f \
+             WHERE medium_group = ?1 \
+             AND NOT EXISTS (SELECT 1 FROM medium_admission_urls a \
+                 WHERE a.medium_group = ?1 AND a.url = f.feed_url) \
+             AND NOT EXISTS (SELECT 1 FROM feed_left_urls l \
+                 JOIN medium_admission_urls a ON a.url = l.url AND a.medium_group = ?1 \
+                 WHERE l.feed_guid = f.feed_guid) \
+             ORDER BY feed_guid",
+        )
+        .map_err(|error| ApiError {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: error.to_string(),
+            www_authenticate: None,
+        })?;
+    let rows = statement
+        .query_map(params![medium.name()], |row| {
+            Ok(UnlistedAdmissionFeed {
+                feed_guid: row.get(0)?,
+                source_url: row.get(1)?,
+                title: row.get(2)?,
+                updated_at: row.get(3)?,
+            })
+        })
+        .map_err(|error| ApiError {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: error.to_string(),
+            www_authenticate: None,
+        })?;
+    let feeds = rows
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| ApiError {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: error.to_string(),
+            www_authenticate: None,
+        })?;
+    Ok(Json(feeds))
+}
+
 #[derive(Serialize, ToSchema)]
 struct ErrorBody {
     error: String,
@@ -1880,6 +2026,11 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/ingest/feed",
             post(handle_ingest_feed).layer(DefaultBodyLimit::max(state.groups.max_body_bytes())),
+        )
+        .route("/ingest/admission/{group}", put(handle_put_admission))
+        .route(
+            "/v1/admission/{group}/unlisted",
+            get(handle_unlisted_admission),
         )
         .route("/sync/events", get(handle_sync_events))
         .route("/sync/reconcile", post(handle_sync_reconcile))
@@ -2796,6 +2947,19 @@ async fn handle_ingest_feed(
                                 message: format!("ingest body exceeds {max_body_bytes} bytes"),
                                 www_authenticate: None,
                             });
+                        }
+                        if state2.groups.needs_admission_list(group)
+                            && !db::medium_admission_allows(
+                                &reader,
+                                group.name(),
+                                &feed_data.feed_guid,
+                                &req.source_url,
+                            )?
+                        {
+                            return Ok(refused_medium_group(&format!(
+                                "[medium_group] ADR 0110 §3.3: the feed URL is not on the admission list of group '{}'.",
+                                group.name()
+                            )));
                         }
                     }
                     stophammer_parser::medium_group::MediumClass::Publisher => {}
@@ -6199,6 +6363,8 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<NodeInfoResponse>(&mut schemas);
     register_schema::<ListBlocksResponse>(&mut schemas);
     register_schema::<ResolveCopyResponse>(&mut schemas);
+    register_schema::<AdmissionUpdateResponse>(&mut schemas);
+    register_schema::<UnlistedAdmissionFeed>(&mut schemas);
     register_schema::<db::FeedBlock>(&mut schemas);
     schemas
 }
