@@ -101,3 +101,14 @@ test is an in-module test in the file that it names.
    `cargo clippy --all-targets -- -D warnings` and `cargo fmt -- --check`.
 
 Visual criteria: none.
+
+## Open points
+
+- Main session choice of 2026-11-28, open: gossip gives each follow URL of
+  a notification the level `FollowLevel::Publisher`. The crawler cannot
+  tell a publisher reference of a music feed from a listed feed of a
+  publisher feed at that level. Thus no follow URL at that level reads the
+  skip (`follow_reads_skip` in `src/modes/gossip.rs` of the crawler).
+- Main session choice of 2026-11-28: the field `retire_pending: true` is
+  kept in the cached node reason as the text `[retire_pending=true]`. The
+  feed cache has no column for it.
