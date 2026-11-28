@@ -7,9 +7,6 @@ Owner: [ADR 0112](../adr/0112-the-podcast-ingest-limits-and-the-push-batches.md)
 Repository: `stophammer` and `stophammer-crawler`, with one commit in each.
 It needs task 003.
 
-**Do not start this task before the operator accepts ADR 0112.** ADR 0112 is
-Proposed on 2026-11-28.
-
 ## Goal
 
 The crawler sends no `podcast_namespace`. The primary pushes the events of
@@ -53,8 +50,7 @@ group table gets 16 MiB and 5,000 items.
    The apply of one event outside a batch keeps its rebuild.
 8. After steps 1 to 7 pass the gate, set the `podcast` row of the group
    table of task 003 to 16 MiB and 5,000 items (ADR 0112 §1 and §5). Make
-   no environment variable (ADR 0112 open point 1, unless the acceptance
-   changes it).
+   no environment variable (ADR 0112 §1).
 9. Docs: `docs/API.md` gives `prev_seq` and the 409 of `POST /sync/push`.
    Update `src/openapi.rs` and `tests/fixtures/v1-schema-fields.json` if
    they give the push route. The release notes of the next candidate tell

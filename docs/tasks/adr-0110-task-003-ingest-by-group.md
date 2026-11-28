@@ -34,9 +34,8 @@ the limits of the group. This task does not change a publisher feed. Task
    (`MAX_BODY_BYTES`) and 500 items (`MAX_TRACKS_PER_INGEST`).
    - In this task, `podcast` uses the same two values.
    - [ADR 0112](../adr/0112-the-podcast-ingest-limits-and-the-push-batches.md)
-     §1 gives `podcast` 16 MiB and 5,000 items. ADR 0112 is Proposed, and its
-     §5 puts the push batches before those values. Thus task 011 sets the
-     values after the operator accepts ADR 0112.
+     §1 gives `podcast` 16 MiB and 5,000 items. Its §5 puts the push batches
+     before those values. Thus task 011 sets the values after the batches.
    - Write the table so that task 011 changes only the `podcast` row.
    - `build_router`: only `POST /ingest/feed` gets a `DefaultBodyLimit` of
      the largest size of the groups of the node, as a layer on that route.
@@ -59,7 +58,7 @@ the limits of the group. This task does not change a publisher feed. Task
 | Component | Status | Location | Reason |
 |---|---|---|---|
 | Medium group map | reuse | `stophammer-parser/src/lib.rs` | The module `medium_group` of task 001 |
-| Node group set | reuse | `src/main.rs` | `NodeMediums` of task 002 is in `AppState` |
+| Node group set | extend | `src/node_mediums.rs` | Task 002 did not put `NodeMediums` in `AppState`. Add the group chains to `AppState` in this task |
 | Verifier chain | extend | `src/verify.rs` | `ChainSpec` and `build_chain` build each group chain with the same code |
 | Ingest handler | extend | `src/api.rs` | `handle_ingest_feed` keeps its read phase and its early return |
 | Body limit | extend | `src/api.rs` | `build_router` keeps `DefaultBodyLimit` and adds a route layer |

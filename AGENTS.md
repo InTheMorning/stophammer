@@ -55,9 +55,8 @@ Each line gives the owner, the condition and the next action.
   Proposed. It waits for the rule-based admission of the orchestrator. No
   task starts from it.
 - [ADR 0112](docs/adr/0112-the-podcast-ingest-limits-and-the-push-batches.md)
-  is Proposed. It gives the ingest limits of the group `podcast` and the
-  ordered push batches. Task 011 and the podcast values of task 003 wait for
-  its acceptance.
+  gives the ingest limits of the group `podcast`, as constants, and the
+  ordered push batches. Task 011 does it after task 003.
 - [ADR 0106](docs/adr/0106-a-feed-changes-its-guid-in-place.md): no release
   holds it. After the deploy, the next submission of each source URL with a
   new GUID changes its record in place.

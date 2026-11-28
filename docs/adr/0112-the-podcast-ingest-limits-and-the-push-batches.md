@@ -1,8 +1,8 @@
 # ADR 0112: The Podcast Ingest Limits And The Push Batches
 
 ## Status
-Proposed on 2026-11-28. No code is written. The operator decides the
-acceptance.
+Accepted on 2026-11-28 by the operator. No code is written. Task 011 of
+ADR 0110 does the work.
 
 On 2026-11-28 the operator chose, through the orchestrator session, that the
 group `podcast` gets its own ingest limits before the rule-based admission.
@@ -95,8 +95,9 @@ The group `podcast` has a maximum ingest size of 16 MiB and a maximum of
 - 16 MiB is the maximum RSS body of the crawler. The ingest JSON is smaller
   than its RSS body when the crawler sends no `podcast_namespace`.
 - The group `music` keeps 2 MiB and 500 items (ADR 0110 §4.5).
-- The values are constants in the group table of the node. Open point 1
-  asks if an environment variable must set them.
+- The values are constants in the group table of the node, with no
+  environment variable. An operator changes them through a record and a
+  release (operator choice of 2026-11-28).
 
 ### 2. The crawler sends no `podcast_namespace`
 
@@ -142,13 +143,6 @@ Sections 2, 3 and 4 end before the node gets the limits of section 1. A
 release with the limits and without the batches sends pushes that each
 community node refuses.
 
-## Open points
-
-1. **The values are constants.** Recommended choice, recorded as open: the
-   values of section 1 are constants in the group table, with no environment
-   variable. An operator changes them through a record and a release. The
-   operator decides at the acceptance.
-
 ## Alternatives Considered
 
 ### The music limits for podcasts
@@ -181,8 +175,9 @@ each write and each peer, and it removes the fast path of today.
   limits. The release notes tell community nodes to upgrade.
 - **The version.** The push field `prev_seq` and the batches raise MINOR
   (ADR 0066 §4).
-- **The ADR 0110 tasks.** Task 003 gets the values of section 1 from this
-  record when the operator accepts it. Task 011 does sections 2 to 4.
+- **The ADR 0110 tasks.** Task 003 writes the group table with the music
+  values for `podcast`. Task 011 does sections 2 to 4 and then sets the
+  values of section 1.
 
 ## Verification
 
