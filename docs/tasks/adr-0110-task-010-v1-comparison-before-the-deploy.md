@@ -59,3 +59,20 @@ Each criterion is mechanical.
    path. The script is not in the repository.
 
 Visual criteria: none.
+
+## Result
+
+The comparison ran on 2026-11-28 with the builds `e6b0533` and `77c5d76`, on
+`backups/stophammer-20261127T155152Z.db`. Of 109 requests, 101 gave the same
+answer. The ignored field is `meta.node_pubkey`, because each node has its own
+key. The differences that §7.9 names: 3 publisher feeds leave `/v1`, 404
+unresolved publisher items leave the link count, and 9 items with no `medium`
+attribute give new rows.
+
+- Operator choice of 2026-11-28: accept 18 new publisher link rows from items
+  with the medium `musicL`. They follow from §7.1, because `musicL` is in the
+  music group.
+- Operator choice of 2026-11-28: accept the new field `medium_groups` of
+  `/v1/node/capabilities`, and the new OpenAPI paths and schemas. The
+  OpenAPI document also lists `/podcast/v1` paths on a node that holds only
+  music (the open point of task 006).
