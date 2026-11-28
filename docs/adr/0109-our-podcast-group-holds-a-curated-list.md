@@ -173,12 +173,14 @@ about 110,000 writes.
 7. The node gets a new episode at the first pass that ends after the
    publication, when the fetch of the feed succeeds. A podping filter for
    listed feeds is out of scope.
-8. A publisher feed is not on the list. ADR 0110 §7.2 accepts it from each
-   crawler mode, with no list rule. It shows on `/podcast/v1` only when one
-   of its items resolves to a listed podcast that the node holds
-   (ADR 0110 §7.6).
+8. A publisher feed is not on the list. ADR 0110 §7.2a accepts a publisher
+   feed only when a held music feed names it. Thus a publisher feed that
+   lists only podcasts is refused, and `/podcast/v1` gives no publisher row
+   (ADR 0110 open point 4).
 9. The list mode does not crawl a URL that left the list. Thus ADR 0110 §10
-   does not retire its feed, and the operator decides (item 4).
+   does not retire its feed. The operator finds the feed with
+   `GET /v1/admission/podcast/unlisted` (ADR 0110 §3.9) and retires it by
+   hand.
 
 ### 3. The verifier `podcast_support`
 
@@ -327,8 +329,7 @@ Mechanical. Each criterion is a test:
   poll.
 - A community node that applies one batch with N items of one feed rebuilds
   the search rows of the feed one time.
-- A publisher feed at a URL that is not on the list is accepted. It shows on
-  `/podcast/v1` only with an item whose target is a held podcast.
+- A publisher feed that lists only podcasts is refused.
 - The crawler parses an OPML list into its URLs and sends them with
   `PUT /ingest/admission/podcast`. It writes the added and the removed URLs of
   the answer. A list read that fails or gives no URL stops the pass and sends

@@ -48,9 +48,10 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) and
   [ADR 0109](docs/adr/0109-our-podcast-group-holds-a-curated-list.md) are
   Proposed. No code is written. The version with the operator choices of
-  musicindex-research `5fbdac8` waits for a gap check of the orchestrator.
-  ADR 0110 open points 2 and 3 (ADR 0038 and ADR 0103) close before the
-  operator accepts the two records together.
+  musicindex-research `b04ea41` waits for a gap check of the orchestrator.
+  ADR 0110 open point 2 (the ADR 0038 consolidation) closes before the
+  operator accepts the two records together. Open points 3 and 4 stay open
+  after the acceptance.
 - [ADR 0106](docs/adr/0106-a-feed-changes-its-guid-in-place.md): no release
   holds it. After the deploy, the next submission of each source URL with a
   new GUID changes its record in place.
