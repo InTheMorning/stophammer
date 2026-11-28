@@ -11,8 +11,9 @@ session. The research note
 `musicindex-research/research_notes/aggregation/podcastindex-query-practices.md`
 records them in its section "Operator choices" (commit `9590529`):
 
-- The suite searches podcasts only in a curated stophammer instance. The suite
-  does not query Podcast Index (PI) or its dump for podcast search.
+- The suite searches podcasts only in curated stophammer data. The suite
+  does not query Podcast Index (PI) or its dump for podcast search. The
+  design change below puts that data in the group `podcast` of our one node.
 - A podcast on the curated list has a value block or a `podcast:funding` tag.
 
 The same note records the operator answers to the earlier versions of this

@@ -4,6 +4,12 @@
 Proposed on 2026-11-27. No code is written. The operator accepts or changes
 this record before a task starts.
 
+Our deployment is one stophammer node. That node keeps music and podcasts in
+one database, and it serves each medium on its own read path. We do not
+operate a second node for podcasts. `NODE_MEDIUMS` lets each operator select
+the mediums of a node, so a different operator can operate a node with other
+mediums.
+
 On 2026-11-27 the operator gave the goal of this record in the session of
 stophammer: stophammer is one general program. An operator selects the
 mediums of a node. Our running node holds music and the curated podcasts of
@@ -465,9 +471,9 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
      Section 4.6 applies to the chain.
    - The body is 2 MiB or less, and the feed has 1,000 remote items or less.
      The largest publisher feed of the backup has 143. The handler applies
-     these limits after the parse, because the route limit of a podcast node
-     is larger. A larger body gives status 413, and more items give status
-     400, as in section 4.5.
+     these limits after the parse, because the route limit of a node with the
+     group `podcast` is larger. A larger body gives status 413, and more
+     items give status 400, as in section 4.5.
 
    The node does not read the `medium` attribute of the items for admission.
    The list rule of section 3.3 does not apply. A refusal of this item has a
@@ -813,8 +819,8 @@ The operator wants one node with the two groups.
   - A group has one list source. Two lists for one group need a source name
     in the admission route (review F7).
   - PI gives the medium `podcast` to a feed with no tag. The mode
-    `podcastindex` on an open podcast node then sends many feeds that the node
-    refuses (review F8).
+    `podcastindex` on a node with an open group `podcast` then sends many
+    feeds that the node refuses (review F8).
   - At PI scale, the event log has no compaction, and one SQLite writer
     serves each ingest (review F2).
   - An open podcast group sends many long first ingests. Thus each node with
