@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use axum::{
     Json, Router,
+    body::Bytes,
     extract::{DefaultBodyLimit, Path, Query, State},
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     response::{Html, IntoResponse, Response},
@@ -36,7 +37,9 @@ use utoipa::ToSchema;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
-use crate::{db, db_pool, event, ingest, live, medium, model, query, signing, sync, verify};
+use crate::{
+    db, db_pool, event, ingest, live, medium, model, node_mediums, query, signing, sync, verify,
+};
 
 // ── FG-02 SSE artist follow — 2026-03-13 ─────────────────────────────────
 // ADR 0034 §11: the registry keys each channel by feed GUID, not by artist.
@@ -174,6 +177,21 @@ type IngestBlockingOutput = (
     Vec<event::Event>,
     Vec<(String, SseFrame)>,
 );
+
+fn refused_medium_group(reason: &str) -> IngestBlockingOutput {
+    (
+        ingest::IngestResponse {
+            accepted: false,
+            no_change: false,
+            reason: Some(reason.to_owned()),
+            events_emitted: vec![],
+            warnings: vec![],
+            source_url: None,
+        },
+        vec![],
+        vec![],
+    )
+}
 
 /// Outcome of the read-only verification phase of `handle_ingest_feed`.
 ///
@@ -623,11 +641,7 @@ pub fn rate_limit_key(
 /// Maximum request body size (bytes). Applied globally via `DefaultBodyLimit`.
 /// 2 MiB is sufficient for the largest legitimate ingest payload (a feed with
 /// ~200 tracks and payment routes). Larger payloads are rejected with 413.
-const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
-
-/// Maximum number of tracks allowed in a single `POST /ingest/feed` request.
-/// Prevents a single malicious submission from creating thousands of DB rows.
-const MAX_TRACKS_PER_INGEST: usize = 500;
+const MAX_BODY_BYTES: usize = node_mediums::GROUP_INGEST_LIMITS[0].1.body_bytes;
 
 /// Maximum number of `have` event refs in a `POST /sync/reconcile` request.
 const MAX_RECONCILE_HAVE: usize = 10_000;
@@ -657,6 +671,8 @@ pub struct AppState {
     pub db: db_pool::DbPool,
     /// Ordered chain of verifiers that must all pass before an ingest is accepted.
     pub chain: Arc<verify::VerifierChain>,
+    /// Held medium groups and their verifier chains.
+    pub groups: Arc<node_mediums::NodeGroups>,
     /// Signs event payloads with this node's ed25519 key.
     pub signer: Arc<signing::NodeSigner>,
     /// Hex-encoded ed25519 public key identifying this node in the network.
@@ -1851,7 +1867,10 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             "/openapi.json",
             get(|| async { Json(crate::openapi::primary_document()) }),
         )
-        .route("/ingest/feed", post(handle_ingest_feed))
+        .route(
+            "/ingest/feed",
+            post(handle_ingest_feed).layer(DefaultBodyLimit::max(state.groups.max_body_bytes())),
+        )
         .route("/sync/events", get(handle_sync_events))
         .route("/sync/reconcile", post(handle_sync_reconcile))
         .route("/sync/register", post(handle_sync_register))
@@ -2644,8 +2663,18 @@ async fn handle_ingest_feed(
     State(state): State<Arc<AppState>>,
     // ADR 0052 sections 1 and 2, task 006: `mut` lets the read phase set
     // `force_reingest` on a move, before the verifier chain runs.
-    Json(mut req): Json<ingest::IngestFeedRequest>,
+    body: Bytes,
 ) -> Result<Json<ingest::IngestResponse>, ApiError> {
+    let body_len = body.len();
+    // ADR 0110 section 4.5: the handler needs the body size for the limit of
+    // the group. `Json::from_bytes` keeps the rejection status of the `Json`
+    // extractor (400 for bad syntax, 422 for a bad shape).
+    let Json(mut req) =
+        Json::<ingest::IngestFeedRequest>::from_bytes(&body).map_err(|rejection| ApiError {
+            status: rejection.status(),
+            message: rejection.body_text(),
+            www_authenticate: None,
+        })?;
     let started_at = Instant::now();
     let log_canonical_url = req.canonical_url.clone();
     let log_source_url = req.source_url.clone();
@@ -2729,6 +2758,40 @@ async fn handle_ingest_feed(
                 ));
             }
 
+            // ADR 0110 sections 1.3, 1.4 and 4.1: refuse feeds with no held group.
+            if let Some(feed_data) = req.feed_data.as_ref() {
+                match stophammer_parser::medium_group::classify(feed_data.raw_medium.as_deref()) {
+                    stophammer_parser::medium_group::MediumClass::Absent => {
+                        return Ok(refused_medium_group(
+                            "[medium_group] ADR 0110 §1.4: add podcast:medium to the feed.",
+                        ));
+                    }
+                    stophammer_parser::medium_group::MediumClass::NoGroup => {
+                        return Ok(refused_medium_group(&format!(
+                            "[medium_group] ADR 0110 §1.3: medium '{}' has no group.",
+                            feed_data.raw_medium.as_deref().unwrap_or_default()
+                        )));
+                    }
+                    stophammer_parser::medium_group::MediumClass::Group(group) => {
+                        if !state2.groups.holds(group) {
+                            return Ok(refused_medium_group(&format!(
+                                "[medium_group] ADR 0110 §4.1: this node does not hold group '{}'.",
+                                group.name()
+                            )));
+                        }
+                        let max_body_bytes = node_mediums::ingest_limits(group).body_bytes;
+                        if body_len > max_body_bytes {
+                            return Err(ApiError {
+                                status: StatusCode::PAYLOAD_TOO_LARGE,
+                                message: format!("ingest body exceeds {max_body_bytes} bytes"),
+                                www_authenticate: None,
+                            });
+                        }
+                    }
+                    stophammer_parser::medium_group::MediumClass::Publisher => {}
+                }
+            }
+
             // ADR 0052 sections 1 and 2, task 006: a move must not stop at
             // `no_change`. Check the move here, before the chain runs, and
             // force the chain to re-ingest when it is one. The other
@@ -2803,7 +2866,16 @@ async fn handle_ingest_feed(
             if blocking_body_skips_chain {
                 ReadPhaseOutcome::Verified(vec![])
             } else {
-                match state2.chain.run(&ctx) {
+                let chain = match req.feed_data.as_ref().map(|data| {
+                    stophammer_parser::medium_group::classify(data.raw_medium.as_deref())
+                }) {
+                    Some(stophammer_parser::medium_group::MediumClass::Group(group)) => state2
+                        .groups
+                        .chain(group, &state2.chain)
+                        .unwrap_or_else(|| Arc::clone(&state2.chain)),
+                    _ => Arc::clone(&state2.chain),
+                };
+                match chain.run(&ctx) {
                     Err(ref e) if is_no_change_reason(&e.0) => ReadPhaseOutcome::NoChange,
                     Err(e) => ReadPhaseOutcome::Rejected(e.0),
                     Ok(w) => ReadPhaseOutcome::Verified(w),
@@ -3274,11 +3346,22 @@ async fn handle_ingest_feed(
         warnings.extend(live_selection_warnings);
 
         // 3b. Enforce track count limit to prevent DB growth attacks.
-        if tracks.len() > MAX_TRACKS_PER_INGEST {
+        let item_limit = feed_data
+            .raw_medium
+            .as_deref()
+            .and_then(
+                |raw| match stophammer_parser::medium_group::classify(Some(raw)) {
+                    stophammer_parser::medium_group::MediumClass::Group(group) => Some(group),
+                    _ => None,
+                },
+            )
+            .unwrap_or(stophammer_parser::medium_group::MediumGroup::Music);
+        let max_items = node_mediums::ingest_limits(item_limit).items;
+        if tracks.len() > max_items {
             return Err(ApiError {
                 status: StatusCode::BAD_REQUEST,
                 message: format!(
-                    "feed contains {} tracks, maximum is {MAX_TRACKS_PER_INGEST}",
+                    "feed contains {} tracks, maximum is {max_items}",
                     tracks.len()
                 ),
                 www_authenticate: None,

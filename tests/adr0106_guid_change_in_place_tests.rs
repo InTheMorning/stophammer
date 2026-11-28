@@ -44,6 +44,7 @@ fn test_app_state(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -70,7 +71,7 @@ fn feed_data(feed_guid: &str, title: &str) -> serde_json::Value {
     serde_json::json!({
         "feed_guid": feed_guid,
         "title": title,
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "feed_payment_routes": [{
             "recipient_name": "Feed Artist",
@@ -97,7 +98,7 @@ fn feed_data_with_track_count(feed_guid: &str, title: &str, count: usize) -> ser
     serde_json::json!({
         "feed_guid": feed_guid,
         "title": title,
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "tracks": tracks
     })
@@ -1023,6 +1024,7 @@ fn state_with_payment_verifier(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }

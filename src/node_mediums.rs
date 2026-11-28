@@ -6,7 +6,8 @@
 //! keeps it in the same table. The map from a medium to a group is in
 //! `stophammer_parser::medium_group` (ADR 0110 section 1.5).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use rusqlite::{Connection, params};
 use stophammer_parser::medium_group::{
@@ -14,10 +15,120 @@ use stophammer_parser::medium_group::{
 };
 
 use crate::db::DbError;
-use crate::verify::ChainSpec;
+use crate::verify::{ChainSpec, VerifierChain, build_chain};
 
 const ADMISSION_PREFIX: &str = "MEDIUM_ADMISSION_";
 const CHAIN_PREFIX: &str = "VERIFIER_CHAIN_";
+
+/// Body and item limits for one medium group (ADR 0110 section 4.5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IngestLimits {
+    /// Maximum JSON body size in bytes.
+    pub body_bytes: usize,
+    /// Maximum track count.
+    pub items: usize,
+}
+
+/// Ingest limits for each group. Task 011 changes only the podcast row.
+pub const GROUP_INGEST_LIMITS: [(MediumGroup, IngestLimits); 2] = [
+    (
+        MediumGroup::Music,
+        IngestLimits {
+            body_bytes: 2 * 1024 * 1024,
+            items: 500,
+        },
+    ),
+    (
+        MediumGroup::Podcast,
+        IngestLimits {
+            body_bytes: 2 * 1024 * 1024,
+            items: 500,
+        },
+    ),
+];
+
+/// Gives the ingest limits of `group`.
+#[must_use]
+pub fn ingest_limits(group: MediumGroup) -> IngestLimits {
+    let index = match group {
+        MediumGroup::Music => 0,
+        MediumGroup::Podcast => 1,
+    };
+    GROUP_INGEST_LIMITS[index].1
+}
+
+/// The groups held by a node and the chains for groups other than music.
+#[derive(Debug)]
+pub struct NodeGroups {
+    held: HashSet<MediumGroup>,
+    chains: HashMap<MediumGroup, Arc<VerifierChain>>,
+}
+
+impl Default for NodeGroups {
+    /// A node that holds `music` only, as with no `NODE_MEDIUMS`. This value
+    /// does not read the environment.
+    fn default() -> Self {
+        Self {
+            held: HashSet::from([MediumGroup::Music]),
+            chains: HashMap::new(),
+        }
+    }
+}
+
+impl NodeGroups {
+    /// Builds the held group set and its non-music chains from startup settings.
+    #[must_use]
+    pub fn from_settings(settings: &NodeMediums, crawl_token: &str) -> Self {
+        let mut result = Self {
+            held: settings.groups.iter().map(|item| item.group).collect(),
+            chains: HashMap::new(),
+        };
+        for item in &settings.groups {
+            if item.group != MediumGroup::Music {
+                // `NodeMediums::from_vars` refuses a group other than `music`
+                // with no chain or with an unknown verifier (sections 4.4
+                // and 4.6), so this text is always set and valid.
+                let text = item.chain.as_deref().unwrap_or_default();
+                let spec = ChainSpec::parse_checked(text).unwrap_or(ChainSpec { names: vec![] });
+                result.chains.insert(
+                    item.group,
+                    Arc::new(build_chain(&spec, crawl_token.to_owned())),
+                );
+            }
+        }
+        result
+    }
+
+    /// Returns whether the node holds `group`.
+    #[must_use]
+    pub fn holds(&self, group: MediumGroup) -> bool {
+        self.held.contains(&group)
+    }
+
+    /// Returns the chain for `group`.
+    #[must_use]
+    pub fn chain(
+        &self,
+        group: MediumGroup,
+        music: &Arc<VerifierChain>,
+    ) -> Option<Arc<VerifierChain>> {
+        if group == MediumGroup::Music {
+            Some(Arc::clone(music))
+        } else {
+            self.chains.get(&group).map(Arc::clone)
+        }
+    }
+
+    /// Gives the largest request body size held by this node.
+    #[must_use]
+    pub fn max_body_bytes(&self) -> usize {
+        self.held
+            .iter()
+            .map(|group| ingest_limits(*group).body_bytes)
+            .max()
+            .unwrap_or_else(|| ingest_limits(MediumGroup::Music).body_bytes)
+    }
+}
 
 /// The settings of one group on a primary.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,5 +1,4 @@
 // Apply/ingest atomicity tests.
-
 #![recursion_limit = "256"]
 #![allow(
     clippy::clone_on_ref_ptr,
@@ -231,6 +230,7 @@ async fn ingest_search_quality_atomic_with_ingest_transaction() {
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     });
     let app = stophammer::api::build_router(state);

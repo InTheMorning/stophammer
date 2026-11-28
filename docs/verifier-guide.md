@@ -119,6 +119,9 @@ Warning messages are formatted as `[verifier_name] message` automatically by the
 
 ## How to Configure via VERIFIER_CHAIN
 
+`VERIFIER_CHAIN` gives the chain for the group `music`. Each other group uses
+`VERIFIER_CHAIN_<GROUP>`, for example `VERIFIER_CHAIN_PODCAST` (ADR 0110 §4.4).
+
 The `VERIFIER_CHAIN` environment variable controls which quality verifiers run and in what order. It is a comma-separated list of verifier names. `crawl_token` is not a correct name here ([ADR 0051](adr/archive/0051-feed-content-comes-from-its-source-url.md) section 4). The node always checks the crawl token first. `build_chain` panics if the list names it.
 
 ```bash

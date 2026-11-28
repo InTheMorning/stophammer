@@ -40,6 +40,7 @@ fn test_app_state(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -76,7 +77,7 @@ fn feed_data_with_recipient(
     serde_json::json!({
         "feed_guid": feed_guid,
         "title": title,
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "last_build_date": last_build_date,
         "feed_payment_routes": [{
@@ -118,7 +119,7 @@ fn feed_data_with_self_link(
     serde_json::json!({
         "feed_guid": feed_guid,
         "title": title,
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "links": links,
         "tracks": [{

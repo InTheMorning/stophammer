@@ -53,6 +53,7 @@ fn test_app_state(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -86,7 +87,7 @@ fn feed_data(feed_guid: &str, title: &str, new_feed_url: Option<&str>) -> serde_
     serde_json::json!({
         "feed_guid": feed_guid,
         "title": title,
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "new_feed_url": new_feed_url,
         "tracks": [{
@@ -604,7 +605,7 @@ async fn a_request_with_no_redirects_key_and_no_new_fields_is_accepted_as_before
         "feed_data": {
             "feed_guid": feed_guid,
             "title": "Legacy Crawler Title",
-            "raw_medium": "episodic",
+            "raw_medium": "music",
             "explicit": false,
             "tracks": [{
                 "track_guid": format!("{feed_guid}-track-01"),

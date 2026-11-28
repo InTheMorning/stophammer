@@ -4,7 +4,6 @@
 // The address cases of section 1 and section 5 are in the tests of
 // `musicindex-fetch-guard` (musicindex ADR 0104 R-LYRIC-9 item 2). The unit tests of
 // `web_url_or_none` are in stophammer-parser `tests/web_link.rs`.
-
 #![recursion_limit = "256"]
 
 mod common;
@@ -40,6 +39,7 @@ fn test_app_state(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }

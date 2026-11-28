@@ -74,6 +74,10 @@ Crawler submission endpoint. Validates the feed through the verifier chain and, 
 - **Max body size:** 2 MiB
 - **Max tracks per request:** 500
 
+The node selects a verifier chain and limits from the group of `podcast:medium`.
+The node refuses a feed with no group, or a group that it does not hold.
+Each such reason starts with `[medium_group]` and cites ADR 0110.
+
 **Request body:**
 
 ```json

@@ -50,6 +50,7 @@ fn test_app_state_with_chain(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -79,7 +80,7 @@ fn synthetic_feed_data(
     let mut data = serde_json::json!({
         "feed_guid": feed_guid,
         "title": title,
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "tracks": [{
             "track_guid": format!("{feed_guid}-track-01"),

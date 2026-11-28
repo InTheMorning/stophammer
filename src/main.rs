@@ -169,7 +169,7 @@ async fn run_primary(
             "SYNC_TOKEN env var is not set — sync/events, sync/peers, sync/register, and sync/reconcile will return 403 on this primary."
         );
     }
-    let chain = verify::build_chain(&verify::ChainSpec::from_env(), crawl_token);
+    let chain = verify::build_chain(&verify::ChainSpec::from_env(), crawl_token.clone());
 
     // ADR 0110 sections 2 and 4: read the group set, check it against the
     // stored set and store it. The node does not start on a wrong value.
@@ -243,6 +243,10 @@ async fn run_primary(
         artist_name_cache: query::ArtistNameCache::default(),
         #[cfg(feature = "test-util")]
         skip_ssrf_validation: false,
+        groups: std::sync::Arc::new(node_mediums::NodeGroups::from_settings(
+            &node_mediums,
+            &crawl_token,
+        )),
     });
 
     let router = api::build_router(state);
@@ -265,6 +269,7 @@ async fn read_primary_mediums(primary_url: &str, db: &db_pool::DbPool) -> Result
     Ok(())
 }
 
+#[expect(clippy::too_many_lines, reason = "AppState now includes the group set")]
 async fn run_community(
     db: db_pool::DbPool,
     signer: signing::NodeSigner,
@@ -394,6 +399,7 @@ async fn run_community(
         artist_name_cache: query::ArtistNameCache::default(),
         #[cfg(feature = "test-util")]
         skip_ssrf_validation: false,
+        groups: std::sync::Arc::default(),
     });
 
     let router = api::build_readonly_router(readonly_state)

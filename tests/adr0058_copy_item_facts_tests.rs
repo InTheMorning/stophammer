@@ -43,6 +43,7 @@ fn test_app_state(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -129,7 +130,7 @@ fn copy_feed_with_item_facts(
         "feed_guid": feed_guid,
         "title": "Mirror Feed",
         "author_name": author_name,
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "feed_payment_routes": [{
             "recipient_name": null,
@@ -163,7 +164,7 @@ async fn source_and_copy(
     let source_feed = serde_json::json!({
         "feed_guid": feed_guid,
         "title": "Source Feed",
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "feed_payment_routes": [],
         "tracks": [
@@ -247,7 +248,7 @@ async fn copy_with_two_items_gives_the_item_facts_in_sequence() {
     let source_feed = serde_json::json!({
         "feed_guid": feed_guid,
         "title": "Source Feed",
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "feed_payment_routes": [],
         "tracks": [
@@ -268,7 +269,7 @@ async fn copy_with_two_items_gives_the_item_facts_in_sequence() {
         "feed_guid": feed_guid,
         "title": "Mirror Feed",
         "author_name": "Mirror Author",
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "feed_payment_routes": [],
         "tracks": [
@@ -347,7 +348,7 @@ async fn an_item_with_no_duration_gives_null_in_its_position() {
     let source_feed = serde_json::json!({
         "feed_guid": feed_guid,
         "title": "Source Feed",
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "feed_payment_routes": [],
         "tracks": [
@@ -367,7 +368,7 @@ async fn an_item_with_no_duration_gives_null_in_its_position() {
     let mirror_feed = serde_json::json!({
         "feed_guid": feed_guid,
         "title": "Mirror Feed",
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "feed_payment_routes": [],
         "tracks": [
@@ -413,7 +414,7 @@ async fn javascript_enclosure_url_gives_null_and_keeps_the_other_positions() {
     let source_feed = serde_json::json!({
         "feed_guid": feed_guid,
         "title": "Source Feed",
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "feed_payment_routes": [],
         "tracks": [
@@ -435,7 +436,7 @@ async fn javascript_enclosure_url_gives_null_and_keeps_the_other_positions() {
     let mirror_feed = serde_json::json!({
         "feed_guid": feed_guid,
         "title": "Mirror Feed",
-        "raw_medium": "episodic",
+        "raw_medium": "music",
         "explicit": false,
         "feed_payment_routes": [],
         "tracks": [

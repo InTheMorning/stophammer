@@ -39,6 +39,7 @@ fn test_app_state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
@@ -310,6 +311,7 @@ async fn an_accepted_ingest_pushes_its_events_to_each_registered_peer() {
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     });
     let app = stophammer::api::build_router(state);
@@ -324,7 +326,7 @@ async fn an_accepted_ingest_pushes_its_events_to_each_registered_peer() {
         "feed_data": {
             "feed_guid": "adr0016-fanout-feed",
             "title": "ADR 0016 Fan-out Feed",
-            "raw_medium": "episodic",
+            "raw_medium": "music",
             "explicit": false,
             "tracks": [{
                 "track_guid": "adr0016-fanout-feed-track-01",

@@ -1,7 +1,6 @@
 // Issue-SSE-PUBLISH — 2026-03-14
 //
 // Tests for SSE publish wiring (Part 1) and Last-Event-ID seq semantics (Part 2).
-
 #![recursion_limit = "256"]
 #![allow(
     clippy::too_many_lines,
@@ -48,6 +47,7 @@ fn test_app_state_with_crawl_token(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }

@@ -805,7 +805,7 @@ fn spec_value(mode: DocMode) -> Value {
             json!({
                 "post": operation(
                     "Submit crawl data",
-                    "Crawler submission endpoint. Validates the feed through the verifier chain and writes accepted changes atomically. The crawl token is supplied in the JSON body.",
+                    "Crawler submission endpoint. The node selects the verifier chain and limits from the group of podcast:medium. It refuses a feed with no group or a group that it does not hold, with a [medium_group] reason. The crawl token is supplied in the JSON body.",
                     "Ingest",
                     vec![],
                     Some(json_request_body(

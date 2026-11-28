@@ -1,5 +1,4 @@
 // Ingest-to-query end-to-end tests.
-
 #![recursion_limit = "256"]
 
 mod common;
@@ -40,6 +39,7 @@ fn test_app_state_with_crawl_token(
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
+        groups: Arc::default(),
         artist_name_cache: stophammer::query::ArtistNameCache::default(),
     })
 }
