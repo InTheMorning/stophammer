@@ -120,3 +120,10 @@ file.
    `cargo clippy --all-targets -- -D warnings` and `cargo fmt -- --check`.
 
 Visual criteria: none.
+
+## Open points
+
+- Main session choice of 2026-11-28, open: the OpenAPI document gives the
+  `/{group}/v1` paths of each group that the build knows, not only of the
+  groups that the node holds. The document functions take no node state.
+  A node that does not hold a group gives status 404 on its paths.
