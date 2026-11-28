@@ -33,7 +33,8 @@ On 2026-11-27 the operator changed the design in the session of stophammer:
   `/podcast/v1` (ADR 0110 §6), which keeps more data than the PI format.
 
 The orchestrator examined the earlier versions for gaps (musicindex-research
-commits `10fa897` and `556064d`). ADR 0110 gives the result for each item.
+commits `10fa897`, `556064d` and `f046171`). ADR 0110 gives the result for
+each item. Gaps S9 and S10 of `f046171` change section 4.2 of this record.
 
 - Bar: crosses repositories (node, crawler and the suite podcast search). An
   agent can make the opposite choice by mistake: accept each podcast, or use
@@ -172,6 +173,12 @@ about 110,000 writes.
 7. The node gets a new episode at the first pass that ends after the
    publication, when the fetch of the feed succeeds. A podping filter for
    listed feeds is out of scope.
+8. A publisher feed is not on the list. ADR 0110 §7.2 accepts it from each
+   crawler mode, with no list rule. It shows on `/podcast/v1` only when one
+   of its items resolves to a listed podcast that the node holds
+   (ADR 0110 §7.6).
+9. The list mode does not crawl a URL that left the list. Thus ADR 0110 §10
+   does not retire its feed, and the operator decides (item 4).
 
 ### 3. The verifier `podcast_support`
 
@@ -202,12 +209,21 @@ about 110,000 writes.
    5,000 items (ADR 0110 §4.5). 16 MiB is the maximum RSS body of the
    crawler. The JSON of a feed is smaller than its RSS body when the crawler
    sends no `podcast_namespace` (Context).
-2. These two tasks are preconditions. They end before the operator sets
+2. These three tasks are preconditions. They end before the operator sets
    `NODE_MEDIUMS=music,podcast`:
    - The crawler sends no `podcast_namespace` in an ingest request. The node
      does not read it.
-   - A community node rebuilds the search rows of a feed one time after the
-     events of one ingest, not after each `TrackUpserted`.
+   - The primary divides the events of one ingest into push batches. Each
+     batch is in the limits of the community push route: 2 MiB and 1,000
+     events (`src/community.rs:52-55`). Today the primary sends the events of
+     one ingest in one `POST /sync/push` (`src/api.rs:4160`). The first ingest
+     of a long podcast is larger than these limits. After 10 failures of a
+     peer (`MAX_PEER_FAILURES`, `src/db.rs:6780`), the primary removes the
+     peer from its push list.
+   - A community node rebuilds the search rows of a feed one time for each
+     feed in each applied batch, not after each `TrackUpserted`. A batch is
+     one push or one page of `/sync/events`. A community node does not know
+     where one ingest ends.
 
 ### 5. Out of scope
 
@@ -252,7 +268,8 @@ today, and a weekly podcast passes 500 items after about ten years.
 
 ## Consequences
 
-- **Our node keeps its music behavior.** `/v1` gives only music.
+- **Our node keeps its music behavior.** `/v1` gives only music. The
+  publisher answers change as ADR 0110 §7.9 gives.
 - **The version.** A new verifier, the ingest limits of a group and the new
   crawler flags raise MINOR (ADR 0066 §4), in the same release as ADR 0110.
 - **No refill pass (ADR 0077).** This record keeps no new value from a feed
@@ -284,8 +301,13 @@ Mechanical. Each criterion is a test:
 - A podcast ingest with 501 items and 3 MB of JSON is accepted. A podcast
   ingest with 5,001 items gives status 413.
 - The ingest request of the crawler has no `podcast_namespace`.
-- A community node that applies the events of one ingest of a feed with N
-  items rebuilds the search rows of the feed one time.
+- Ingest a podcast with 5,000 items and 16 MiB of JSON for the first time.
+  Each push batch is 2 MiB or less, with 1,000 events or less. A community node
+  applies each batch with status 200. The primary counts no peer failure.
+- A community node that applies one batch with N items of one feed rebuilds
+  the search rows of the feed one time.
+- A publisher feed at a URL that is not on the list is accepted. It shows on
+  `/podcast/v1` only with an item whose target is a held podcast.
 - The crawler parses an OPML list into its URLs and sends them with
   `PUT /ingest/admission/podcast`. It writes the added and the removed URLs of
   the answer. A list read that fails or gives no URL stops the pass and sends
