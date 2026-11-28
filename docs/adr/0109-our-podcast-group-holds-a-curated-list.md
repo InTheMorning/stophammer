@@ -209,7 +209,7 @@ about 110,000 writes.
    5,000 items (ADR 0110 §4.5). 16 MiB is the maximum RSS body of the
    crawler. The JSON of a feed is smaller than its RSS body when the crawler
    sends no `podcast_namespace` (Context).
-2. These three tasks are preconditions. They end before the operator sets
+2. These tasks are preconditions. They end before the operator sets
    `NODE_MEDIUMS=music,podcast`:
    - The crawler sends no `podcast_namespace` in an ingest request. The node
      does not read it.
@@ -220,6 +220,23 @@ about 110,000 writes.
      of a long podcast is larger than these limits. After 10 failures of a
      peer (`MAX_PEER_FAILURES`, `src/db.rs:6780`), the primary removes the
      peer from its push list.
+   - The primary sends the pushes to one peer one at a time, in the sequence
+     of the event log. Today it starts one push task for each ingest
+     (`src/api.rs:4159`), so two pushes can arrive in the wrong sequence.
+     After a failed batch, the primary sends no later batch to that peer
+     until the peer polls.
+   - Each push gives `prev_seq`: the seq of the event before its first event.
+     The community node refuses a push whose `prev_seq` is not its cursor,
+     with status 409. Then its poll of `/sync/events` fills the gap. The
+     primary does not count a 409 as a peer failure.
+
+     This also corrects a defect of today. The cursor is the largest applied
+     seq (`src/apply.rs:412-520`). Thus a later batch can move the cursor
+     past a failed batch, and the events of that batch are lost.
+   - The primary does not push one event that is larger than 2 MiB. It stops
+     the push before that event, and the community node gets it through its
+     poll. The task examines the response limit of the poll for such an
+     event.
    - A community node rebuilds the search rows of a feed one time for each
      feed in each applied batch, not after each `TrackUpserted`. A batch is
      one push or one page of `/sync/events`. A community node does not know
@@ -299,11 +316,15 @@ Mechanical. Each criterion is a test:
   `value_time_splits` row. `/podcast/v1` gives the episode with the GUIDs of
   the split, and `/v1` does not give the episode.
 - A podcast ingest with 501 items and 3 MB of JSON is accepted. A podcast
-  ingest with 5,001 items gives status 413.
+  ingest with 5,001 items gives status 400.
 - The ingest request of the crawler has no `podcast_namespace`.
 - Ingest a podcast with 5,000 items and 16 MiB of JSON for the first time.
   Each push batch is 2 MiB or less, with 1,000 events or less. A community node
   applies each batch with status 200. The primary counts no peer failure.
+- The primary pushes batch B before batch A. The community node refuses B
+  with status 409 and gets each event of A and B through its poll.
+- An event of 3 MiB is not pushed. The community node gets it through its
+  poll.
 - A community node that applies one batch with N items of one feed rebuilds
   the search rows of the feed one time.
 - A publisher feed at a URL that is not on the list is accepted. It shows on

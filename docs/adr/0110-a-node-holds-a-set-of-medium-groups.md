@@ -55,6 +55,9 @@ The orchestrator examined the earlier versions:
 - Gap check of the revision:
   `research_notes/aggregation/stophammer-adr-0110-revision-gap-check.md`,
   commit `f046171`.
+- Gap check of the container version:
+  `research_notes/aggregation/stophammer-adr-0110-container-gap-check.md`,
+  commit `b546e1e`.
 
 The section "Review results" gives the result for each item.
 
@@ -79,6 +82,8 @@ Date: 2026-11-27
   - [ADR 0102](0102-a-publisher-view-shows-its-playlists.md) §2: the
     back-link check reads the target feed of each item, not its attribute
     (section 7.10).
+  - [ADR 0079](0079-a-retired-guid-returns-only-from-its-source.md) §1: a
+    retire of section 10 is a fourth path with no block, so it writes a hold.
 - Uses:
   - [ADR 0005](0005-pluggable-verifier-chain.md) and
     [ADR 0015](0015-verifier-plugin-architecture.md) for the verifier chain.
@@ -92,9 +97,8 @@ Date: 2026-11-27
     URL lookup.
   - [ADR 0066](0066-a-version-number-tells-what-to-upgrade.md) for the
     version.
-  - [ADR 0067](0067-a-gone-source-retires-its-feed.md) and
-    [ADR 0079](0079-a-retired-guid-returns-only-from-its-source.md) for the
-    retire of a stale copy (section 10).
+  - [ADR 0067](0067-a-gone-source-retires-its-feed.md) for the pattern of
+    the retire of a stale copy (section 10).
   - [ADR 0075](0075-the-primary-is-the-only-peer-bootstrap.md) for community
     nodes.
 
@@ -226,9 +230,9 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    not start. The error names this section.
 4. The apply of an event does not depend on the stored group set. A community
    node applies each `FeedUpserted` and `TrackUpserted` of its primary. Its
-   read paths change at its next start. Thus, when the primary adds a group,
-   the community node holds the rows of that group but serves no path for it
-   until it starts again.
+   read paths change at its next start. Thus, after the primary adds a group,
+   the community node holds the rows of that group. It serves no path for the
+   group until it starts again.
 
 ### 3. Each group has an admission rule
 
@@ -289,8 +293,9 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
      groups that the node holds, as a layer on that route. Each other route of
      the primary router keeps 2 MiB. The community router has no ingest route
      and keeps its limits.
-   - After the parse, the ingest handler applies the limits of the group, with
-     status 413.
+   - After the parse, the ingest handler applies the limits of the group. A
+     body larger than the size limit gives status 413. More items than the
+     item limit give status 400, as for music today (`src/api.rs:3277`).
 6. The node does not start in these conditions. Each error names this
    section:
    - The environment has `VERIFIER_CHAIN_MUSIC`. The chain of `music` is
@@ -323,8 +328,8 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    `raw_medium` when it applies `FeedUpserted`.
 4. The search index keeps a group column on each feed row and each track row.
    A `publisher` row has no group in that column. A search path gives a
-   `publisher` row only when the join of section 7.6 finds one item of the
-   publisher feed in the group of the path. The row types of ADR 0100 item 7
+   `publisher` row only when the join of section 7.6 finds one item of it in
+   the group of the path. The row types of ADR 0100 item 7
    do not change. A new group adds no row type.
 5. The table, column and value names do not change. Their meaning for each
    group:
@@ -434,15 +439,21 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    group. The node accepts it when all of these conditions are true:
    - The crawl token is correct.
    - The verifier chain of publisher feeds passes. The environment variable
-     `VERIFIER_CHAIN_PUBLISHER` gives that chain. Its default is
-     `content_hash,feed_guid`. Section 4.6 applies to it.
+     `VERIFIER_CHAIN_PUBLISHER` gives that chain. Its default is `feed_guid`.
+     `content_hash` passes each publisher feed today
+     (`src/verifiers/content_hash.rs:34`), so the default does not name it.
+     Section 4.6 applies to the chain.
    - The body is 2 MiB or less, and the feed has 1,000 remote items or less.
-     The largest publisher feed of the backup has 143.
+     The largest publisher feed of the backup has 143. The handler applies
+     these limits after the parse, because the route limit of a podcast node
+     is larger. A larger body gives status 413, and more items give status
+     400, as in section 4.5.
 
    The node does not read the `medium` attribute of the items for admission,
    and it does not look up the target feeds. The list rule of section 3.3
    does not apply. A refusal of this item has a reason that starts with
-   `[publisher]`.
+   `[publisher]`. Section 10.2 does not count a refusal for a limit of this
+   item.
 3. Ingest drops the local tracks and live items of a publisher feed, as it
    does for a `musicL` feed (`src/api.rs:3264`). The one publisher track of
    the backup leaves at the next ingest of its feed. A publisher feed has no
@@ -478,13 +489,18 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
      with the attribute `music` in 124 publisher feeds leave `/v1`. Today
      each shows its GUID and its raw URL.
    - On the backup, 26 publisher feeds leave `/v1`. 3 of them are test feeds
-     and 7 are the RicoReWi feeds of section 10.6. HitIt, musicindex.org and
+     and 7 are the RicoReWi feeds of section 10.7. HitIt, musicindex.org and
      musicindex-studio read a publisher feed by GUID through `/v1`. They show
      "not found" for these feeds.
 10. The back-link check changes ADR 0102 §2. The `music_to_publisher` row of
     a feed is confirmed when an item of the publisher feed resolves to that
     feed (item 1). The check does not read the attribute. `link_facts` counts
     the `publisher_to_music` rows of the path.
+11. The `music_to_publisher` row of a feed keeps the GUID and the URL of its
+    publisher feed, also when the publisher feed is in no path. The row is a
+    fact of the feed that names it. A client that reads that GUID can get
+    status 404 (item 8), as for a publisher feed that the node does not hold
+    today.
 
 ### 8. The node gives its groups
 
@@ -531,9 +547,9 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
 6. The list mode of a group with the admission `list` reads the list, sends it
    with `PUT /ingest/admission/{group}` and crawls each URL. ADR 0109 gives the
    list mode of the group `podcast`.
-7. A publisher feed gives the URL of each item whose `medium` attribute is a
-   medium of a group with the admission `open`, and of each item with no
-   attribute. This changes ADR 0101 §2. The follow limit of 200 URLs for one
+7. A publisher feed gives the URL of each item with no `medium` attribute.
+   It also gives the URL of each item whose attribute is a medium of a group
+   with the admission `open`. This changes ADR 0101 §2. The follow limit of 200 URLs for one
    publisher feed (ADR 0054 §3) does not change.
 8. The crawler skips a URL for seven days after each node `413`, also for a
    feed with a medium. This changes the rule of `feed_skip.rs:31-40`, which
@@ -547,12 +563,16 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    - The request has a feed body.
    - The request URL is the stored source URL of a held record (ADR 0051), as
      in ADR 0067 §2.
-   - The refusal comes from section 1.3, 1.4 or 4.1, from the admission check
-     of section 3.3, from a verifier chain of section 4 or from section 7.2.
+   - The refusal comes from one of these: section 1.3, 1.4 or 4.1, the
+     admission check of section 3.3, a verifier chain of section 4, or
+     section 7.2.
 
-   A wrong crawl token, a `413`, a block (ADR 0053, ADR 0057),
-   `retired_source_conflict` (ADR 0079 §2) and an error of the node are not
-   counted.
+   The primary does not count these refusals:
+   - a wrong crawl token
+   - a refusal for a limit of section 4.5 or 7.2
+   - a block (ADR 0053, ADR 0057)
+   - `retired_source_conflict` (ADR 0079 §2)
+   - an error of the node.
 3. The primary keeps the time of the first counted refusal of the record. The
    row is local to the primary and makes no event. An accepted ingest, or a
    `no_change` answer, from the source URL deletes the row. The task selects
@@ -563,13 +583,21 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    row in `feed_blocks`. Thus ADR 0079 §1 writes a hold, and the feed comes
    back from its source URL when it passes the checks (ADR 0079 §2).
    Community nodes apply the retirement.
+
+   `FeedRetiredPayload.reason` is text (`src/event.rs:222`), so the event
+   schema does not change. The task adds the new reason to the ingest answer
+   text of `src/openapi.rs:817` and to the table of `docs/API.md:384-394`.
 5. The answer of a counted refusal tells the crawler that the record waits
    for retirement. The task selects the field name. Until the node gives
    another answer for the URL:
    - The crawler sends its kept body again after a `304`. Today it does not
      (`crawl.rs:959`).
    - No skip of section 9.4 applies to the URL.
-6. Example: the 7 RicoReWi feeds of the backup are publisher feeds. Each live
+6. At its first start with this release, the crawler clears each cached node
+   answer `rejected`. A cleared answer is null, so the next `304` sends the
+   kept body (`crawl.rs:959`). Thus a copy that was stale before the deploy
+   also gets its counted refusals.
+7. Example: the 7 RicoReWi feeds of the backup are publisher feeds. Each live
    feed is now a music feed with no payment route. `v4v_payment` refuses each
    one at its next crawl, and the second crawl 24 hours or more later retires
    it.
@@ -595,10 +623,14 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    record restates the live rules of ADR 0038 and names it as replaced.
    Recommendation: write that record in the same change as the acceptance.
 3. **ADR 0103.** ADR 0103 (Proposed) accepts a marked person publisher feed
-   with no release. Section 7.2 accepts such a feed with no mark, and section
-   7.8 shows it in no path. Recommendation: before the operator accepts
-   either record, ADR 0103 gives the path of a marked feed with no held
-   target, or it states that such a feed shows in no path.
+   with no release. On 2026-11-16 the operator refused to accept each
+   publisher feed with no release. Section 7.2 now accepts such a feed with
+   no mark, and section 7.8 shows it in no path. Thus ADR 0103 §3 has no
+   effect.
+
+   The orchestrator asked the operator if the choice of 2026-11-27
+   replaces the refusal of 2026-11-16 (gap G6 of `b546e1e`). The answer
+   decides the text of section 7.2 and of ADR 0103.
 
 ## Alternatives Considered
 
@@ -633,7 +665,7 @@ time splits. The operator removed it.
 
 The review recommended the views `music_feeds` and `music_tracks`, and a guard
 that fails when a music query reads `feeds` or `tracks`. A typed group value
-in each read function gives the same protection when the code compiles, and a
+in each read function gives the same protection when the code compiles. A
 check of the SQL text can block correct code.
 
 ### The group from the `medium` attribute when the target is not held
@@ -674,8 +706,12 @@ The operator wants one node with the two groups.
 - **The music answers change only for publisher feeds.** With no
   `NODE_MEDIUMS`, each `/v1` answer of today stays the same, with the
   publisher changes of section 7.9.
-- **Five records change.** ADR 0034, ADR 0099, ADR 0100, ADR 0101 and
-  ADR 0102 each get a "Changed by: ADR 0110" line when the operator accepts
+- **A held feed can now retire for a refusal.** Section 10 retires each held
+  feed that fails the checks two times 24 hours apart. Examples are a music
+  feed that loses its `podcast:medium` tag or its value block, and a podcast
+  that loses its funding tag. Today such a feed stays with its old rows.
+- **Six records change.** ADR 0034, ADR 0099, ADR 0100, ADR 0101,
+  ADR 0102 and ADR 0079 each get a "Changed by: ADR 0110" line when the operator accepts
   this record. The line of ADR 0101 is its third. ADR 0038 needs a
   consolidation first (open point 2).
 - **The version.** New paths, new environment variables, new routes and a
@@ -703,14 +739,14 @@ The operator wants one node with the two groups.
     `podcastindex` on an open podcast node then sends many feeds that the node
     refuses (review F8).
   - At PI scale, the event log has no compaction, and one SQLite writer
-    serves each ingest (review F2). An open podcast group sends many long
-    first ingests, so the push batches of ADR 0109 §4.2 are necessary on
-    each node with that group (review F11).
+    serves each ingest (review F2).
+  - An open podcast group sends many long first ingests. Thus each node with
+    that group needs the push batches of ADR 0109 §4.2 (review F11).
 
 ## Review results
 
-The result for each item of the independent review and of the gap check of
-the revision:
+The result for each item of the independent review and of the gap checks of
+the revisions (`f046171` and `b546e1e`):
 
 | Item | Result |
 |---|---|
@@ -736,13 +772,23 @@ the revision:
 | S13 | Section 2.4 and the tests of Verification. |
 | F9, F11 | Known costs. |
 | F10 | No change. A later group uses the same path rule. |
+| G1 | ADR 0109 §4.2: pushes in sequence, and `prev_seq`. |
+| G2 | The item limit keeps status 400 (sections 4.5 and 7.2). |
+| G3 | Section 7.2 gives the status, and section 10.2 does not count it. |
+| G4 | Section 10.6. |
+| G5 | ADR 0079 is under Changes, and section 10.4 names the contract text. |
+| G6 | Open point 3 waits for the operator. |
+| G7 | The default chain of section 7.2 is `feed_guid`. |
+| G8 | Consequences. |
+| G9 | Section 3.6 waits for the operator. |
+| G10 | Section 7.11. |
 
 ## Verification
 
 Mechanical. Each criterion is a test:
 
-- With no `NODE_MEDIUMS`, the chain and the answers of `/v1` are the values
-  of today, except the publisher answers of section 7.9. `/music/v1` gives the
+- With no `NODE_MEDIUMS`, the chain and the answers of `/v1` stay the same,
+  except the publisher answers of section 7.9. `/music/v1` gives the
   same answers as `/v1`. `/podcast/v1/...` gives status 404.
 - The medium map gives the group of each medium of section 1.1, and no group
   for `publisher`, `video` or an absent medium.
@@ -754,7 +800,8 @@ Mechanical. Each criterion is a test:
   only `VERIFIER_CHAIN_PUBLISHER`.
 - A publisher feed with no item attribute, with only podcast items or with
   only unresolved items is accepted. A publisher feed with 1,001 remote items
-  is refused with a reason that starts with `[publisher]`. The ingest of a
+  gives status 400, and a publisher body of 3 MiB gives status 413. Each
+  reason starts with `[publisher]`, and section 10.2 does not count it. The ingest of a
   publisher feed with an item writes no track.
 - With `MEDIUM_ADMISSION_PODCAST=list`, the node refuses a podcast whose URL
   is not on the list, and accepts it after `PUT /ingest/admission/podcast`
@@ -765,7 +812,7 @@ Mechanical. Each criterion is a test:
   empty list gives status 400 and keeps the stored list. A wrong token gives
   status 403. The community router has no such route.
 - An ingest larger than the limits of its group gives status 413. A music
-  ingest with 501 items gives status 413, as today. A body of 3 MiB to
+  ingest with 501 items gives status 400, as today. A body of 3 MiB to
   `POST /sync/register` gives status 413 on a node with the group `podcast`.
 - The start stops for each condition of sections 2.2, 2.3 and 4.6.
 - **No path gives a row of another group.** A fixture holds music, `musicL`,
@@ -790,7 +837,8 @@ Mechanical. Each criterion is a test:
 - A held feed refused by `v4v_payment` from its source URL keeps its rows. A
   second refusal less than 24 hours later keeps them. A refusal 24 hours or
   more after the first retires the feed with the reason `source_refused`,
-  writes a hold and writes no block. A `413` or a wrong token is not counted.
+  writes a hold and writes no block. A limit refusal or a wrong token is not
+  counted.
   An accepted ingest between the refusals deletes the first time.
 - A community node applies a podcast `FeedUpserted` and writes
   `medium_group` `podcast`. It reads `mediums` from its primary also when
@@ -809,7 +857,8 @@ Mechanical. Each criterion is a test:
 - The crawler follows a publisher item with no attribute, and does not follow
   an item with the attribute `podcast` on a node with `podcast` `list`.
 - The crawler skips a URL for seven days after a node `413` for a feed with a
-  medium. After a counted refusal, the crawler sends its kept body after a
+  medium. After its first start with this release, the crawler sends the kept
+  body after a `304` for a URL whose cached answer was `rejected`. After a counted refusal, the crawler sends its kept body after a
   `304`, and no skip applies until the next node answer.
 
 Visual: none.
