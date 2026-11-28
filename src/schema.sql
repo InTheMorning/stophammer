@@ -573,9 +573,10 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_index USING fts5(
 -- each FTS5 rowid to the (entity_type, entity_id) pair so that search results
 -- can be resolved through a JOIN on rowid.
 CREATE TABLE IF NOT EXISTS search_entities (
-    rowid       INTEGER PRIMARY KEY,
-    entity_type TEXT NOT NULL,
-    entity_id   TEXT NOT NULL
+    rowid        INTEGER PRIMARY KEY,
+    entity_type  TEXT NOT NULL,
+    entity_id    TEXT NOT NULL,
+    medium_group TEXT
 ) STRICT;
 
 CREATE INDEX IF NOT EXISTS idx_search_entities_entity

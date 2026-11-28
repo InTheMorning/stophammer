@@ -18,13 +18,14 @@ use std::sync::Arc;
 
 use axum::{
     Json,
-    extract::{Path, Query, RawQuery, State},
+    extract::{Extension, Path, Query, RawQuery, State},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
+use stophammer_parser::medium_group::MediumGroup;
 use utoipa::ToSchema;
 
 use crate::model::{
@@ -226,8 +227,9 @@ impl ListQuery {
 struct SearchRequest {
     q: String,
     kind: Option<String>,
-    /// ADR 0094 §1: the feed row types selected by `medium`.
-    medium: Option<crate::search::FeedMediumScope>,
+    /// ADR 0094 §1: the feed row types selected by `medium`, in the group of
+    /// the path. A request with no `medium` gets the default medium.
+    medium: crate::search::FeedMediumScope,
     limit: Option<i64>,
     cursor: Option<String>,
     /// ADR 0076 §3: `link_facts` on a `publisher` row.
@@ -872,6 +874,7 @@ struct UnconfirmedPublisher {
 )]
 fn playlist_publishers_for_feed(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: &str,
     raw_medium: Option<&str>,
 ) -> Result<
@@ -884,7 +887,7 @@ fn playlist_publishers_for_feed(
     if !medium::is_musicl(raw_medium) {
         return Ok((None, None));
     }
-    let publisher_row = load_publisher(conn, feed_guid)?
+    let publisher_row = load_publisher(conn, group, feed_guid)?
         .into_iter()
         .find(|row| row.direction == "music_to_publisher");
     let (confirmed, unconfirmed) = match publisher_row {
@@ -976,11 +979,18 @@ struct FeedSupersededBody {
     superseded_by: String,
 }
 
+/// The GUID that replaced `feed_guid`, when the replacement is in `group`.
+///
+/// ADR 0110 §6.2: a replacement in another group is not a feed of this path.
 fn superseded_by(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: &str,
 ) -> Result<Option<String>, api::ApiError> {
-    Ok(db::get_guid_supersession(conn, feed_guid)?.map(|row| row.new_guid))
+    let Some(row) = db::get_guid_supersession(conn, feed_guid)? else {
+        return Ok(None);
+    };
+    Ok(db::feed_in_group(conn, group, &row.new_guid)?.then_some(row.new_guid))
 }
 
 /// The resolution of one `feed_copies` row (ADR 0058 Section 4). `current`
@@ -1409,6 +1419,7 @@ struct VtsResponse {
 )]
 fn vts_response_from_split(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     split: ValueTimeSplit,
 ) -> Result<Option<VtsResponse>, api::ApiError> {
     if split.form != ValueTimeSplitForm::Remote {
@@ -1418,10 +1429,10 @@ fn vts_response_from_split(
         return Ok(None);
     };
     let remote_item_guid = split.remote_item_guid.unwrap_or_default();
-    let feed = named_feed_summary(conn, Some(&remote_feed_guid))?;
+    let feed = named_feed_summary(conn, group, Some(&remote_feed_guid))?;
     // A feed that is not indexed has no title. The feed row always has one.
     let track = if feed.title.is_some() && !remote_item_guid.is_empty() {
-        named_track_summary(conn, &remote_feed_guid, &remote_item_guid)?
+        named_track_summary(conn, group, &remote_feed_guid, &remote_item_guid)?
     } else {
         NamedTrackSummary::default()
     };
@@ -2064,36 +2075,43 @@ fn feed_search_summary(
 
 fn get_track_rows_by_guid(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     track_guid: &str,
 ) -> Result<Vec<TrackRow>, api::ApiError> {
-    let mut stmt = conn.prepare(
+    // ADR 0110 §6.2: a track is in the group of its feed.
+    let mut stmt = conn.prepare(&format!(
         "SELECT t.track_guid, t.feed_guid, t.title, t.publisher, t.track_artist, t.track_artist_sort, \
          t.pub_date, t.duration_secs, COALESCE(t.image_url, f.image_url), t.language, \
          t.enclosure_url, t.enclosure_type, t.enclosure_bytes, t.track_number, t.season, \
          t.explicit, t.description, t.created_at, t.updated_at, COALESCE(f.title, ''), \
          f.release_artist, t.image_url, f.image_url, f.release_artist_source \
          FROM tracks t LEFT JOIN feeds f ON f.feed_guid = t.feed_guid \
-         WHERE t.track_guid = ?1 ORDER BY t.feed_guid ASC",
-    )?;
+         WHERE t.track_guid = ?1 AND {} ORDER BY t.feed_guid ASC",
+        db::feed_group_condition("f", 2)
+    ))?;
 
-    let rows = stmt.query_map(params![track_guid], parse_track_row)?;
+    let rows = stmt.query_map(params![track_guid, group.name()], parse_track_row)?;
     rows.collect::<Result<_, _>>().map_err(api::ApiError::from)
 }
 
 fn get_track_row_for_feed(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: &str,
     track_guid: &str,
 ) -> Result<Option<TrackRow>, api::ApiError> {
     conn.query_row(
-        "SELECT t.track_guid, t.feed_guid, t.title, t.publisher, t.track_artist, t.track_artist_sort, \
+        &format!(
+            "SELECT t.track_guid, t.feed_guid, t.title, t.publisher, t.track_artist, t.track_artist_sort, \
          t.pub_date, t.duration_secs, COALESCE(t.image_url, f.image_url), t.language, \
          t.enclosure_url, t.enclosure_type, t.enclosure_bytes, t.track_number, t.season, \
          t.explicit, t.description, t.created_at, t.updated_at, COALESCE(f.title, ''), \
          f.release_artist, t.image_url, f.image_url, f.release_artist_source \
          FROM tracks t LEFT JOIN feeds f ON f.feed_guid = t.feed_guid \
-         WHERE t.feed_guid = ?1 AND t.track_guid = ?2",
-        params![feed_guid, track_guid],
+         WHERE t.feed_guid = ?1 AND t.track_guid = ?2 AND {}",
+            db::feed_group_condition("f", 3)
+        ),
+        params![feed_guid, track_guid, group.name()],
         parse_track_row,
     )
     .optional()
@@ -2192,6 +2210,7 @@ enum FeedDetailOutcome {
 )]
 async fn handle_get_feed(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Path(feed_guid): Path<String>,
     Query(params): Query<ListQuery>,
 ) -> Result<Response, api::ApiError> {
@@ -2204,24 +2223,29 @@ async fn handle_get_feed(
             www_authenticate: None,
         })?;
 
+        // ADR 0110 §6.2: a feed of another group is a feed that the node does
+        // not hold.
         let row_opt = conn
             .query_row(
-                &format!("SELECT {FEED_ROW_COLUMNS} FROM feeds WHERE feed_guid = ?1"),
-                params![feed_guid],
+                &format!(
+                    "SELECT {FEED_ROW_COLUMNS} FROM feeds WHERE feed_guid = ?1 AND {}",
+                    db::feed_group_condition("feeds", 2)
+                ),
+                params![feed_guid, group.name()],
                 feed_row_from_sql,
             )
             .optional()?;
 
         let Some(row) = row_opt else {
             // ADR 0106 §3: an old GUID answers 404 with its replacement.
-            let outcome = match superseded_by(&conn, &feed_guid)? {
+            let outcome = match superseded_by(&conn, group, &feed_guid)? {
                 Some(superseded_by) => FeedDetailOutcome::Superseded { superseded_by },
                 None => FeedDetailOutcome::NotFound,
             };
             return Ok::<_, api::ApiError>(outcome);
         };
 
-        let resp = build_feed_response(&conn, row, &params)?;
+        let resp = build_feed_response(&conn, group, row, &params)?;
 
         Ok(FeedDetailOutcome::Found(Box::new(QueryResponse {
             data: resp,
@@ -2461,6 +2485,7 @@ fn link_facts(rows: &[PublisherResponse]) -> LinkFacts {
 /// is computed at read time and is not stored.
 fn co_credited_feeds(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     publisher_guid: &str,
     rows: &[PublisherResponse],
 ) -> Result<Vec<CoCreditedFeedResponse>, api::ApiError> {
@@ -2475,7 +2500,7 @@ fn co_credited_feeds(
         if row.direction != "publisher_to_music" || !is_confirmed_link(row) {
             continue;
         }
-        for album_row in load_publisher(conn, &row.music_feed_guid)? {
+        for album_row in load_publisher(conn, group, &row.music_feed_guid)? {
             if album_row.direction != "music_to_publisher"
                 || !is_confirmed_link(&album_row)
                 || album_row.publisher_feed_guid == publisher_guid
@@ -2636,6 +2661,7 @@ fn live_value_uri_response(uri: Option<&str>) -> Option<String> {
 
 fn build_feed_response(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     row: FeedRow,
     params: &ListQuery,
 ) -> Result<FeedResponse, api::ApiError> {
@@ -2720,7 +2746,7 @@ fn build_feed_response(
         resp.distinct_release_artist_count = Some(count);
         resp.distinct_release_artists = Some(artists);
 
-        let rows = load_publisher(conn, &feed_guid)?;
+        let rows = load_publisher(conn, group, &feed_guid)?;
         resp.two_way_playlist_link_count = Some(link_facts(&rows).two_way_playlist_link_count);
         let (confirmed, unconfirmed) = confirmed_and_unconfirmed_release_artists(&rows);
         resp.confirmed_release_artist_count =
@@ -2822,7 +2848,7 @@ fn build_feed_response(
             "remote_items" => {
                 let mut items = Vec::new();
                 for item in db::get_feed_remote_items_for_feed(conn, &feed_guid)? {
-                    items.push(feed_remote_item_response(conn, item)?);
+                    items.push(feed_remote_item_response(conn, group, item)?);
                 }
                 resp.remote_items = Some(items);
             }
@@ -2834,7 +2860,7 @@ fn build_feed_response(
                         &item.remote_feed_guid,
                         item.remote_feed_url.as_deref(),
                     )?;
-                    let summary = named_feed_summary(conn, resolution.feed_guid())?;
+                    let summary = named_feed_summary(conn, group, resolution.feed_guid())?;
                     items.push(FeedPodrollItemResponse {
                         position: item.position,
                         medium: item.medium,
@@ -2854,10 +2880,11 @@ fn build_feed_response(
                     Some(rows) => {
                         // ADR 0069 §4: only a publisher feed gives the
                         // feeds that share its confirmed albums.
-                        resp.co_credited_feeds = Some(co_credited_feeds(conn, &feed_guid, &rows)?);
+                        resp.co_credited_feeds =
+                            Some(co_credited_feeds(conn, group, &feed_guid, &rows)?);
                         rows
                     }
-                    None => load_publisher(conn, &feed_guid)?,
+                    None => load_publisher(conn, group, &feed_guid)?,
                 };
                 resp.publisher = Some(rows);
             }
@@ -2871,6 +2898,7 @@ fn build_feed_response(
 
 fn build_track_response(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     row: TrackRow,
     params: &ListQuery,
 ) -> Result<TrackResponse, api::ApiError> {
@@ -2943,7 +2971,7 @@ fn build_track_response(
                 for split in
                     db::get_value_time_splits_for_feed_track(conn, &feed_guid, &track_guid)?
                 {
-                    if let Some(row) = vts_response_from_split(conn, split)? {
+                    if let Some(row) = vts_response_from_split(conn, group, split)? {
                         vts.push(row);
                     }
                 }
@@ -3032,10 +3060,15 @@ fn build_track_response(
                 );
             }
             "remote_items" => {
-                resp.remote_items = Some(load_track_remote_items(conn, &feed_guid, &track_guid)?);
+                resp.remote_items = Some(load_track_remote_items(
+                    conn,
+                    group,
+                    &feed_guid,
+                    &track_guid,
+                )?);
             }
             "publisher" => {
-                resp.publisher = Some(load_track_publisher(conn, &feed_guid, &track_guid)?);
+                resp.publisher = Some(load_track_publisher(conn, group, &feed_guid, &track_guid)?);
             }
             // TRACK_INCLUDES lists only the names matched above.
             _ => unreachable!("TRACK_INCLUDES and this match must list the same names"),
@@ -3182,9 +3215,11 @@ struct NamedFeedSummary {
 }
 
 /// Reads the summary of `feed_guid` with one point read. Each field is null
-/// when the feed is not indexed. ADR 0059 §1, §3 and §4.
+/// when the feed is not indexed, or when it is not in `group` (ADR 0110
+/// §6.6). ADR 0059 §1, §3 and §4.
 fn named_feed_summary(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: Option<&str>,
 ) -> Result<NamedFeedSummary, api::ApiError> {
     let Some(feed_guid) = feed_guid else {
@@ -3192,9 +3227,12 @@ fn named_feed_summary(
     };
     let summary = conn
         .query_row(
-            "SELECT title, image_url, release_artist, release_artist_source, episode_count, \
-             newest_item_at FROM feeds WHERE feed_guid = ?1",
-            params![feed_guid],
+            &format!(
+                "SELECT title, image_url, release_artist, release_artist_source, episode_count, \
+                 newest_item_at FROM feeds WHERE feed_guid = ?1 AND {}",
+                db::feed_group_condition("feeds", 2)
+            ),
+            params![feed_guid, group.name()],
             |row| {
                 Ok(NamedFeedSummary {
                     title: row.get(0)?,
@@ -3216,11 +3254,12 @@ fn named_feed_summary(
 /// as ADR 0049 §3 does, and reads its summary. ADR 0059 §2.
 fn remote_item_summary(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     remote_feed_guid: &str,
     remote_feed_url: Option<&str>,
 ) -> Result<NamedFeedSummary, api::ApiError> {
     let resolution = db::resolve_listed_feed(conn, remote_feed_guid, remote_feed_url)?;
-    named_feed_summary(conn, resolution.feed_guid())
+    named_feed_summary(conn, group, resolution.feed_guid())
 }
 
 /// The summary of the track that an entry names. ADR 0059 §5.
@@ -3233,18 +3272,24 @@ struct NamedTrackSummary {
 }
 
 /// Reads the summary of the track `item_guid` of `feed_guid` with one point
-/// read. Each field is null when no such track is indexed. The image is the
-/// stored image of the item, through `web_url_or_none`. ADR 0059 §5.
+/// read. Each field is null when no such track is indexed, or when its feed
+/// is not in `group` (ADR 0110 §6.6). The image is the stored image of the
+/// item, through `web_url_or_none`. ADR 0059 §5.
 fn named_track_summary(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: &str,
     item_guid: &str,
 ) -> Result<NamedTrackSummary, api::ApiError> {
     let track = conn
         .query_row(
-            "SELECT track_guid, title, duration_secs, image_url FROM tracks \
-             WHERE feed_guid = ?1 AND track_guid = ?2",
-            params![feed_guid, item_guid],
+            &format!(
+                "SELECT t.track_guid, t.title, t.duration_secs, t.image_url FROM tracks t \
+                 JOIN feeds f ON f.feed_guid = t.feed_guid \
+                 WHERE t.feed_guid = ?1 AND t.track_guid = ?2 AND {}",
+                db::feed_group_condition("f", 3)
+            ),
+            params![feed_guid, item_guid, group.name()],
             |row| {
                 Ok(NamedTrackSummary {
                     guid: Some(row.get::<_, String>(0)?),
@@ -3260,6 +3305,7 @@ fn named_track_summary(
 
 fn feed_remote_item_response(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     item: crate::model::FeedRemoteItemRaw,
 ) -> Result<FeedRemoteItemResponse, api::ApiError> {
     // ADR 0059 §2 and ADR 0060 §3: resolve the feed of the entry one time,
@@ -3269,11 +3315,13 @@ fn feed_remote_item_response(
         &item.remote_feed_guid,
         item.remote_feed_url.as_deref(),
     )?;
-    let summary = named_feed_summary(conn, resolution.feed_guid())?;
+    let summary = named_feed_summary(conn, group, resolution.feed_guid())?;
     // ADR 0059 §5: the same lookup that finds the track gives its summary,
     // so the summary adds no query (ADR 0059 §4).
     let track = match (resolution.feed_guid(), item.remote_item_guid.as_deref()) {
-        (Some(feed_guid), Some(item_guid)) => named_track_summary(conn, feed_guid, item_guid)?,
+        (Some(feed_guid), Some(item_guid)) => {
+            named_track_summary(conn, group, feed_guid, item_guid)?
+        }
         _ => NamedTrackSummary::default(),
     };
 
@@ -3668,6 +3716,7 @@ struct PublisherRowItem<'a> {
 /// item (never ranked, ADR 0069 §3a) needs anyway. ADR 0049 §3, §4 and §6.
 fn build_publisher_row(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     current_feed: &Feed,
     current_feed_remote_items: &[crate::model::FeedRemoteItemRaw],
     item: &PublisherRowItem<'_>,
@@ -3712,7 +3761,7 @@ fn build_publisher_row(
 
     // ADR 0059 §2: the summary of the feed on the other side, from the
     // resolution that the facts already made.
-    let summary = named_feed_summary(conn, facts.named_feed_guid.as_deref())?;
+    let summary = named_feed_summary(conn, group, facts.named_feed_guid.as_deref())?;
 
     // ADR 0069 §3: compute album_names_as from the source of the album's item.
     // On a music_to_publisher row, the value comes from this feed's own item (item.source).
@@ -3773,6 +3822,7 @@ fn build_publisher_row(
 
 fn load_publisher(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: &str,
 ) -> Result<Vec<PublisherResponse>, api::ApiError> {
     let Some(current_feed) = db::get_feed(conn, feed_guid)? else {
@@ -3790,6 +3840,7 @@ fn load_publisher(
         }
         if let Some(row) = build_publisher_row(
             conn,
+            group,
             &current_feed,
             // ADR 0069 §3a: `current_feed` is the album of a
             // `music_to_publisher` row, so its own full item list gives the
@@ -3813,6 +3864,7 @@ fn load_publisher(
 
 fn load_track_remote_items(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: &str,
     track_guid: &str,
 ) -> Result<Vec<TrackRemoteItemResponse>, api::ApiError> {
@@ -3821,6 +3873,7 @@ fn load_track_remote_items(
     for item in items {
         let summary = remote_item_summary(
             conn,
+            group,
             &item.remote_feed_guid,
             item.remote_feed_url.as_deref(),
         )?;
@@ -3846,6 +3899,7 @@ fn load_track_remote_items(
 
 fn load_track_publisher(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: &str,
     track_guid: &str,
 ) -> Result<Vec<PublisherResponse>, api::ApiError> {
@@ -3865,6 +3919,7 @@ fn load_track_publisher(
     for item in remote_items {
         if let Some(row) = build_publisher_row(
             conn,
+            group,
             &current_feed,
             // ADR 0069 §3a: a track-level item never carries the source
             // `podcast_publisher` (only a feed-level item can, src/api.rs),
@@ -3907,6 +3962,7 @@ fn publisher_direction(current_feed: &Feed, item_medium: Option<&str>) -> Option
 )]
 async fn handle_get_track(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Path(track_guid): Path<String>,
     Query(params): Query<ListQuery>,
 ) -> Result<Response, api::ApiError> {
@@ -3920,7 +3976,7 @@ async fn handle_get_track(
             www_authenticate: None,
         })?;
 
-        let rows = get_track_rows_by_guid(&conn, &track_guid2)?;
+        let rows = get_track_rows_by_guid(&conn, group, &track_guid2)?;
         match rows.len() {
             0 => Err(api::ApiError {
                 status: StatusCode::NOT_FOUND,
@@ -3930,6 +3986,7 @@ async fn handle_get_track(
             1 => {
                 let resp = build_track_response(
                     &conn,
+                    group,
                     rows.into_iter().next().expect("one row"),
                     &params,
                 )?;
@@ -3939,7 +3996,7 @@ async fn handle_get_track(
                 rows.iter()
                     .map(|row| api::AmbiguousTrackGuidCandidate {
                         feed_guid: row.feed_guid.clone(),
-                        href: api::canonical_track_href(&row.feed_guid, &row.track_guid),
+                        href: group_track_href(group, &row.feed_guid, &row.track_guid),
                     })
                     .collect(),
             )),
@@ -3985,6 +4042,7 @@ enum TrackDetailOutcome {
 )]
 async fn handle_get_feed_track(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Path((feed_guid, track_guid)): Path<(String, String)>,
     Query(params): Query<ListQuery>,
 ) -> Result<Response, api::ApiError> {
@@ -3998,20 +4056,20 @@ async fn handle_get_feed_track(
             www_authenticate: None,
         })?;
 
-        let Some(row) = get_track_row_for_feed(&conn, &feed_guid, &track_guid)? else {
+        let Some(row) = get_track_row_for_feed(&conn, group, &feed_guid, &track_guid)? else {
             // ADR 0106 §3: the link applies only to an old GUID that no
             // record holds. A live feed with no such track gives the usual
             // `404`.
-            if db::get_feed_by_guid(&conn, &feed_guid)?.is_some() {
+            if db::feed_in_group(&conn, group, &feed_guid)? {
                 return Ok::<_, api::ApiError>(TrackDetailOutcome::NotFound);
             }
-            return Ok(match superseded_by(&conn, &feed_guid)? {
+            return Ok(match superseded_by(&conn, group, &feed_guid)? {
                 Some(superseded_by) => TrackDetailOutcome::Superseded { superseded_by },
                 None => TrackDetailOutcome::NotFound,
             });
         };
         Ok(TrackDetailOutcome::Found(Box::new(build_track_response(
-            &conn, row, &params,
+            &conn, group, row, &params,
         )?)))
     })
     .await
@@ -4145,6 +4203,7 @@ fn build_route_history_entries(events: Vec<event::Event>) -> Vec<RouteHistoryEnt
 
 async fn handle_get_route_history(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Path(feed_guid): Path<String>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
@@ -4155,7 +4214,13 @@ async fn handle_get_route_history(
             www_authenticate: None,
         })?;
 
-        let events = db::get_route_history_events_for_feed(&conn, &feed_guid)?;
+        // ADR 0110 §6.2: the events of a feed of another group are not rows of
+        // this path.
+        let events = if db::feed_in_other_group(&conn, group, &feed_guid)? {
+            Vec::new()
+        } else {
+            db::get_route_history_events_for_feed(&conn, &feed_guid)?
+        };
         let mut entries = build_route_history_entries(events);
         if entries.is_empty() {
             return Err(api::ApiError {
@@ -4194,6 +4259,7 @@ async fn handle_get_route_history(
 /// `guid_origin`, `open`, and the resolution when one exists.
 fn build_feed_copy_response(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     feed_guid: &str,
     row: db::FeedCopyRow,
 ) -> Result<FeedCopyResponse, api::ApiError> {
@@ -4223,7 +4289,7 @@ fn build_feed_copy_response(
                     db::resolve_listed_feed(conn, &item.feed_guid, item.feed_url.as_deref())?
                         .feed_guid()
                         .map(str::to_string);
-                let summary = named_feed_summary(conn, resolved.as_deref())?;
+                let summary = named_feed_summary(conn, group, resolved.as_deref())?;
                 entries.push(CopyRemoteItemResponse {
                     medium: item.medium.clone(),
                     feed_guid: item.feed_guid.clone(),
@@ -4277,6 +4343,7 @@ fn build_feed_copy_response(
 
 async fn handle_get_feed_copies(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Path(feed_guid): Path<String>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
@@ -4287,7 +4354,7 @@ async fn handle_get_feed_copies(
             www_authenticate: None,
         })?;
 
-        if db::get_feed_by_guid(&conn, &feed_guid)?.is_none() {
+        if !db::feed_in_group(&conn, group, &feed_guid)? {
             return Err(api::ApiError {
                 status: StatusCode::NOT_FOUND,
                 message: "feed not found".into(),
@@ -4298,7 +4365,7 @@ async fn handle_get_feed_copies(
         let rows = db::list_feed_copies(&conn, &feed_guid)?;
         let mut data = Vec::with_capacity(rows.len());
         for row in rows {
-            data.push(build_feed_copy_response(&conn, &feed_guid, row)?);
+            data.push(build_feed_copy_response(&conn, group, &feed_guid, row)?);
         }
         let copies_over_limit = db::get_copy_overflow(&conn, &feed_guid)?;
 
@@ -4338,6 +4405,7 @@ fn copy_record_sort_key(record: &CopyRecordResponse) -> (i64, &str) {
 
 async fn handle_list_copy_records(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Query(params): Query<ListQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
@@ -4359,6 +4427,11 @@ async fn handle_list_copy_records(
             let Some(feed) = db::get_feed_by_guid(&conn, &feed_guid)? else {
                 continue;
             };
+            // ADR 0110 §6.2: a record of a feed of another group is not a row
+            // of this path.
+            if !db::feed_in_group(&conn, group, &feed_guid)? {
+                continue;
+            }
             records.push(CopyRecordResponse {
                 feed_guid,
                 feed_url: feed.feed_url,
@@ -4434,6 +4507,7 @@ async fn handle_list_copy_records(
 
 async fn handle_list_guid_changes(
     State(state): State<Arc<api::AppState>>,
+    Extension(_group): Extension<MediumGroup>,
     Query(_params): Query<ListQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     Ok(Json(QueryResponse {
@@ -4641,13 +4715,14 @@ pub struct LiveItemListResponse {
 /// [`live_item_link_for_feed_item`] (ADR 0064 task 006).
 fn live_item_list_response(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     event: &LiveEvent,
     hosts: &[String],
     now: i64,
 ) -> Result<LiveItemListResponse, api::ApiError> {
     let link = live_item_link_for_feed_item(conn, &event.feed_guid, &event.live_item_guid)?;
     let row = live_item_response(event, hosts, now, link.as_deref());
-    let feed = named_feed_summary(conn, Some(&event.feed_guid))?;
+    let feed = named_feed_summary(conn, group, Some(&event.feed_guid))?;
     Ok(LiveItemListResponse {
         feed_guid: event.feed_guid.clone(),
         feed_title: feed.title,
@@ -4699,6 +4774,7 @@ pub struct LiveItemsPage {
 /// database error as `500`.
 pub fn list_live_items(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     params: &LiveItemsQuery,
     now: i64,
     hosts: &[String],
@@ -4721,6 +4797,7 @@ pub fn list_live_items(
 
     let events = db::get_live_events_after_cursor(
         conn,
+        group,
         cursor_pair
             .as_ref()
             .map(|(feed_guid, live_item_guid)| (feed_guid.as_str(), live_item_guid.as_str())),
@@ -4741,7 +4818,7 @@ pub fn list_live_items(
     };
     let data = page
         .iter()
-        .map(|event| live_item_list_response(conn, event, hosts, now))
+        .map(|event| live_item_list_response(conn, group, event, hosts, now))
         .collect::<Result<_, _>>()?;
 
     Ok(LiveItemsPage {
@@ -4753,6 +4830,7 @@ pub fn list_live_items(
 
 async fn handle_list_live_items(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Query(params): Query<LiveItemsQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
@@ -4766,7 +4844,7 @@ async fn handle_list_live_items(
         // list_live_items passes it to the pure view rules of src/live.rs.
         let now = db::unix_now();
         let hosts = live::confirming_relay_hosts().to_vec();
-        let page = list_live_items(&conn, &params, now, &hosts)?;
+        let page = list_live_items(&conn, group, &params, now, &hosts)?;
 
         Ok::<_, api::ApiError>(QueryResponse {
             data: page.data,
@@ -4867,18 +4945,60 @@ impl LinkFactFilter {
     }
 }
 
+/// What a list read needs from its request: the group of the path and the
+/// `medium` parameter (ADR 0110 §6.2 and §6.4). The value of `medium` is
+/// lower case. `all` is every medium of the group.
+#[derive(Clone, Copy)]
+struct ListScope<'a> {
+    group: MediumGroup,
+    medium: &'a str,
+}
+
+/// The path prefix of a group in an `href` (ADR 0110 §6.1). The music group
+/// keeps the path `/v1` of today. Another group has `/{group}/v1`.
+#[must_use]
+pub fn group_path_prefix(group: MediumGroup) -> String {
+    if group == MediumGroup::Music {
+        "/v1".to_owned()
+    } else {
+        group_path_prefix_named(group)
+    }
+}
+
+/// The prefix `/{group}/v1` of a group, with the name of the group in it.
+fn group_path_prefix_named(group: MediumGroup) -> String {
+    format!("/{}/v1", group.name())
+}
+
+/// The `href` of a track on the path of its group.
+fn group_track_href(group: MediumGroup, feed_guid: &str, track_guid: &str) -> String {
+    format!(
+        "{}/feeds/{feed_guid}/tracks/{track_guid}",
+        group_path_prefix(group)
+    )
+}
+
+/// The default `medium` of a group, in lower case (the form of the
+/// `medium` parameter after it is lowered).
+fn default_medium_of(group: MediumGroup) -> String {
+    group.default_medium().to_lowercase()
+}
+
 /// ADR 0076 §2: the `400` that `GET /v1/feeds/by-name` and `GET
 /// /v1/feeds/recent` give when `named_feed_guid` conflicts with `medium` or
 /// with `artist_key`. Each message names the conflict. Gives `Ok(())` when
 /// `params` carries no `named_feed_guid`, or no conflict.
-fn check_named_feed_guid(params: &ListQuery, medium: &str) -> Result<(), api::ApiError> {
+fn check_named_feed_guid(params: &ListQuery, scope: ListScope<'_>) -> Result<(), api::ApiError> {
     if params.named_feed_guid.is_none() {
         return Ok(());
     }
-    if medium != "music" {
+    if scope.medium != default_medium_of(scope.group) {
         return Err(api::ApiError {
             status: StatusCode::BAD_REQUEST,
-            message: "named_feed_guid needs medium=music (ADR 0076 section 2)".into(),
+            message: format!(
+                "named_feed_guid needs medium={} (ADR 0076 section 2)",
+                scope.group.default_medium()
+            ),
             www_authenticate: None,
         });
     }
@@ -4900,16 +5020,16 @@ fn artist_key_only_guids(
     state: &api::AppState,
     conn: &rusqlite::Connection,
     key: &str,
-    medium: &str,
+    scope: ListScope<'_>,
 ) -> Result<String, api::ApiError> {
-    if medium != "music" {
+    if scope.medium != default_medium_of(scope.group) {
         return Err(api::ApiError {
             status: StatusCode::BAD_REQUEST,
-            message: "artist_key needs medium=music".into(),
+            message: format!("artist_key needs medium={}", scope.group.default_medium()),
             www_authenticate: None,
         });
     }
-    let list = state.artist_name_cache.get_or_build(conn)?;
+    let list = state.artist_name_cache.get_or_build(conn, scope.group)?;
     let guids = list.name_releases.get(key).cloned().unwrap_or_default();
     serde_json::to_string(&guids).map_err(|e| api::ApiError {
         status: StatusCode::INTERNAL_SERVER_ERROR,
@@ -4968,7 +5088,7 @@ fn parse_recent_cursor(cursor: &str, reverse: bool) -> Result<RecentCursor, api:
 /// §2, the same condition [`by_name_feed_rows`] has for ADR 0071 §4).
 fn recent_feed_rows(
     conn: &rusqlite::Connection,
-    medium: &str,
+    scope: ListScope<'_>,
     after: Option<RecentCursor>,
     only_guids: Option<&str>,
     count: i64,
@@ -4993,14 +5113,23 @@ fn recent_feed_rows(
         "SELECT {FEED_ROW_COLUMNS} \
          FROM feeds \
          WHERE (?1 = 'all' OR lower(raw_medium) = ?1) \
+           AND {in_group} \
            AND (?2 IS NULL OR {after_clause}) \
            AND (?5 IS NULL OR feed_guid IN (SELECT value FROM json_each(?5))) \
          ORDER BY {order_clause} \
-         LIMIT ?4"
+         LIMIT ?4",
+        in_group = db::feed_group_condition("feeds", 6)
     ))?;
     let rows = stmt
         .query_map(
-            params![medium, cursor_ts, cursor_guid, count, only_guids],
+            params![
+                scope.medium,
+                cursor_ts,
+                cursor_guid,
+                count,
+                only_guids,
+                scope.group.name()
+            ],
             feed_row_from_sql,
         )?
         .collect::<Result<_, _>>()?;
@@ -5019,7 +5148,7 @@ fn recent_feed_rows(
 /// batch. `feed_of` and `position_of` read the feed row and the cursor
 /// position of an item.
 fn filtered_scan<T, C: Clone>(
-    conn: &rusqlite::Connection,
+    link_facts_of: impl Fn(&str) -> Result<LinkFacts, api::ApiError>,
     mut after: Option<C>,
     limit: i64,
     filter: &LinkFactFilter,
@@ -5036,7 +5165,7 @@ fn filtered_scan<T, C: Clone>(
         for item in batch {
             examined += 1;
             after = Some(position_of(&item));
-            let facts = link_facts(&load_publisher(conn, &feed_of(&item).feed_guid)?);
+            let facts = link_facts_of(&feed_of(&item).feed_guid)?;
             if filter.keeps(&facts) {
                 kept.push(item);
                 if kept.len() > limit {
@@ -5061,21 +5190,21 @@ fn filtered_scan<T, C: Clone>(
 /// ADR 0068 §4: the filtered read of `GET /v1/feeds/recent`.
 fn filtered_recent_rows(
     conn: &rusqlite::Connection,
-    medium: &str,
+    scope: ListScope<'_>,
     after: Option<RecentCursor>,
     limit: i64,
     filter: &LinkFactFilter,
     reverse: bool,
 ) -> Result<(Vec<FeedRow>, bool, Option<RecentCursor>), api::ApiError> {
     filtered_scan(
-        conn,
+        |guid| Ok(link_facts(&load_publisher(conn, scope.group, guid)?)),
         after,
         limit,
         filter,
-        // ADR 0076 §2: `named_feed_guid` needs `medium=music`, and this
+        // ADR 0076 §2: `named_feed_guid` needs the default medium, and this
         // filter needs `medium=publisher` (ADR 0068 §4), so the two never
         // apply at the same time. `only_guids` is always null here.
-        |after, count| recent_feed_rows(conn, medium, after, None, count, reverse),
+        |after, count| recent_feed_rows(conn, scope, after, None, count, reverse),
         |row| row,
         |row| (row.newest_item_at.unwrap_or(-1), row.feed_guid.clone()),
     )
@@ -5093,7 +5222,7 @@ type ByNameScan = (Vec<(FeedRow, String)>, bool, Option<ByNameCursor>);
 /// examined, so it ignores `from_floor`.
 fn filtered_by_name_rows(
     conn: &rusqlite::Connection,
-    medium: &str,
+    scope: ListScope<'_>,
     after: Option<ByNameCursor>,
     from_floor: Option<&str>,
     limit: i64,
@@ -5101,15 +5230,15 @@ fn filtered_by_name_rows(
     reverse: bool,
 ) -> Result<ByNameScan, api::ApiError> {
     filtered_scan(
-        conn,
+        |guid| Ok(link_facts(&load_publisher(conn, scope.group, guid)?)),
         after,
         limit,
         filter,
         // ADR 0071 §4 and ADR 0076 §2: `artist_key` and `named_feed_guid`
-        // need `medium=music`, so `only_guids` is always null here.
+        // need the default medium, so `only_guids` is always null here.
         |after, count| {
             let floor = if after.is_none() { from_floor } else { None };
-            by_name_feed_rows(conn, medium, after, floor, None, count, reverse)
+            by_name_feed_rows(conn, scope, after, floor, None, count, reverse)
         },
         |(row, _sort)| row,
         |(row, sort)| (sort.clone(), row.feed_guid.clone()),
@@ -5126,6 +5255,7 @@ fn filtered_by_name_rows(
 /// sets it on the row this function gives back (ADR 0070 §2, task 001).
 fn feed_list_row_to_response(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     r: FeedRow,
     include_link_facts: bool,
     include_named_feeds: bool,
@@ -5139,13 +5269,14 @@ fn feed_list_row_to_response(
     let named_feeds = if include_named_feeds && medium::is_music(r.raw_medium.as_deref()) {
         Some(NamedFeedEntry::from_rows(load_publisher(
             conn,
+            group,
             &r.feed_guid,
         )?))
     } else {
         None
     };
     let facts = if include_link_facts && medium::is_publisher(r.raw_medium.as_deref()) {
-        Some(link_facts(&load_publisher(conn, &r.feed_guid)?))
+        Some(link_facts(&load_publisher(conn, group, &r.feed_guid)?))
     } else {
         None
     };
@@ -5169,7 +5300,7 @@ fn feed_list_row_to_response(
         )
     });
     let (confirmed_publisher, unconfirmed_publisher) =
-        playlist_publishers_for_feed(conn, &r.feed_guid, r.raw_medium.as_deref())?;
+        playlist_publishers_for_feed(conn, group, &r.feed_guid, r.raw_medium.as_deref())?;
     Ok(FeedResponse {
         feed_guid: r.feed_guid,
         feed_url: r.feed_url,
@@ -5236,6 +5367,7 @@ fn feed_list_row_to_response(
 
 async fn handle_get_recent_feeds(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Query(params): Query<ListQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
@@ -5251,11 +5383,18 @@ async fn handle_get_recent_feeds(
         // ADR 0047: a corrective pass needs every feed the index holds, not one
         // medium. `all` skips the filter. The value is lowered here so the SQL
         // compares one lowered column against one lowered bind.
-        let medium = params.medium.as_deref().unwrap_or("music").to_lowercase();
+        let medium = params
+            .medium
+            .as_deref()
+            .map_or_else(|| default_medium_of(group), str::to_lowercase);
+        let scope = ListScope {
+            group,
+            medium: &medium,
+        };
 
-        // ADR 0076 §2: `named_feed_guid` needs `medium=music`, and
+        // ADR 0076 §2: `named_feed_guid` needs the default medium, and
         // conflicts with `artist_key`. Each message names the conflict.
-        check_named_feed_guid(&params, &medium)?;
+        check_named_feed_guid(&params, scope)?;
         // ADR 0089 §1: `artist_key` keeps the releases of one `name` row, as
         // on `GET /v1/feeds/by-name`. The check above keeps it apart from
         // `named_feed_guid`.
@@ -5265,7 +5404,7 @@ async fn handle_get_recent_feeds(
             params
                 .artist_key
                 .as_deref()
-                .map(|key| artist_key_only_guids(&state2, &conn, key, &medium))
+                .map(|key| artist_key_only_guids(&state2, &conn, key, scope))
                 .transpose()?
         };
 
@@ -5277,11 +5416,11 @@ async fn handle_get_recent_feeds(
             .transpose()?;
 
         let (items, has_more, next_after) = if let Some(filter) = &filter {
-            filtered_recent_rows(&conn, &medium, after, limit, filter, reverse)?
+            filtered_recent_rows(&conn, scope, after, limit, filter, reverse)?
         } else {
             let rows = recent_feed_rows(
                 &conn,
-                &medium,
+                scope,
                 after.take(),
                 only_guids.as_deref(),
                 limit + 1,
@@ -5317,6 +5456,7 @@ async fn handle_get_recent_feeds(
         for r in items {
             feeds.push(feed_list_row_to_response(
                 &conn,
+                group,
                 r,
                 include_link_facts,
                 params.includes("named_feeds"),
@@ -5396,6 +5536,7 @@ fn parse_playlist_publisher_cursor(
 /// Handles the playlist publisher list in ADR 0102 §6.
 async fn handle_playlist_publishers(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Query(params): Query<ListQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
@@ -5407,10 +5548,16 @@ async fn handle_playlist_publishers(
         })?;
         let limit = params.capped_limit();
         let after = parse_playlist_publisher_cursor(params.cursor.as_deref())?;
-        let candidates = playlist_publisher_candidates(&conn)?;
+        // ADR 0110 §6.4: the list reads `musicL` feeds, so a path of another
+        // group gives an empty list.
+        let candidates = if group == MediumGroup::Music {
+            playlist_publisher_candidates(&conn)?
+        } else {
+            Vec::new()
+        };
         let mut rows = Vec::new();
         for candidate in candidates {
-            let publisher_rows = load_publisher(&conn, &candidate.feed_guid)?;
+            let publisher_rows = load_publisher(&conn, group, &candidate.feed_guid)?;
             let confirmed: Vec<_> = publisher_rows
                 .iter()
                 .filter(|row| row.direction == "publisher_to_playlist" && is_confirmed_link(row))
@@ -5425,7 +5572,7 @@ async fn handle_playlist_publishers(
                     continue;
                 }
             }
-            let mut feed = feed_list_row_to_response(&conn, candidate, true, false)?;
+            let mut feed = feed_list_row_to_response(&conn, group, candidate, true, false)?;
             feed.two_way_playlist_link_count =
                 Some(i64::try_from(confirmed.len()).unwrap_or(i64::MAX));
             rows.push(PlaylistPublisherRow {
@@ -5503,7 +5650,7 @@ fn parse_by_name_cursor(cursor: &str, reverse: bool) -> Result<(String, String),
 /// bound of [`reverse_from_bound`], not a floor.
 fn by_name_feed_rows(
     conn: &rusqlite::Connection,
-    medium: &str,
+    scope: ListScope<'_>,
     after: Option<(String, String)>,
     from_floor: Option<&str>,
     only_guids: Option<&str>,
@@ -5524,21 +5671,24 @@ fn by_name_feed_rows(
          created_at, updated_at, last_build_date, release_artist_source, title_sort \
          FROM feeds \
          WHERE (?1 = 'all' OR lower(raw_medium) = ?1) \
+           AND {in_group} \
            AND (?2 IS NULL OR (title_sort, feed_guid) {after_op} (?2, ?3)) \
            AND (?4 IS NULL OR {from_clause}) \
            AND (?6 IS NULL OR feed_guid IN (SELECT value FROM json_each(?6))) \
          ORDER BY title_sort {order}, feed_guid {order} \
-         LIMIT ?5"
+         LIMIT ?5",
+        in_group = db::feed_group_condition("feeds", 7)
     ))?;
     let rows = stmt
         .query_map(
             params![
-                medium,
+                scope.medium,
                 cursor_sort,
                 cursor_guid,
                 from_floor,
                 count,
-                only_guids
+                only_guids,
+                scope.group.name()
             ],
             |row| {
                 let feed_row = FeedRow {
@@ -5573,6 +5723,7 @@ fn by_name_feed_rows(
 
 async fn handle_get_feeds_by_name(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Query(params): Query<ListQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
@@ -5585,7 +5736,14 @@ async fn handle_get_feeds_by_name(
         })?;
         let limit = params.capped_limit();
         let reverse = params.reverse()?;
-        let medium = params.medium.as_deref().unwrap_or("music").to_lowercase();
+        let medium = params
+            .medium
+            .as_deref()
+            .map_or_else(|| default_medium_of(group), str::to_lowercase);
+        let scope = ListScope {
+            group,
+            medium: &medium,
+        };
 
         let cursor_after = params
             .cursor
@@ -5606,9 +5764,9 @@ async fn handle_get_feeds_by_name(
             None
         };
 
-        // ADR 0076 §2: `named_feed_guid` needs `medium=music`, and
+        // ADR 0076 §2: `named_feed_guid` needs the default medium, and
         // conflicts with `artist_key`. Each message names the conflict.
-        check_named_feed_guid(&params, &medium)?;
+        check_named_feed_guid(&params, scope)?;
 
         // ADR 0085 §1: the two filters of ADR 0068 §4. They need
         // `medium=publisher`, and `artist_key` needs `medium=music`, so a
@@ -5627,14 +5785,14 @@ async fn handle_get_feeds_by_name(
             params
                 .artist_key
                 .as_deref()
-                .map(|key| artist_key_only_guids(&state2, &conn, key, &medium))
+                .map(|key| artist_key_only_guids(&state2, &conn, key, scope))
                 .transpose()?
         };
 
         let (rows, has_more, next_after) = if let Some(filter) = &filter {
             filtered_by_name_rows(
                 &conn,
-                &medium,
+                scope,
                 cursor_after,
                 from_floor.as_deref(),
                 limit,
@@ -5644,7 +5802,7 @@ async fn handle_get_feeds_by_name(
         } else {
             let rows = by_name_feed_rows(
                 &conn,
-                &medium,
+                scope,
                 cursor_after,
                 from_floor.as_deref(),
                 only_guids.as_deref(),
@@ -5675,6 +5833,7 @@ async fn handle_get_feeds_by_name(
         for (r, title_sort) in rows {
             let mut resp = feed_list_row_to_response(
                 &conn,
+                group,
                 r,
                 include_link_facts,
                 params.includes("named_feeds"),
@@ -5856,13 +6015,15 @@ impl ArtistNameGroup {
 /// no music feed names.
 fn publisher_feed_rows(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
 ) -> Result<Vec<PublisherFeedRow>, api::ApiError> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare(&format!(
         "SELECT feed_guid, title, image_url, release_artist, release_artist_source \
-         FROM feeds WHERE lower(raw_medium) = 'publisher'",
-    )?;
+         FROM feeds WHERE lower(raw_medium) = 'publisher' AND {}",
+        db::feed_group_condition("feeds", 1)
+    ))?;
     let rows = stmt
-        .query_map([], |row| {
+        .query_map([group.name()], |row| {
             Ok(PublisherFeedRow {
                 feed_guid: row.get(0)?,
                 title: row.get(1)?,
@@ -5886,18 +6047,22 @@ struct PublisherFeedRow {
     release_artist_source: Option<String>,
 }
 
-/// Reads every feed with the medium `music` and a non-null `release_artist`:
-/// its GUID and its raw `release_artist`. ADR 0070 §4: a release with a
+/// Reads every feed with the default medium of the group and a non-null
+/// `release_artist`: its GUID and its raw `release_artist`. ADR 0070 §4: a release with a
 /// null `release_artist` gives no row, so the query skips it here.
 fn music_feed_artist_rows(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
 ) -> Result<Vec<(String, String, i64)>, api::ApiError> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare(&format!(
         "SELECT feed_guid, release_artist, episode_count FROM feeds \
-         WHERE lower(raw_medium) = 'music' AND release_artist IS NOT NULL",
-    )?;
+         WHERE lower(raw_medium) = ?2 AND release_artist IS NOT NULL AND {}",
+        db::feed_group_condition("feeds", 1)
+    ))?;
     let rows = stmt
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .query_map(params![group.name(), default_medium_of(group)], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
         .collect::<Result<_, _>>()?;
     Ok(rows)
 }
@@ -5953,10 +6118,14 @@ impl ArtistNameRow {
 /// of a release through [`load_publisher`] and [`is_name_level_release`],
 /// the same functions that the publisher view uses, so this list uses no
 /// second role rule.
-fn build_artist_name_list(conn: &rusqlite::Connection) -> Result<ArtistNameList, api::ApiError> {
+fn build_artist_name_list(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+) -> Result<ArtistNameList, api::ApiError> {
     let mut rows = Vec::new();
-    // ADR 0089 §2: the date of each music release, for `newest_release_at`.
-    let release_dates = music_release_dates(conn)?;
+    // ADR 0089 §2: the date of each release of the group, for
+    // `newest_release_at`.
+    let release_dates = release_dates_of(conn, group)?;
     let naming_feeds = feeds_naming_each_feed(conn)?;
     let newest_of = |guids: &[String]| {
         guids
@@ -5971,12 +6140,12 @@ fn build_artist_name_list(conn: &rusqlite::Connection) -> Result<ArtistNameList,
         image_url,
         release_artist,
         release_artist_source,
-    } in publisher_feed_rows(conn)?
+    } in publisher_feed_rows(conn, group)?
     {
         let sort_name = order_key(&title);
         // ADR 0071 §2: the build keeps the link facts of each publisher
         // feed, so a page with `include=link_facts` reads no database row.
-        let facts = link_facts(&load_publisher(conn, &feed_guid)?);
+        let facts = link_facts(&load_publisher(conn, group, &feed_guid)?);
         // ADR 0089 §2: the music releases that name this publisher feed, the
         // set of `named_feed_guid` (ADR 0076 §2).
         let newest_release_at = newest_of(
@@ -6010,27 +6179,27 @@ fn build_artist_name_list(conn: &rusqlite::Connection) -> Result<ArtistNameList,
         );
     }
 
-    let mut groups: BTreeMap<String, ArtistNameGroup> = BTreeMap::new();
-    for (feed_guid, raw_artist, episode_count) in music_feed_artist_rows(conn)? {
+    let mut by_artist: BTreeMap<String, ArtistNameGroup> = BTreeMap::new();
+    for (feed_guid, raw_artist, episode_count) in music_feed_artist_rows(conn, group)? {
         if raw_artist.trim().is_empty() {
             continue;
         }
-        let publisher_rows = load_publisher(conn, &feed_guid)?;
+        let publisher_rows = load_publisher(conn, group, &feed_guid)?;
         if !is_name_level_release(&publisher_rows) {
             continue;
         }
         let key = sort_key(&raw_artist);
-        let group = groups.entry(key).or_default();
-        group.feed_guids.push(feed_guid);
-        *group.track_counts.entry(episode_count).or_insert(0) += 1;
-        *group.raw_counts.entry(raw_artist).or_insert(0) += 1;
+        let entry = by_artist.entry(key).or_default();
+        entry.feed_guids.push(feed_guid);
+        *entry.track_counts.entry(episode_count).or_insert(0) += 1;
+        *entry.raw_counts.entry(raw_artist).or_insert(0) += 1;
     }
     let mut name_releases = BTreeMap::new();
-    for (key, group) in groups {
-        let release_count = i64::try_from(group.feed_guids.len()).unwrap_or(i64::MAX);
+    for (key, artist) in by_artist {
+        let release_count = i64::try_from(artist.feed_guids.len()).unwrap_or(i64::MAX);
         rows.push(ArtistNameRow {
             kind: "name".to_string(),
-            name: group.name(),
+            name: artist.name(),
             // ADR 0090 §1 and §3: `key` stays the identity, and `sort_name`
             // gives the sequence.
             sort_name: order_key(&key),
@@ -6038,7 +6207,7 @@ fn build_artist_name_list(conn: &rusqlite::Connection) -> Result<ArtistNameList,
             feed_guid: None,
             image_url: None,
             release_count: Some(release_count),
-            newest_release_at: newest_of(&group.feed_guids),
+            newest_release_at: newest_of(&artist.feed_guids),
             two_way_link_count: None,
             two_way_playlist_link_count: None,
             stated_rels: None,
@@ -6047,9 +6216,9 @@ fn build_artist_name_list(conn: &rusqlite::Connection) -> Result<ArtistNameList,
             first_named_count: None,
             release_artist: None,
             release_artist_source: None,
-            release_track_counts: Some(group.track_counts),
+            release_track_counts: Some(artist.track_counts),
         });
-        name_releases.insert(key, group.feed_guids);
+        name_releases.insert(key, artist.feed_guids);
     }
 
     rows.sort_by(|a, b| {
@@ -6135,14 +6304,20 @@ fn feeds_naming_each_feed(
         .collect())
 }
 
-/// The `newest_item_at` of each music feed, by its GUID. ADR 0089 §2.
-fn music_release_dates(
+/// The `newest_item_at` of each feed with the default medium of the group,
+/// by its GUID. ADR 0089 §2.
+fn release_dates_of(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
 ) -> Result<HashMap<String, Option<i64>>, api::ApiError> {
-    let mut stmt = conn
-        .prepare("SELECT feed_guid, newest_item_at FROM feeds WHERE lower(raw_medium) = 'music'")?;
+    let mut stmt = conn.prepare(&format!(
+        "SELECT feed_guid, newest_item_at FROM feeds WHERE lower(raw_medium) = ?2 AND {}",
+        db::feed_group_condition("feeds", 1)
+    ))?;
     let dates = stmt
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .query_map(params![group.name(), default_medium_of(group)], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
         .collect::<Result<_, _>>()?;
     Ok(dates)
 }
@@ -6173,7 +6348,8 @@ struct ArtistNameCacheEntry {
 
 /// The in-memory copy of `GET /v1/artist-names` (ADR 0070 §4a).
 ///
-/// `AppState` holds one instance. A request compares the highest
+/// `AppState` holds one instance, with one copy for each group. A request
+/// compares the highest
 /// `events.seq` with the `seq` of the last build:
 ///
 /// - The same `seq`: the request uses the copy.
@@ -6188,7 +6364,7 @@ struct ArtistNameCacheEntry {
 /// `spawn_blocking`.
 #[derive(Debug)]
 pub struct ArtistNameCache {
-    inner: std::sync::Mutex<Option<ArtistNameCacheEntry>>,
+    inner: std::sync::Mutex<HashMap<MediumGroup, ArtistNameCacheEntry>>,
     min_rebuild_interval: std::time::Duration,
 }
 
@@ -6205,7 +6381,7 @@ impl ArtistNameCache {
     #[must_use]
     pub fn new(min_rebuild_interval: std::time::Duration) -> Self {
         Self {
-            inner: std::sync::Mutex::new(None),
+            inner: std::sync::Mutex::new(HashMap::new()),
             min_rebuild_interval,
         }
     }
@@ -6216,6 +6392,7 @@ impl ArtistNameCache {
     fn get_or_build(
         &self,
         conn: &rusqlite::Connection,
+        group: MediumGroup,
     ) -> Result<Arc<ArtistNameList>, api::ApiError> {
         let mut guard = self.inner.lock().map_err(|_poison| api::ApiError {
             status: StatusCode::INTERNAL_SERVER_ERROR,
@@ -6223,19 +6400,22 @@ impl ArtistNameCache {
             www_authenticate: None,
         })?;
         let current_seq = current_event_seq(conn)?;
-        if let Some(entry) = guard.as_ref() {
+        if let Some(entry) = guard.get(&group) {
             let same_seq = entry.seq_at_build == current_seq;
             let recent_build = entry.built_at.elapsed() < self.min_rebuild_interval;
             if same_seq || recent_build {
                 return Ok(Arc::clone(&entry.list));
             }
         }
-        let list = Arc::new(build_artist_name_list(conn)?);
-        *guard = Some(ArtistNameCacheEntry {
-            list: Arc::clone(&list),
-            seq_at_build: current_seq,
-            built_at: std::time::Instant::now(),
-        });
+        let list = Arc::new(build_artist_name_list(conn, group)?);
+        guard.insert(
+            group,
+            ArtistNameCacheEntry {
+                list: Arc::clone(&list),
+                seq_at_build: current_seq,
+                built_at: std::time::Instant::now(),
+            },
+        );
         Ok(list)
     }
 }
@@ -6307,6 +6487,7 @@ fn artist_name_page<'a>(
 
 async fn handle_get_artist_names(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Query(params): Query<ListQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
@@ -6343,7 +6524,7 @@ async fn handle_get_artist_names(
         // link facts match, as on `GET /v1/feeds/recent?medium=publisher`.
         let filter = LinkFactFilter::from_params(&params, "publisher")?;
         let keeps = |row: &&ArtistNameRow| filter.as_ref().is_none_or(|f| f.keeps_row(row));
-        let list = state2.artist_name_cache.get_or_build(&conn)?;
+        let list = state2.artist_name_cache.get_or_build(&conn, group)?;
         let all_rows = &list.rows;
         let limit_usize = usize::try_from(limit).unwrap_or(usize::MAX);
 
@@ -6495,7 +6676,7 @@ async fn handle_get_artist_names(
 
 /// Reads the parameters of `GET /v1/search` from the raw query and applies the
 /// checks of ADR 0080 §4 in their sequence. The first error is the result.
-fn parse_search_request(raw: &str) -> Result<SearchRequest, Box<Response>> {
+fn parse_search_request(raw: &str, group: MediumGroup) -> Result<SearchRequest, Box<Response>> {
     const SINGLE: [&str; 8] = [
         "q", "type", "limit", "cursor", "include", "sort", "reverse", "medium",
     ];
@@ -6599,27 +6780,32 @@ fn parse_search_request(raw: &str) -> Result<SearchRequest, Box<Response>> {
         }
     }
 
-    let medium = medium_raw
-        .as_deref()
-        .map(|value| {
-            let mut music = false;
-            let mut music_l = false;
+    // ADR 0110 §6.5: the mediums of the path are the mediums of its group.
+    let [main_medium, list_medium] = group.mediums() else {
+        unreachable!("each group has two mediums")
+    };
+    let medium = match medium_raw.as_deref() {
+        None => crate::search::FeedMediumScope::default_of(group),
+        Some(value) => {
+            let (mut main, mut list) = (false, false);
             for item in value.split(',') {
-                match item {
-                    "music" => music = true,
-                    "musicL" => music_l = true,
-                    _ => {
-                        return Err(filter_error(
-                            "invalid_filter",
-                            "medium",
-                            "medium accepts music and musicL, separated by commas".into(),
-                        ));
-                    }
+                if item == *main_medium {
+                    main = true;
+                } else if item == *list_medium {
+                    list = true;
+                } else {
+                    return Err(filter_error(
+                        "invalid_filter",
+                        "medium",
+                        format!(
+                            "medium accepts {main_medium} and {list_medium}, separated by commas"
+                        ),
+                    ));
                 }
             }
-            Ok(crate::search::FeedMediumScope { music, music_l })
-        })
-        .transpose()?;
+            crate::search::FeedMediumScope { main, list, group }
+        }
+    };
 
     // Check 3: a repeated positive filter, a value in the wrong form, or the 11th
     // exclusion.
@@ -6768,9 +6954,10 @@ fn parse_search_request(raw: &str) -> Result<SearchRequest, Box<Response>> {
 // Issue-SEARCH-KEYSET — 2026-03-14
 async fn handle_search(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     RawQuery(raw): RawQuery,
 ) -> Result<Response, api::ApiError> {
-    let params = match parse_search_request(raw.as_deref().unwrap_or("")) {
+    let params = match parse_search_request(raw.as_deref().unwrap_or(""), group) {
         Ok(params) => params,
         Err(response) => return Ok(*response),
     };
@@ -6872,7 +7059,7 @@ async fn handle_search(
                         &conn,
                         &filters,
                         kind.as_deref(),
-                        medium,
+                        Some(medium),
                         limit + 1,
                         date_cursor,
                     )
@@ -6900,7 +7087,7 @@ async fn handle_search(
                         &q,
                         &filters,
                         kind.as_deref(),
-                        medium,
+                        Some(medium),
                         (sort, reverse),
                         limit + 1,
                         key_cursor.as_ref(),
@@ -6911,47 +7098,22 @@ async fn handle_search(
                 ))),
             };
         }
-        let found = match (kind.as_deref(), medium) {
-            (Some("feed"), Some(feed_scope)) => crate::search::search_filtered_with_medium(
-                &conn,
-                &q,
-                &filters,
-                kind.as_deref(),
-                feed_scope,
-                limit + 1,
-                cursor_rank,
-                cursor_rowid,
-            ),
-            (Some("feed" | "track" | "publisher"), _) => crate::search::search_filtered(
-                &conn,
-                &q,
-                &filters,
-                kind.as_deref(),
-                limit + 1,
-                cursor_rank,
-                cursor_rowid,
-            ),
-            (Some(other), _) => Err(db::DbError::Other(format!(
+        let found = match kind.as_deref() {
+            None | Some("feed" | "track" | "publisher") => {
+                crate::search::search_filtered_with_medium(
+                    &conn,
+                    &q,
+                    &filters,
+                    kind.as_deref(),
+                    medium,
+                    limit + 1,
+                    cursor_rank,
+                    cursor_rowid,
+                )
+            }
+            Some(other) => Err(db::DbError::Other(format!(
                 "unsupported search type filter: {other}"
             ))),
-            (None, Some(feed_scope)) => crate::search::search_filtered_with_medium(
-                &conn,
-                &q,
-                &filters,
-                None,
-                feed_scope,
-                limit + 1,
-                cursor_rank,
-                cursor_rowid,
-            ),
-            (None, None) => crate::search::search_feeds_and_tracks(
-                &conn,
-                &q,
-                &filters,
-                limit + 1,
-                cursor_rank,
-                cursor_rowid,
-            ),
         };
         // A rank search has no sort key.
         found.map(|rows| {
@@ -7054,7 +7216,7 @@ async fn handle_search(
                         db::parse_canonical_track_entity_id(&r.entity_id),
                     ) {
                         ("track", Some((feed_guid, track_guid))) => {
-                            let href = Some(api::canonical_track_href(&feed_guid, &track_guid));
+                            let href = Some(group_track_href(group, &feed_guid, &track_guid));
                             (track_guid, Some(feed_guid), href)
                         }
                         _ => (r.entity_id.clone(), None, None),
@@ -7062,7 +7224,8 @@ async fn handle_search(
                     let mut summary = SearchSummary::default();
                     if r.entity_type == "track" {
                         if let Some(feed_guid) = feed_guid.as_deref()
-                            && let Some(row) = get_track_row_for_feed(&conn, feed_guid, &entity_id)?
+                            && let Some(row) =
+                                get_track_row_for_feed(&conn, group, feed_guid, &entity_id)?
                         {
                             summary.title = Some(row.title);
                             summary.feed_title = Some(row.feed_title);
@@ -7090,7 +7253,7 @@ async fn handle_search(
                         first_named_count,
                         release_track_counts,
                     ) = if include_link_facts && r.entity_type == "publisher" {
-                        let facts = link_facts(&load_publisher(&conn, &entity_id)?);
+                        let facts = link_facts(&load_publisher(&conn, group, &entity_id)?);
                         (
                             Some(facts.two_way_link_count),
                             Some(facts.two_way_playlist_link_count),
@@ -7279,8 +7442,9 @@ enum FeedByUrlOutcome {
 /// it, when one did. Otherwise the lookup goes on to the next match.
 fn find_feed_by_url(
     conn: &rusqlite::Connection,
+    group: MediumGroup,
     forms: &[String],
-) -> Result<FeedByUrlOutcome, db::DbError> {
+) -> Result<FeedByUrlOutcome, api::ApiError> {
     const LOOKUPS: [(FeedUrlMatchKind, &str); 3] = [
         (
             FeedUrlMatchKind::FeedUrl,
@@ -7303,22 +7467,18 @@ fn find_feed_by_url(
                 .query_map(params![form], |row| row.get::<_, String>(0))?
                 .collect::<Result<Vec<_>, _>>()?;
             for feed_guid in guids {
-                let held: bool = conn.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM feeds WHERE feed_guid = ?1)",
-                    params![feed_guid],
-                    |row| row.get(0),
-                )?;
-                if held {
+                // ADR 0110 §6.2: a feed of another group is a feed that the
+                // node does not hold.
+                if db::feed_in_group(conn, group, &feed_guid)? {
                     return Ok(FeedByUrlOutcome::Found(FeedUrlMatch {
-                        href: format!("/v1/feeds/{feed_guid}"),
+                        href: format!("{}/feeds/{feed_guid}", group_path_prefix(group)),
                         feed_guid,
                         match_kind: kind,
                         matched_url: form.clone(),
                     }));
                 }
                 if superseded_by.is_none() {
-                    superseded_by =
-                        db::get_guid_supersession(conn, &feed_guid)?.map(|row| row.new_guid);
+                    superseded_by = self::superseded_by(conn, group, &feed_guid)?;
                 }
             }
         }
@@ -7332,6 +7492,7 @@ fn find_feed_by_url(
 
 async fn handle_get_feed_by_url(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Query(params): Query<FeedByUrlQuery>,
 ) -> Result<Response, api::ApiError> {
     let Some(forms) = params.url.as_deref().and_then(feed_url_forms) else {
@@ -7350,7 +7511,7 @@ async fn handle_get_feed_by_url(
             message: format!("database reader pool error: {e}"),
             www_authenticate: None,
         })?;
-        Ok::<_, api::ApiError>(find_feed_by_url(&conn, &forms)?)
+        find_feed_by_url(&conn, group, &forms)
     })
     .await
     .map_err(|e| api::ApiError {
@@ -7495,6 +7656,7 @@ async fn handle_get_peers(
 
 async fn handle_publisher_search(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Query(params): Query<PublisherSearchQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let case_sensitive = params.case_sensitive();
@@ -7521,31 +7683,41 @@ async fn handle_publisher_search(
             "SELECT publisher, COUNT(*) as feed_count \
              FROM feeds \
              WHERE publisher IS NOT NULL AND publisher != '' \
-               AND lower(raw_medium) = 'music' \
+               AND lower(raw_medium) = ?3 \
+               AND {in_group} \
                AND {publisher_match} \
              GROUP BY publisher \
              ORDER BY feed_count DESC, publisher ASC \
-             LIMIT ?2"
+             LIMIT ?2",
+            in_group = db::feed_group_condition("feeds", 4)
         ))?;
         // musicindex request 4: read one row past `limit`, so `has_more`
         // states the truth. This route gives no cursor.
         let mut rows: Vec<(String, i64)> = stmt
-            .query_map(params![match_arg, limit + 1], |row| {
+            .query_map(
+                params![match_arg, limit + 1, default_medium_of(group), group.name()],
+                |row| {
                 let publisher_text: String = row.get(0)?;
                 let feed_count: i64 = row.get(1)?;
                 Ok((publisher_text, feed_count))
-            })?
+            }
+            )?
             .collect::<Result<Vec<_>, _>>()?;
         let has_more = rows.len() > usize::try_from(limit).unwrap_or(0);
         rows.truncate(usize::try_from(limit).unwrap_or(0));
         let items: Vec<PublisherSearchItem> = rows
             .into_iter()
             .map(|(publisher_text, feed_count)| {
-                // Count tracks for this publisher
+                // Count tracks for this publisher. ADR 0110 Context: the
+                // count reads only the tracks of the group of the path.
                 let track_count: i64 = conn
                     .query_row(
-                        "SELECT COUNT(*) FROM tracks WHERE publisher = ?1",
-                        params![publisher_text],
+                        &format!(
+                            "SELECT COUNT(*) FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
+                             WHERE t.publisher = ?1 AND {}",
+                            db::feed_group_condition("f", 2)
+                        ),
+                        params![publisher_text, group.name()],
                         |row| row.get(0),
                     )
                     .unwrap_or(0);
@@ -7578,6 +7750,7 @@ async fn handle_publisher_search(
 
 async fn handle_publisher_detail(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Path(publisher): Path<String>,
     Query(params): Query<PublisherDetailQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
@@ -7607,23 +7780,29 @@ async fn handle_publisher_detail(
         let mut fstmt = conn.prepare(&format!(
             "SELECT feed_guid, feed_url, title, image_url, episode_count, raw_medium \
              FROM feeds WHERE {feed_match} \
-             AND lower(raw_medium) = 'music' \
-             ORDER BY newest_item_at DESC LIMIT ?2"
+             AND lower(raw_medium) = ?3 \
+             AND {in_group} \
+             ORDER BY newest_item_at DESC LIMIT ?2",
+            in_group = db::feed_group_condition("feeds", 4)
         ))?;
+        let default_medium = default_medium_of(group);
         let feeds: Vec<PublisherFeedSummary> = fstmt
-            .query_map(params![match_arg, limit], |row| {
-                // ADR 0054 §4: a feed image from RSS reaches the client only
-                // when it is a web URL.
-                let image_url: Option<String> = row.get(3)?;
-                Ok(PublisherFeedSummary {
-                    feed_guid: row.get(0)?,
-                    feed_url: row.get(1)?,
-                    title: row.get(2)?,
-                    image_url: web_url_or_none(image_url.as_deref()),
-                    episode_count: row.get(4)?,
-                    raw_medium: row.get(5)?,
-                })
-            })?
+            .query_map(
+                params![match_arg, limit, default_medium, group.name()],
+                |row| {
+                    // ADR 0054 §4: a feed image from RSS reaches the client only
+                    // when it is a web URL.
+                    let image_url: Option<String> = row.get(3)?;
+                    Ok(PublisherFeedSummary {
+                        feed_guid: row.get(0)?,
+                        feed_url: row.get(1)?,
+                        title: row.get(2)?,
+                        image_url: web_url_or_none(image_url.as_deref()),
+                        episode_count: row.get(4)?,
+                        raw_medium: row.get(5)?,
+                    })
+                },
+            )?
             .collect::<Result<_, _>>()?;
 
         let mut tstmt = conn.prepare(&format!(
@@ -7631,27 +7810,32 @@ async fn handle_publisher_detail(
              t.duration_secs, t.track_number, t.image_url, f.image_url \
              FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
              WHERE {track_match} \
-             AND lower(f.raw_medium) = 'music' \
-             ORDER BY t.pub_date DESC LIMIT ?2"
+             AND lower(f.raw_medium) = ?3 \
+             AND {in_group} \
+             ORDER BY t.pub_date DESC LIMIT ?2",
+            in_group = db::feed_group_condition("f", 4)
         ))?;
         let tracks: Vec<PublisherTrackSummary> = tstmt
-            .query_map(params![match_arg, limit], |row| {
-                // ADR 0054 §4: a track or feed image from RSS reaches the
-                // client only when it is a web URL.
-                let image_url: Option<String> = row.get(3)?;
-                let track_image_url: Option<String> = row.get(6)?;
-                let feed_image_url: Option<String> = row.get(7)?;
-                Ok(PublisherTrackSummary {
-                    track_guid: row.get(0)?,
-                    feed_guid: row.get(1)?,
-                    title: row.get(2)?,
-                    image_url: web_url_or_none(image_url.as_deref()),
-                    duration_secs: row.get(4)?,
-                    track_number: row.get(5)?,
-                    track_image_url: web_url_or_none(track_image_url.as_deref()),
-                    feed_image_url: web_url_or_none(feed_image_url.as_deref()),
-                })
-            })?
+            .query_map(
+                params![match_arg, limit, default_medium, group.name()],
+                |row| {
+                    // ADR 0054 §4: a track or feed image from RSS reaches the
+                    // client only when it is a web URL.
+                    let image_url: Option<String> = row.get(3)?;
+                    let track_image_url: Option<String> = row.get(6)?;
+                    let feed_image_url: Option<String> = row.get(7)?;
+                    Ok(PublisherTrackSummary {
+                        track_guid: row.get(0)?,
+                        feed_guid: row.get(1)?,
+                        title: row.get(2)?,
+                        image_url: web_url_or_none(image_url.as_deref()),
+                        duration_secs: row.get(4)?,
+                        track_number: row.get(5)?,
+                        track_image_url: web_url_or_none(track_image_url.as_deref()),
+                        feed_image_url: web_url_or_none(feed_image_url.as_deref()),
+                    })
+                },
+            )?
             .collect::<Result<_, _>>()?;
 
         Ok::<_, api::ApiError>(QueryResponse {
@@ -7699,8 +7883,28 @@ impl From<db::PublisherLinkStats> for PublisherLinkStatsResponse {
     }
 }
 
+/// The counts of the music links of the publisher feeds. A publisher feed
+/// is on the music paths only in this version, so another group gives zero
+/// counts. ADR 0110 task 007 changes the rule for publisher rows.
+fn publisher_link_stats(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+) -> Result<db::PublisherLinkStats, db::DbError> {
+    if group == MediumGroup::Music {
+        db::get_publisher_link_stats(conn)
+    } else {
+        Ok(db::PublisherLinkStats {
+            listed_links: 0,
+            resolved_by_guid: 0,
+            resolved_by_feed_url: 0,
+            unresolved: 0,
+        })
+    }
+}
+
 async fn handle_publisher_link_stats(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
@@ -7709,7 +7913,7 @@ async fn handle_publisher_link_stats(
             message: format!("database reader pool error: {e}"),
             www_authenticate: None,
         })?;
-        let link_stats = db::get_publisher_link_stats(&conn)?;
+        let link_stats = publisher_link_stats(&conn, group)?;
         Ok::<_, api::ApiError>(QueryResponse {
             data: PublisherLinkStatsResponse::from(link_stats),
             pagination: Pagination {
@@ -7732,6 +7936,7 @@ async fn handle_publisher_link_stats(
 
 async fn handle_artist_tracks(
     State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
     Query(params): Query<ArtistTracksQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let artist_lower = params.artist.to_lowercase();
@@ -7761,19 +7966,29 @@ async fn handle_artist_tracks(
             })?;
             let cursor_guid = parts[1];
 
-            let mut stmt = conn.prepare(
+            // ADR 0110 Context: the read joins the feed of each track and
+            // keeps the tracks of the group of the path.
+            let mut stmt = conn.prepare(&format!(
                 "SELECT t.track_guid, t.feed_guid, t.title, t.track_artist, t.track_artist_sort, \
                  t.pub_date, t.duration_secs, COALESCE(t.image_url, f.image_url), t.track_number, \
                  COALESCE(f.title, ''), f.release_artist, t.created_at, t.image_url, \
                  f.image_url, f.release_artist_source \
-                 FROM tracks t LEFT JOIN feeds f ON f.feed_guid = t.feed_guid \
+                 FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
                  WHERE lower(t.track_artist) = ?1 \
+                   AND {} \
                    AND (t.created_at, t.track_guid) < (?2, ?3) \
                  ORDER BY t.created_at DESC, t.track_guid DESC \
                  LIMIT ?4",
-            )?;
+                db::feed_group_condition("f", 5)
+            ))?;
             stmt.query_map(
-                params![artist_lower, cursor_ts, cursor_guid, limit + 1],
+                params![
+                    artist_lower,
+                    cursor_ts,
+                    cursor_guid,
+                    limit + 1,
+                    group.name()
+                ],
                 |row| {
                     // ADR 0054 §4: a track or feed image from RSS reaches
                     // the client only when it is a web URL.
@@ -7801,17 +8016,19 @@ async fn handle_artist_tracks(
             )?
             .collect::<Result<_, _>>()?
         } else {
-            let mut stmt = conn.prepare(
+            let mut stmt = conn.prepare(&format!(
                 "SELECT t.track_guid, t.feed_guid, t.title, t.track_artist, t.track_artist_sort, \
                  t.pub_date, t.duration_secs, COALESCE(t.image_url, f.image_url), t.track_number, \
                  COALESCE(f.title, ''), f.release_artist, t.created_at, t.image_url, \
                  f.image_url, f.release_artist_source \
-                 FROM tracks t LEFT JOIN feeds f ON f.feed_guid = t.feed_guid \
+                 FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
                  WHERE lower(t.track_artist) = ?1 \
+                   AND {} \
                  ORDER BY t.created_at DESC, t.track_guid DESC \
                  LIMIT ?2",
-            )?;
-            stmt.query_map(params![artist_lower, limit + 1], |row| {
+                db::feed_group_condition("f", 3)
+            ))?;
+            stmt.query_map(params![artist_lower, limit + 1, group.name()], |row| {
                 // ADR 0054 §4: a track or feed image from RSS reaches the
                 // client only when it is a web URL.
                 let image_url: Option<String> = row.get(7)?;
@@ -7875,40 +8092,61 @@ async fn handle_artist_tracks(
 
 use axum::routing::get;
 
-pub fn query_routes() -> axum::Router<Arc<api::AppState>> {
+/// The `group` routes of ADR 0110 §6.7, with paths relative to the prefix of
+/// a group, for example `/feeds/{guid}`. [`read_routes`] nests this router
+/// once for each held group, with the group in an `Extension`. A handler of
+/// these routes reads `Extension<MediumGroup>`.
+pub fn group_routes() -> axum::Router<Arc<api::AppState>> {
     axum::Router::new()
-        .route("/v1/feeds/{guid}", get(handle_get_feed))
+        .route("/feeds/{guid}", get(handle_get_feed))
         .route(
-            "/v1/feeds/{guid}/tracks/{track_guid}",
+            "/feeds/{guid}/tracks/{track_guid}",
             get(handle_get_feed_track),
         )
+        .route("/feeds/{guid}/route-history", get(handle_get_route_history))
+        .route("/feeds/{guid}/copies", get(handle_get_feed_copies))
+        .route("/copies", get(handle_list_copy_records))
+        .route("/guid-changes", get(handle_list_guid_changes))
+        .route("/live-items", get(handle_list_live_items))
+        .route("/feeds/recent", get(handle_get_recent_feeds))
         .route(
-            "/v1/feeds/{guid}/route-history",
-            get(handle_get_route_history),
-        )
-        .route("/v1/feeds/{guid}/copies", get(handle_get_feed_copies))
-        .route("/v1/copies", get(handle_list_copy_records))
-        .route("/v1/guid-changes", get(handle_list_guid_changes))
-        .route("/v1/live-items", get(handle_list_live_items))
-        .route("/v1/feeds/recent", get(handle_get_recent_feeds))
-        .route(
-            "/v1/feeds/playlist-publishers",
+            "/feeds/playlist-publishers",
             get(handle_playlist_publishers),
         )
-        .route("/v1/feeds/by-name", get(handle_get_feeds_by_name))
-        .route("/v1/feeds/by-url", get(handle_get_feed_by_url))
-        .route("/v1/artist-names", get(handle_get_artist_names))
-        .route("/v1/tracks", get(handle_artist_tracks))
-        .route("/v1/tracks/{guid}", get(handle_get_track))
-        .route("/v1/search", get(handle_search))
-        .route("/v1/node/capabilities", get(handle_capabilities))
-        .route("/v1/peers", get(handle_get_peers))
-        .route("/v1/publishers", get(handle_publisher_search))
-        .route("/v1/publishers/{publisher}", get(handle_publisher_detail))
-        .route(
-            "/v1/publisher-links/stats",
-            get(handle_publisher_link_stats),
-        )
+        .route("/feeds/by-name", get(handle_get_feeds_by_name))
+        .route("/feeds/by-url", get(handle_get_feed_by_url))
+        .route("/artist-names", get(handle_get_artist_names))
+        .route("/tracks", get(handle_artist_tracks))
+        .route("/tracks/{guid}", get(handle_get_track))
+        .route("/search", get(handle_search))
+        .route("/node/capabilities", get(handle_capabilities))
+        .route("/publishers", get(handle_publisher_search))
+        .route("/publishers/{publisher}", get(handle_publisher_detail))
+        .route("/publisher-links/stats", get(handle_publisher_link_stats))
+}
+
+/// The `node` routes of ADR 0110 §6.7 that this module serves. They stay at
+/// `/v1/...` and have no group.
+pub fn node_routes() -> axum::Router<Arc<api::AppState>> {
+    axum::Router::new().route("/v1/peers", get(handle_get_peers))
+}
+
+/// The read routes of a node: the `node` routes, and the `group` routes
+/// nested once for each held group (ADR 0110 §6.1).
+///
+/// The music group has the prefixes `/v1` and `/music/v1`. Each other held
+/// group has `/{group}/v1`. A group that the node does not hold has no
+/// route, so its path gives 404.
+pub fn read_routes(groups: &crate::node_mediums::NodeGroups) -> axum::Router<Arc<api::AppState>> {
+    let mut router = node_routes();
+    for group in groups.held_groups() {
+        let nested = group_routes().layer(Extension(group));
+        if group == MediumGroup::Music {
+            router = router.nest("/v1", nested.clone());
+        }
+        router = router.nest(&group_path_prefix_named(group), nested);
+    }
+    router
 }
 
 // ── OpenAPI schema registration (ADR 0044) ──────────────────────────────────

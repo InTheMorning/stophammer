@@ -10,6 +10,7 @@ use std::hash::Hasher;
 use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension, params};
 use siphasher::sip::SipHasher24;
+use stophammer_parser::medium_group::MediumGroup;
 
 use crate::db::DbError;
 
@@ -96,6 +97,25 @@ pub fn populate_search_index(
     title: &str,
     description: &str,
 ) -> Result<(), DbError> {
+    populate_search_index_in_group(conn, None, entity_type, entity_id, name, title, description)
+}
+
+/// Like [`populate_search_index`], and the row holds the medium group of its
+/// entity (ADR 0110 §5.4). A `publisher` row has `None`.
+///
+/// # Errors
+///
+/// Returns [`DbError`] if the FTS5 delete or insert, or the companion-table
+/// upsert, fails.
+pub fn populate_search_index_in_group(
+    conn: &Connection,
+    group: Option<MediumGroup>,
+    entity_type: &str,
+    entity_id: &str,
+    name: &str,
+    title: &str,
+    description: &str,
+) -> Result<(), DbError> {
     let rowid = rowid_for(entity_type, entity_id);
 
     // Truncate fields to prevent FTS5 index bombs from oversized input.
@@ -147,9 +167,9 @@ pub fn populate_search_index(
     // Issue-FTS5-CONTENT — 2026-03-14
     // Keep the companion lookup table in sync with the FTS5 rowid.
     conn.execute(
-        "INSERT OR REPLACE INTO search_entities (rowid, entity_type, entity_id) \
-         VALUES (?1, ?2, ?3)",
-        params![rowid, entity_type, entity_id],
+        "INSERT OR REPLACE INTO search_entities (rowid, entity_type, entity_id, medium_group) \
+         VALUES (?1, ?2, ?3, ?4)",
+        params![rowid, entity_type, entity_id, group.map(MediumGroup::name)],
     )?;
 
     Ok(())
@@ -680,16 +700,48 @@ enum RankScope<'a> {
     FeedsAndTracksMedium(FeedMediumScope),
 }
 
-/// The feed row types that a `medium` parameter selects.
+/// The rows of one search: the row types of the scope and the medium group.
+#[derive(Clone, Copy, Debug)]
+struct RankRows<'a> {
+    scope: RankScope<'a>,
+    /// ADR 0110 §6.2: the group of the path. `None` reads each group, and only
+    /// a test and the callers with no path use it.
+    group: Option<MediumGroup>,
+}
+
+/// The condition of the group on `e.medium_group` (ADR 0110 §5.4 and §6.2).
+///
+/// A row with no group is a `publisher` row. It stays on the music paths, as
+/// before the groups. ADR 0110 §7.6 changes that rule.
+fn group_condition(group: MediumGroup, values: &mut Vec<Value>) -> String {
+    values.push(Value::Text(group.name().to_owned()));
+    let n = values.len();
+    format!("(e.medium_group = ?{n} OR (e.medium_group IS NULL AND ?{n} = 'music'))")
+}
+
+/// The feed row types that a `medium` parameter selects, in one group.
+///
+/// `main` selects the rows of the first medium of the group, as `feed` rows.
+/// `list` selects the rows of the second medium, as `playlist` rows.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct FeedMediumScope {
-    pub(crate) music: bool,
-    pub(crate) music_l: bool,
+    pub(crate) main: bool,
+    pub(crate) list: bool,
+    pub(crate) group: MediumGroup,
 }
 
 impl FeedMediumScope {
+    /// The scope of a request with no `medium`: the default medium.
+    pub(crate) fn default_of(group: MediumGroup) -> Self {
+        Self {
+            main: true,
+            list: false,
+            group,
+        }
+    }
+
     fn entity_types(self) -> &'static str {
-        match (self.music, self.music_l) {
+        match (self.main, self.list) {
             (true, true) => "('feed', 'playlist')",
             (true, false) => "('feed')",
             (false, true) => "('playlist')",
@@ -759,7 +811,7 @@ pub fn search_filtered(
         conn,
         query,
         filters,
-        scope,
+        RankRows { scope, group: None },
         limit,
         cursor_rank,
         cursor_rowid,
@@ -790,15 +842,11 @@ pub(crate) fn search_filtered_with_medium(
         None => RankScope::FeedsAndTracksMedium(medium),
         Some(other) => RankScope::One(other),
     };
-    rank_search(
-        conn,
-        query,
-        filters,
+    let rows = RankRows {
         scope,
-        limit,
-        cursor_rank,
-        cursor_rowid,
-    )
+        group: Some(medium.group),
+    };
+    rank_search(conn, query, filters, rows, limit, cursor_rank, cursor_rowid)
 }
 
 /// Searches the feed rows and the track rows with one statement, for a request
@@ -821,7 +869,10 @@ pub fn search_feeds_and_tracks(
         conn,
         query,
         filters,
-        RankScope::FeedsAndTracks,
+        RankRows {
+            scope: RankScope::FeedsAndTracks,
+            group: None,
+        },
         limit,
         cursor_rank,
         cursor_rowid,
@@ -832,11 +883,12 @@ fn rank_search(
     conn: &Connection,
     query: &str,
     filters: &SearchFilters,
-    scope: RankScope<'_>,
+    rows: RankRows<'_>,
     limit: i64,
     cursor_rank: Option<f64>,
     cursor_rowid: Option<i64>,
 ) -> Result<Vec<SearchResult>, DbError> {
+    let RankRows { scope, group } = rows;
     let safe_query = fts5_query_from_words(query);
     tracing::info!(original_query = ?query, safe_query = ?safe_query, ?scope, "search called");
     if safe_query.trim().is_empty() {
@@ -911,6 +963,11 @@ fn rank_search(
             ""
         }
     };
+
+    // ADR 0110 §6.2: a path reads only the rows of its group.
+    if let Some(group) = group {
+        where_parts.push(group_condition(group, &mut values));
+    }
 
     // ADR 0080 §2 and §3: a text filter is a condition on the index row, never
     // part of the `MATCH` above.  Each value is a bound parameter.
@@ -1010,6 +1067,19 @@ pub fn search_by_date(
 /// a `sort`. `medium` selects the feed row types of `type=feed` and of a
 /// request with no `type`.
 fn row_type_condition(
+    entity_type_filter: Option<&str>,
+    medium: Option<FeedMediumScope>,
+    values: &mut Vec<Value>,
+) -> String {
+    let types = row_types(entity_type_filter, medium, values);
+    match medium {
+        // ADR 0110 §6.2: a path reads only the rows of its group.
+        Some(scope) => format!("{types} AND {}", group_condition(scope.group, values)),
+        None => types,
+    }
+}
+
+fn row_types(
     entity_type_filter: Option<&str>,
     medium: Option<FeedMediumScope>,
     values: &mut Vec<Value>,

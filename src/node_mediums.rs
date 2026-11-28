@@ -135,10 +135,41 @@ impl NodeGroups {
         result
     }
 
+    /// Builds the held group set of a community node from the stored set of
+    /// its primary (ADR 0110 section 2.4). The node has no ingest, so it
+    /// builds no chain. An empty set gives the default: `music` only.
+    #[must_use]
+    pub fn from_stored(stored: &[NodeMedium]) -> Self {
+        if stored.is_empty() {
+            return Self::default();
+        }
+        // A stored name that this build does not know is not a held group.
+        let known: Vec<(MediumGroup, Admission)> = stored
+            .iter()
+            .filter_map(|item| {
+                MediumGroup::from_name(&item.group).map(|group| (group, item.admission.clone()))
+            })
+            .collect();
+        Self {
+            held: known.iter().map(|(group, _)| *group).collect(),
+            admissions: known.into_iter().collect(),
+            ..Self::default()
+        }
+    }
+
     /// Returns whether the node holds `group`.
     #[must_use]
     pub fn holds(&self, group: MediumGroup) -> bool {
         self.held.contains(&group)
+    }
+
+    /// Returns each held group, in the fixed order of [`MediumGroup::ALL`].
+    #[must_use]
+    pub fn held_groups(&self) -> Vec<MediumGroup> {
+        MediumGroup::ALL
+            .into_iter()
+            .filter(|group| self.held.contains(group))
+            .collect()
     }
 
     /// Returns the chain for `group`.

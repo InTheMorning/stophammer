@@ -256,7 +256,11 @@ async fn run_primary(
 // ── Community mode ───────────────────────────────────────────────────────────
 
 /// Reads the groups of the primary and stores them (ADR 0110 section 2.3).
-async fn read_primary_mediums(primary_url: &str, db: &db_pool::DbPool) -> Result<(), StartupError> {
+/// Returns the set, which the read paths of the node follow (section 2.4).
+async fn read_primary_mediums(
+    primary_url: &str,
+    db: &db_pool::DbPool,
+) -> Result<Vec<stophammer_parser::medium_group::NodeMedium>, StartupError> {
     let client = reqwest::Client::builder()
         .user_agent(stophammer::USER_AGENT)
         .timeout(std::time::Duration::from_secs(5))
@@ -266,7 +270,7 @@ async fn read_primary_mediums(primary_url: &str, db: &db_pool::DbPool) -> Result
         .await
         .map_err(startup_error)?;
     tracing::info!(?mediums, "medium groups of the primary");
-    Ok(())
+    Ok(mediums)
 }
 
 #[expect(clippy::too_many_lines, reason = "AppState now includes the group set")]
@@ -336,7 +340,7 @@ async fn run_community(
 
     // ADR 0110 section 2.3: read the groups of the primary before the first
     // apply. This read does not depend on PRIMARY_PUBKEY.
-    read_primary_mediums(&primary_url, &db).await?;
+    let primary_mediums = read_primary_mediums(&primary_url, &db).await?;
 
     // Issue-SSE-PUBLISH — 2026-03-14: share a single SSE registry between the
     // readonly router and the community push handler so pushed events are
@@ -399,7 +403,7 @@ async fn run_community(
         artist_name_cache: query::ArtistNameCache::default(),
         #[cfg(feature = "test-util")]
         skip_ssrf_validation: false,
-        groups: std::sync::Arc::default(),
+        groups: std::sync::Arc::new(node_mediums::NodeGroups::from_stored(&primary_mediums)),
     });
 
     let router = api::build_readonly_router(readonly_state)

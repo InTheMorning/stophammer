@@ -2006,6 +2006,96 @@ fn build_cors_layer() -> CorsLayer {
     .max_age(Duration::from_secs(CORS_MAX_AGE_SECS))
 }
 
+// ── Route classes ─────────────────────────────────────────────────────────────
+
+/// The class of a route (ADR 0110 §6.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RouteClass {
+    /// A read of the rows of one group. [`query::read_routes`] serves it at
+    /// the prefix of each held group.
+    Group,
+    /// A route of the node: it has no group.
+    Node,
+    /// A route that changes the node, or that reads its state for the
+    /// operator. It stays at `/v1/...` and has no group in its path.
+    Operator,
+}
+
+/// The class of each route of the primary router and of the community
+/// router: `(method, path, class)`. A `group` path has the prefix `/v1`.
+///
+/// `tests/adr0110_read_paths_tests.rs` compares this table with the router
+/// functions in the source.
+pub const ROUTE_CLASSES: &[(&str, &str, RouteClass)] = &[
+    ("GET", "/v1/feeds/{guid}", RouteClass::Group),
+    (
+        "GET",
+        "/v1/feeds/{guid}/tracks/{track_guid}",
+        RouteClass::Group,
+    ),
+    ("GET", "/v1/feeds/{guid}/route-history", RouteClass::Group),
+    ("GET", "/v1/feeds/{guid}/copies", RouteClass::Group),
+    ("GET", "/v1/copies", RouteClass::Group),
+    ("GET", "/v1/guid-changes", RouteClass::Group),
+    ("GET", "/v1/live-items", RouteClass::Group),
+    ("GET", "/v1/feeds/recent", RouteClass::Group),
+    ("GET", "/v1/feeds/playlist-publishers", RouteClass::Group),
+    ("GET", "/v1/feeds/by-name", RouteClass::Group),
+    ("GET", "/v1/feeds/by-url", RouteClass::Group),
+    ("GET", "/v1/artist-names", RouteClass::Group),
+    ("GET", "/v1/tracks", RouteClass::Group),
+    ("GET", "/v1/tracks/{guid}", RouteClass::Group),
+    ("GET", "/v1/search", RouteClass::Group),
+    ("GET", "/v1/node/capabilities", RouteClass::Group),
+    ("GET", "/v1/publishers", RouteClass::Group),
+    ("GET", "/v1/publishers/{publisher}", RouteClass::Group),
+    ("GET", "/v1/publisher-links/stats", RouteClass::Group),
+    ("GET", "/v1/peers", RouteClass::Node),
+    ("GET", "/node/info", RouteClass::Node),
+    ("GET", "/health", RouteClass::Node),
+    ("GET", "/api", RouteClass::Node),
+    ("GET", "/api.html", RouteClass::Node),
+    ("GET", "/openapi.json", RouteClass::Node),
+    ("GET", "/sync/events", RouteClass::Node),
+    ("GET", "/sync/peers", RouteClass::Node),
+    ("POST", "/sync/reconcile", RouteClass::Operator),
+    ("POST", "/sync/register", RouteClass::Operator),
+    ("POST", "/sync/push", RouteClass::Operator),
+    ("POST", "/ingest/feed", RouteClass::Operator),
+    ("PUT", "/ingest/admission/{group}", RouteClass::Operator),
+    ("DELETE", "/v1/feeds/{guid}", RouteClass::Operator),
+    ("PATCH", "/v1/feeds/{guid}", RouteClass::Operator),
+    (
+        "PATCH",
+        "/v1/feeds/{guid}/tracks/{track_guid}",
+        RouteClass::Operator,
+    ),
+    (
+        "DELETE",
+        "/v1/feeds/{guid}/tracks/{track_guid}",
+        RouteClass::Operator,
+    ),
+    ("PATCH", "/v1/tracks/{guid}", RouteClass::Operator),
+    (
+        "POST",
+        "/v1/feeds/{guid}/copies/resolve",
+        RouteClass::Operator,
+    ),
+    ("GET", "/v1/blocks", RouteClass::Operator),
+    ("POST", "/v1/blocks", RouteClass::Operator),
+    ("DELETE", "/v1/blocks/{block_id}", RouteClass::Operator),
+    (
+        "DELETE",
+        "/v1/retired-source-holds/{guid}",
+        RouteClass::Operator,
+    ),
+    (
+        "GET",
+        "/v1/admission/{group}/unlisted",
+        RouteClass::Operator,
+    ),
+];
+
 // ── Router ────────────────────────────────────────────────────────────────────
 
 /// Builds the full read-write router used by the primary node.
@@ -2058,7 +2148,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
             delete(handle_delete_retired_source_hold),
         )
         .route("/health", get(|| async { "ok" }))
-        .merge(query::query_routes())
+        .merge(query::read_routes(&state.groups))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(build_cors_layer())
         .with_state(state)
@@ -2084,7 +2174,7 @@ pub fn build_readonly_router(state: Arc<AppState>) -> Router {
         .route("/sync/peers", get(handle_sync_peers))
         .route("/node/info", get(handle_node_info))
         .route("/health", get(|| async { "ok" }))
-        .merge(query::query_routes())
+        .merge(query::read_routes(&state.groups))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(build_cors_layer())
         .with_state(state)

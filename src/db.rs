@@ -299,6 +299,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0068_medium_groups.sql"),
     // Migration 69: the admission list of each group (ADR 0110 §3.4).
     include_str!("../migrations/0069_medium_admission_urls.sql"),
+    // Migration 70: the medium group of each feed row and track row of the
+    // search index (ADR 0110 §5.4).
+    include_str!("../migrations/0070_search_entities_medium_group.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -1019,7 +1022,10 @@ fn ensure_search_index_track_identity(conn: &mut Connection) -> Result<(), DbErr
     Ok(())
 }
 
-/// Adds missing `publisher` and `playlist` search-entity rows.
+/// Adds missing `publisher`, `playlist` and podcast `feed` search-entity rows.
+///
+/// ADR 0110 §5.4: a node that held a podcast feed before the group rows
+/// existed has no `feed` row for it. This repair adds those rows.
 ///
 /// ADR 0071 §5 and ADR 0094 §1a: the index holds a publisher feed and a
 /// `musicL` feed each as its own entity type. A node that opened before these
@@ -1036,9 +1042,15 @@ fn ensure_search_index_feed_row_types(conn: &mut Connection) -> Result<(), DbErr
              ) \
              UNION ALL \
              SELECT f.feed_guid FROM feeds f \
-             WHERE lower(f.raw_medium) = 'musicl' AND NOT EXISTS ( \
+             WHERE lower(f.raw_medium) IN ('musicl', 'podcastl') AND NOT EXISTS ( \
                  SELECT 1 FROM search_entities e \
                  WHERE e.entity_type = 'playlist' AND e.entity_id = f.feed_guid \
+             ) \
+             UNION ALL \
+             SELECT f.feed_guid FROM feeds f \
+             WHERE lower(f.raw_medium) = 'podcast' AND NOT EXISTS ( \
+                 SELECT 1 FROM search_entities e \
+                 WHERE e.entity_type = 'feed' AND e.entity_id = f.feed_guid \
              )",
         )?
         .query_map([], |row| row.get(0))?
@@ -1145,6 +1157,54 @@ fn ensure_track_title_sort_filled(conn: &mut Connection) -> Result<(), DbError> 
         "db: filled tracks.title_sort from title"
     );
     Ok(())
+}
+
+/// The SQL condition that a feed row is in a group (ADR 0110 §6.2).
+///
+/// `alias` is the name of the `feeds` table in the statement, and `param` is the
+/// number of the bound parameter that holds `group.name()`. A feed with no group is
+/// a publisher feed. It stays on the music paths, as before the groups, and
+/// it is in no other path until ADR 0110 §7.6 changes that.
+#[must_use]
+pub fn feed_group_condition(alias: &str, param: usize) -> String {
+    format!(
+        "({alias}.medium_group = ?{param} OR ({alias}.medium_group IS NULL AND ?{param} = 'music'))"
+    )
+}
+
+/// Returns whether the feed `feed_guid` is held and is in `group`.
+///
+/// # Errors
+///
+/// Returns [`DbError`] if the query fails.
+pub fn feed_in_group(
+    conn: &Connection,
+    group: stophammer_parser::medium_group::MediumGroup,
+    feed_guid: &str,
+) -> Result<bool, DbError> {
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM feeds WHERE feed_guid = ?1 AND {})",
+        feed_group_condition("feeds", 2)
+    );
+    Ok(conn.query_row(&sql, params![feed_guid, group.name()], |row| row.get(0))?)
+}
+
+/// Returns whether the node holds the feed `feed_guid` in a group other than
+/// `group` (ADR 0110 §6.2). A feed that the node does not hold gives `false`.
+///
+/// # Errors
+///
+/// Returns [`DbError`] if the query fails.
+pub fn feed_in_other_group(
+    conn: &Connection,
+    group: stophammer_parser::medium_group::MediumGroup,
+    feed_guid: &str,
+) -> Result<bool, DbError> {
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM feeds WHERE feed_guid = ?1 AND NOT {})",
+        feed_group_condition("feeds", 2)
+    );
+    Ok(conn.query_row(&sql, params![feed_guid, group.name()], |row| row.get(0))?)
 }
 
 /// Gives the medium group name that `raw_medium` selects, or `None`.
@@ -1751,22 +1811,32 @@ pub fn sync_source_read_models_for_feed(conn: &Connection, feed_guid: &str) -> R
         return Ok(());
     };
 
-    let is_music = crate::medium::is_music(feed.raw_medium.as_deref());
+    // ADR 0110 §5.4: a feed and a track of a group hold the group in their
+    // search rows. The first medium of the group gives the `feed` row and the
+    // track rows. The second medium gives the `playlist` row. A publisher feed
+    // gives the `publisher` row, with no group.
+    let group = match stophammer_parser::medium_group::classify(feed.raw_medium.as_deref()) {
+        stophammer_parser::medium_group::MediumClass::Group(group) => Some(group),
+        _ => None,
+    };
+    let medium = feed.raw_medium.as_deref().unwrap_or_default().trim();
+    let is_main_medium = group.is_some_and(|g| medium.eq_ignore_ascii_case(g.mediums()[0]));
+    let is_playlist_feed = group.is_some_and(|g| medium.eq_ignore_ascii_case(g.mediums()[1]));
     let is_publisher_feed = crate::medium::is_publisher(feed.raw_medium.as_deref());
-    let is_playlist_feed = crate::medium::is_musicl(feed.raw_medium.as_deref());
 
     // ADR 0071 §5 and ADR 0094 §1a: a feed holds at most one feed row type.
     // A change of `raw_medium` removes the row type that the feed left and
     // writes the row type that it entered. A feed with no `raw_medium` or an
     // unknown value holds no row.
     for (entity_type, keep) in [
-        ("feed", is_music),
+        ("feed", is_main_medium),
         ("publisher", is_publisher_feed),
         ("playlist", is_playlist_feed),
     ] {
         if keep {
-            crate::search::populate_search_index(
+            crate::search::populate_search_index_in_group(
                 conn,
+                group,
                 entity_type,
                 &feed.feed_guid,
                 feed.release_artist.as_deref().unwrap_or(""),
@@ -1782,9 +1852,10 @@ pub fn sync_source_read_models_for_feed(conn: &Connection, feed_guid: &str) -> R
     crate::quality::store_quality(conn, "feed", &feed.feed_guid, feed_score)?;
 
     for track in get_tracks_for_feed(conn, feed_guid)? {
-        if is_music {
-            crate::search::populate_search_index(
+        if is_main_medium {
+            crate::search::populate_search_index_in_group(
                 conn,
+                group,
                 "track",
                 &canonical_track_entity_id(&track.feed_guid, &track.track_guid),
                 track.track_artist.as_deref().unwrap_or(""),
@@ -2310,19 +2381,22 @@ pub fn get_live_events_for_feed(
 /// orders and indexes this read; no migration adds an index for it.
 pub fn get_live_events_after_cursor(
     conn: &Connection,
+    group: stophammer_parser::medium_group::MediumGroup,
     cursor: Option<(&str, &str)>,
 ) -> Result<Vec<LiveEvent>, DbError> {
     let mut events = Vec::new();
+    // ADR 0110 §6.2: a live item is in the group of its feed.
+    let in_group = feed_group_condition("f", 3);
     if let Some((feed_guid, live_item_guid)) = cursor {
-        let mut stmt = conn.prepare(
+        let mut stmt = conn.prepare(&format!(
             "SELECT le.live_item_guid, le.feed_guid, le.title, le.content_link, le.status, \
              le.scheduled_start, le.scheduled_end, le.created_at, le.updated_at, \
              le.live_value_uri, le.live_value_protocol \
              FROM live_events le JOIN feeds f ON f.feed_guid = le.feed_guid \
-             WHERE (le.feed_guid, le.live_item_guid) > (?1, ?2) \
-             ORDER BY le.feed_guid, le.live_item_guid",
-        )?;
-        let rows = stmt.query_map(params![feed_guid, live_item_guid], |row| {
+             WHERE (le.feed_guid, le.live_item_guid) > (?1, ?2) AND {in_group} \
+             ORDER BY le.feed_guid, le.live_item_guid"
+        ))?;
+        let rows = stmt.query_map(params![feed_guid, live_item_guid, group.name()], |row| {
             Ok(LiveEvent {
                 live_item_guid: row.get(0)?,
                 feed_guid: row.get(1)?,
@@ -2341,14 +2415,16 @@ pub fn get_live_events_after_cursor(
             events.push(row?);
         }
     } else {
-        let mut stmt = conn.prepare(
+        let in_group = feed_group_condition("f", 1);
+        let mut stmt = conn.prepare(&format!(
             "SELECT le.live_item_guid, le.feed_guid, le.title, le.content_link, le.status, \
              le.scheduled_start, le.scheduled_end, le.created_at, le.updated_at, \
              le.live_value_uri, le.live_value_protocol \
              FROM live_events le JOIN feeds f ON f.feed_guid = le.feed_guid \
-             ORDER BY le.feed_guid, le.live_item_guid",
-        )?;
-        let rows = stmt.query_map([], |row| {
+             WHERE {in_group} \
+             ORDER BY le.feed_guid, le.live_item_guid"
+        ))?;
+        let rows = stmt.query_map(params![group.name()], |row| {
             Ok(LiveEvent {
                 live_item_guid: row.get(0)?,
                 feed_guid: row.get(1)?,

@@ -210,8 +210,14 @@ async fn each_case_table_row_gives_flags_that_agree_with_the_views() {
     let conn = db.lock().expect("lock db");
     // view=all gives every row, with its flags computed at the same `now`
     // the view membership checks use.
-    let page = stophammer::query::list_live_items(&conn, &view_query("all"), NOW, &[])
-        .expect("list_live_items");
+    let page = stophammer::query::list_live_items(
+        &conn,
+        stophammer_parser::medium_group::MediumGroup::Music,
+        &view_query("all"),
+        NOW,
+        &[],
+    )
+    .expect("list_live_items");
     let flags = flag_rows(&page);
 
     // (guid, in_now, in_upcoming) — mirrors the case table of
@@ -278,8 +284,14 @@ async fn a_live_row_with_no_relay_two_hours_past_its_end_is_in_neither_view() {
     .await;
 
     let conn = db.lock().expect("lock db");
-    let page = stophammer::query::list_live_items(&conn, &view_query("all"), NOW, &[])
-        .expect("list_live_items");
+    let page = stophammer::query::list_live_items(
+        &conn,
+        stophammer_parser::medium_group::MediumGroup::Music,
+        &view_query("all"),
+        NOW,
+        &[],
+    )
+    .expect("list_live_items");
     let row = serde_json::to_value(&page.data).expect("serialize page data")[0].clone();
 
     assert_eq!(

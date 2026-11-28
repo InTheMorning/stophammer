@@ -218,6 +218,7 @@ async fn default_view_gives_the_now_rows_only() {
     let conn = db.lock().expect("lock db");
     let page = stophammer::query::list_live_items(
         &conn,
+        stophammer_parser::medium_group::MediumGroup::Music,
         &stophammer::query::LiveItemsQuery::default(),
         NOW,
         &[],
@@ -272,14 +273,34 @@ async fn each_case_table_row_is_in_the_expected_view_and_not_the_others() {
 
     let conn = db.lock().expect("lock db");
     let now_guids = guid_set(
-        &stophammer::query::list_live_items(&conn, &view_query("now"), NOW, &[]).expect("now view"),
+        &stophammer::query::list_live_items(
+            &conn,
+            stophammer_parser::medium_group::MediumGroup::Music,
+            &view_query("now"),
+            NOW,
+            &[],
+        )
+        .expect("now view"),
     );
     let upcoming_guids = guid_set(
-        &stophammer::query::list_live_items(&conn, &view_query("upcoming"), NOW, &[])
-            .expect("upcoming view"),
+        &stophammer::query::list_live_items(
+            &conn,
+            stophammer_parser::medium_group::MediumGroup::Music,
+            &view_query("upcoming"),
+            NOW,
+            &[],
+        )
+        .expect("upcoming view"),
     );
     let all_guids = guid_set(
-        &stophammer::query::list_live_items(&conn, &view_query("all"), NOW, &[]).expect("all view"),
+        &stophammer::query::list_live_items(
+            &conn,
+            stophammer_parser::medium_group::MediumGroup::Music,
+            &view_query("all"),
+            NOW,
+            &[],
+        )
+        .expect("all view"),
     );
 
     // (guid, in_now, in_upcoming)
