@@ -249,6 +249,13 @@ fn each_example_is_unchanged() {
                 {
                     fields.remove("version");
                 }
+                // ADR 0110 §8.3 adds the held groups to this response. The
+                // frozen snapshot predates the additive field.
+                if route == "get /v1/node/capabilities"
+                    && let Some(fields) = example.as_object_mut()
+                {
+                    fields.remove("medium_groups");
+                }
                 example
             });
             let now = now.as_ref();

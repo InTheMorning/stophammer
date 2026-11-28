@@ -68,23 +68,51 @@ const PODCAST_LIST: Fixture = Fixture {
     title: "Crossname Podlist",
     item: None,
 };
+const PUBLISHER: Fixture = Fixture {
+    guid: "10000000-0000-4000-8000-000000000005",
+    url: "https://publisher.example.test/artist.xml",
+    medium: "publisher",
+    title: "Crossname Publisher",
+    item: None,
+};
+const PUBLISHER_TWO: Fixture = Fixture {
+    guid: "10000000-0000-4000-8000-000000000006",
+    url: "https://publisher.example.test/artist-two.xml",
+    medium: "publisher",
+    title: "Crossname Publisher Two",
+    item: None,
+};
 
 const MUSIC_FEEDS: [&Fixture; 2] = [&MUSIC, &MUSIC_LIST];
 const PODCAST_FEEDS: [&Fixture; 2] = [&PODCAST, &PODCAST_LIST];
 
 fn state(vars: &[(&str, &str)]) -> Arc<api::AppState> {
+    state_with_db(vars, common::test_db_arc())
+}
+
+fn state_with_db(
+    vars: &[(&str, &str)],
+    db: Arc<std::sync::Mutex<rusqlite::Connection>>,
+) -> Arc<api::AppState> {
     let vars: HashMap<String, String> = vars
         .iter()
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
         .collect();
     let settings = NodeMediums::from_vars(&vars).expect("valid group settings");
+    state_with_groups(db, NodeGroups::from_settings(&settings, TOKEN))
+}
+
+fn state_with_groups(
+    db: Arc<std::sync::Mutex<rusqlite::Connection>>,
+    groups: NodeGroups,
+) -> Arc<api::AppState> {
     let signer = Arc::new(common::temp_signer("adr0110-read-paths-signer"));
     let spec = verify::ChainSpec::parse_checked(verify::ChainSpec::DEFAULT)
         .expect("default music chain is valid");
     Arc::new(api::AppState {
-        db: stophammer::db_pool::DbPool::from_writer_only(common::test_db_arc()),
+        db: stophammer::db_pool::DbPool::from_writer_only(db),
         chain: Arc::new(verify::build_chain(&spec, TOKEN.into())),
-        groups: Arc::new(NodeGroups::from_settings(&settings, TOKEN)),
+        groups: Arc::new(groups),
         signer: Arc::clone(&signer),
         node_pubkey_hex: signer.pubkey_hex().to_string(),
         admin_token: "admin".into(),
@@ -204,6 +232,26 @@ async fn ingest_as(state: &Arc<api::AppState>, fixture: &Fixture, medium: &str) 
         "ingest of {} must be accepted: {answer}",
         fixture.guid
     );
+}
+
+async fn call_readonly(state: &Arc<api::AppState>, uri: &str) -> (StatusCode, Value, String) {
+    let response = api::build_readonly_router(Arc::clone(state))
+        .oneshot(Request::get(uri).body(Body::empty()).expect("request"))
+        .await
+        .expect("response");
+    let status = response.status();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("read body")
+        .to_bytes();
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        text,
+    )
 }
 
 /// Adds a copy row for a feed, as a mirror at another URL would.
@@ -612,6 +660,179 @@ async fn a_medium_change_moves_the_rows_to_the_other_path() {
     }
 }
 
+#[tokio::test]
+async fn node_routes_give_the_groups_and_the_publisher_feeds() {
+    let state = two_group_state();
+    let mut music = payload(&MUSIC, "music", "music-names-publisher");
+    music["feed_data"]["remote_items"] = json!([{
+        "position": 0,
+        "medium": "publisher",
+        "remote_feed_guid": PUBLISHER.guid,
+        "remote_feed_url": PUBLISHER.url
+    }, {
+        "position": 1,
+        "medium": "publisher",
+        "remote_feed_guid": PUBLISHER_TWO.guid,
+        "remote_feed_url": PUBLISHER_TWO.url
+    }]);
+    let (status, answer, _) = call(&state, Method::POST, "/ingest/feed", Some(&music)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["accepted"], true, "{answer}");
+    ingest(&state, &PUBLISHER).await;
+    ingest(&state, &PUBLISHER_TWO).await;
+
+    for (uri, expected_groups) in [
+        ("/v1/node/capabilities", json!(["music", "podcast"])),
+        ("/music/v1/node/capabilities", json!(["music", "podcast"])),
+        ("/podcast/v1/node/capabilities", json!(["music", "podcast"])),
+    ] {
+        let (status, body, _) = get(&state, uri).await;
+        assert_eq!(status, StatusCode::OK, "{uri}");
+        assert_eq!(body["medium_groups"], expected_groups, "{uri}: {body}");
+    }
+
+    for readonly in [false, true] {
+        let (status, body, text) = if readonly {
+            call_readonly(&state, "/node/publisher-feeds").await
+        } else {
+            get(&state, "/node/publisher-feeds").await
+        };
+        assert_eq!(status, StatusCode::OK, "{text}");
+        let rows = body["data"].as_array().expect("publisher rows");
+        assert_eq!(rows.len(), 2, "{body}");
+        assert!(
+            rows.iter().any(|row| {
+                row["feed_guid"] == PUBLISHER.guid && row["feed_url"] == PUBLISHER.url
+            })
+        );
+        assert!(rows.iter().any(|row| {
+            row["feed_guid"] == PUBLISHER_TWO.guid && row["feed_url"] == PUBLISHER_TWO.url
+        }));
+        for row in rows {
+            assert!(row["updated_at"].as_i64().is_some(), "{body}");
+            let keys: BTreeSet<_> = row
+                .as_object()
+                .expect("publisher row")
+                .keys()
+                .map(String::as_str)
+                .collect();
+            assert_eq!(
+                keys,
+                BTreeSet::from(["feed_guid", "feed_url", "updated_at"])
+            );
+        }
+    }
+
+    let (_, first, _) = get(&state, "/node/publisher-feeds?limit=1").await;
+    assert_eq!(first["data"].as_array().expect("page").len(), 1);
+    assert_eq!(first["pagination"]["has_more"], true);
+    let cursor = first["pagination"]["cursor"].as_str().expect("cursor");
+    let (_, next, _) = get(
+        &state,
+        &format!("/node/publisher-feeds?limit=1&cursor={cursor}"),
+    )
+    .await;
+    assert_eq!(next["data"].as_array().expect("next page").len(), 1);
+    assert_eq!(next["pagination"]["has_more"], false);
+}
+
+fn feed_upsert_event(
+    feed_guid: &str,
+    raw_medium: &str,
+    state: &api::AppState,
+) -> stophammer::event::Event {
+    use stophammer::event::{Event, EventPayload, EventType, FeedUpsertedPayload};
+    let feed = stophammer::model::Feed {
+        feed_guid: feed_guid.to_owned(),
+        feed_url: format!("https://community.example.test/{feed_guid}.xml"),
+        title: "Community podcast".into(),
+        title_lower: "community podcast".into(),
+        description: None,
+        image_url: None,
+        publisher: None,
+        language: None,
+        explicit: false,
+        itunes_type: None,
+        release_artist: None,
+        release_artist_sort: None,
+        release_date: None,
+        release_kind: None,
+        episode_count: 0,
+        newest_item_at: None,
+        oldest_item_at: None,
+        created_at: 1_700_000_000,
+        updated_at: 1_700_000_000,
+        raw_medium: Some(raw_medium.to_owned()),
+        last_build_date: None,
+        release_artist_source: None,
+    };
+    let payload_json = serde_json::to_string(&FeedUpsertedPayload { feed, reason: None })
+        .expect("serialize feed event");
+    let (signed_by, signature) = state.signer.sign_event(
+        "event-adr0110-community-podcast",
+        &EventType::FeedUpserted,
+        &payload_json,
+        feed_guid,
+        1_700_000_000,
+        1,
+    );
+    Event {
+        event_id: "event-adr0110-community-podcast".into(),
+        event_type: EventType::FeedUpserted,
+        payload: EventPayload::FeedUpserted(
+            serde_json::from_str(&payload_json).expect("decode feed event"),
+        ),
+        payload_json,
+        subject_guid: feed_guid.into(),
+        signed_by,
+        signature,
+        seq: 1,
+        created_at: 1_700_000_000,
+        warnings: vec![],
+    }
+}
+
+#[tokio::test]
+async fn a_community_node_serves_a_new_group_after_a_restart() {
+    use stophammer_parser::medium_group::{Admission, NodeMedium};
+
+    let db = common::test_db_arc();
+    let community = state_with_db(&[], Arc::clone(&db));
+    let music_only = vec![NodeMedium {
+        group: "music".into(),
+        admission: Admission::Open,
+    }];
+    let both_groups = vec![
+        NodeMedium {
+            group: "music".into(),
+            admission: Admission::Open,
+        },
+        NodeMedium {
+            group: "podcast".into(),
+            admission: Admission::Open,
+        },
+    ];
+    {
+        let mut writer = community.db.writer().lock().expect("lock database");
+        stophammer::node_mediums::store(&mut writer, &music_only).expect("store old groups");
+        stophammer::node_mediums::store(&mut writer, &both_groups).expect("primary adds podcast");
+    }
+    let event = feed_upsert_event("community-podcast-feed", "podcast", &community);
+    stophammer::apply::apply_single_event(&community.db, &event).expect("apply podcast event");
+
+    let (status, _, _) = call_readonly(&community, "/podcast/v1/feeds/recent").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let stored = {
+        let conn = community.db.reader().expect("read stored groups");
+        stophammer::node_mediums::read_stored(&conn).expect("read groups")
+    };
+    let restarted = state_with_groups(Arc::clone(&db), NodeGroups::from_stored(&stored));
+    let (status, body, text) = call_readonly(&restarted, "/podcast/v1/feeds/recent").await;
+    assert_eq!(status, StatusCode::OK, "{text}");
+    assert_eq!(body["data"][0]["feed_guid"], "community-podcast-feed");
+}
+
 // ── The route class table ────────────────────────────────────────────────────
 
 fn class_of(method: &str, path: &str) -> Option<RouteClass> {
@@ -680,5 +901,28 @@ fn each_route_has_a_class() {
             Some(RouteClass::Operator),
             "ADR 0110 §6.7: {method} {path} of the community push router is an operator route."
         );
+    }
+}
+
+#[test]
+fn openapi_lists_each_group_path() {
+    for document in [
+        serde_json::to_value(stophammer::openapi::primary_document()).expect("primary document"),
+        serde_json::to_value(stophammer::openapi::readonly_document()).expect("readonly document"),
+    ] {
+        for (method, path, class) in ROUTE_CLASSES {
+            if *class != RouteClass::Group {
+                continue;
+            }
+            for prefix in ["/music", "/podcast"] {
+                let group_path = path.replacen("/v1", &format!("{prefix}/v1"), 1);
+                assert!(
+                    document["paths"][&group_path]
+                        .get(method.to_ascii_lowercase())
+                        .is_some(),
+                    "ADR 0110 §6.7: {method} {group_path} is missing from the OpenAPI document"
+                );
+            }
+        }
     }
 }

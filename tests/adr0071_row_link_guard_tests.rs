@@ -253,7 +253,14 @@ fn query_source() -> String {
 fn assert_includes_declared(document: &Value, name: &str) {
     let declared = declared_includes(document);
     for (path, names) in &declared {
-        let Some((_, _, expected)) = INCLUDE_ROUTES.iter().find(|(p, _, _)| p == path) else {
+        let canonical_path = path
+            .strip_prefix("/music")
+            .or_else(|| path.strip_prefix("/podcast"))
+            .unwrap_or(path);
+        let Some((_, _, expected)) = INCLUDE_ROUTES
+            .iter()
+            .find(|(expected_path, _, _)| *expected_path == canonical_path)
+        else {
             panic!(
                 "ADR 0071 §1c: the {name} document declares `include` on {path}, but no code \
                  reads it. Remove the parameter, or add the route to INCLUDE_ROUTES in this test."

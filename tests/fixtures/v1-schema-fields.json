@@ -67,6 +67,7 @@
       "capabilities",
       "entity_types",
       "include_params",
+      "medium_groups",
       "node_pubkey",
       "search_filters"
     ]
@@ -407,6 +408,9 @@
       "publisher_text",
       "tracks"
     ]
+  },
+  "PublisherFeedSourceResponse": {
+    "properties": ["feed_guid", "feed_url", "updated_at"]
   },
   "PublisherFeedSummary": {
     "properties": [

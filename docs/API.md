@@ -22,6 +22,9 @@ surface.
 
 ## 1. Health & Info
 
+The `/v1` paths serve the `music` group. The `/music/v1` paths give the same
+answers. Each other held group uses `/{group}/v1`.
+
 ### GET /health
 
 Liveness probe. Returns plain text `ok`.
@@ -56,6 +59,34 @@ Returns this node's ed25519 public key, git revision, and assembly time.
 | `git_revision` | string \| null | Short git commit hash, with `-dirty` suffix if the working tree has changes. Null if the node was not assembled by `deploy.sh`. |
 | `built_at` | string \| null | ISO-8601 UTC timestamp of assembly. Null if the node was not assembled by `deploy.sh`. |
 | `mediums` | array | The medium groups of the node, in the sequence of `NODE_MEDIUMS` ([ADR 0110](adr/0110-a-node-holds-a-set-of-medium-groups.md) section 8.1). Each entry has `group` and `admission` (`open` or `list`). A community node gives the groups of its primary. A reader takes an absent field as `music` with `open`. |
+
+| Code | Meaning |
+|------|---------|
+| 200  | Success |
+
+---
+
+### GET /node/publisher-feeds
+
+Lists held publisher feeds with no group or item data. The node gives the feed
+GUID, source URL and last change time. The path uses the cursor, limit and
+`reverse` parameters of `GET /v1/feeds/recent`.
+
+**Response (`200 OK`):**
+
+```json
+{
+  "data": [
+    {
+      "feed_guid": "publisher-feed-guid",
+      "feed_url": "https://example.com/publisher.xml",
+      "updated_at": 1710288000
+    }
+  ],
+  "pagination": { "cursor": null, "has_more": false },
+  "meta": { "api_version": "v1", "node_pubkey": "hex-pubkey" }
+}
+```
 
 | Code | Meaning |
 |------|---------|
@@ -2549,6 +2580,7 @@ index (ADR 0071 section 5).
 {
   "api_version": "v1",
   "node_pubkey": "hex-pubkey",
+  "medium_groups": ["music", "podcast"],
   "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "search_medium"],
   "entity_types": ["feed", "track", "publisher"],
   "include_params": {

@@ -2052,6 +2052,7 @@ pub const ROUTE_CLASSES: &[(&str, &str, RouteClass)] = &[
     ("GET", "/v1/publisher-links/stats", RouteClass::Group),
     ("GET", "/v1/peers", RouteClass::Node),
     ("GET", "/node/info", RouteClass::Node),
+    ("GET", "/node/publisher-feeds", RouteClass::Node),
     ("GET", "/health", RouteClass::Node),
     ("GET", "/api", RouteClass::Node),
     ("GET", "/api.html", RouteClass::Node),

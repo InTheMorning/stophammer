@@ -47,6 +47,20 @@ fn document(mode: DocMode) -> utoipa::openapi::OpenApi {
         "/v1/feeds/{guid}/tracks/{track_guid}".into(),
         feed_track_item,
     );
+    for (_, path, class) in api::ROUTE_CLASSES {
+        if *class != api::RouteClass::Group {
+            continue;
+        }
+        let Some(item) = doc.paths.paths.get(*path).cloned() else {
+            continue;
+        };
+        for group in stophammer_parser::medium_group::MediumGroup::ALL {
+            // ADR 0110 §6.1: `/v1` stays for `music`, and each group also has
+            // the path `/{group}/v1`.
+            let group_path = path.replacen("/v1", &format!("/{}/v1", group.name()), 1);
+            doc.paths.paths.insert(group_path, item.clone());
+        }
+    }
     doc
 }
 
@@ -660,8 +674,40 @@ fn spec_value(mode: DocMode) -> Value {
                                 "feed": query::FEED_INCLUDES,
                                 "track": query::TRACK_INCLUDES
                             },
-                            "search_filters": search_filters_example()
+                            "search_filters": search_filters_example(),
+                            "medium_groups": ["music", "podcast"]
                         })
+                    )
+                }),
+                None
+            )
+        }),
+    );
+    paths.insert(
+        "/node/publisher-feeds".into(),
+        json!({
+            "get": operation(
+                "List publisher feed sources",
+                "Returns the GUID, source URL, and last change time of each held publisher feed. This path gives no item or group (ADR 0110 section 8.4).",
+                "Node",
+                vec![
+                    query_param("cursor", "string", None, false, "Opaque pagination cursor."),
+                    query_param("limit", "integer", Some("int64"), false, "Maximum rows to return. Defaults to 50 and is capped at 200."),
+                    query_param("reverse", "boolean", None, false, "Read the rows in reverse time and GUID order.")
+                ],
+                None,
+                json!({
+                    "200": json_response(
+                        "Publisher feed source page.",
+                        envelope_schema(json!({
+                            "type": "array",
+                            "items": { "$ref": "#/components/schemas/PublisherFeedSourceResponse" }
+                        })),
+                        query_envelope_example(json!([{
+                            "feed_guid": "publisher-feed-guid",
+                            "feed_url": "https://example.com/publisher.xml",
+                            "updated_at": 1710288000
+                        }]))
                     )
                 }),
                 None

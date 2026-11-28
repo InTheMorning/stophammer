@@ -7557,6 +7557,7 @@ struct CapabilitiesResponse {
     include_params: HashMap<&'static str, Vec<&'static str>>,
     /// ADR 0080 §7: the filter names of `GET /v1/search` for each type.
     search_filters: BTreeMap<&'static str, Vec<&'static str>>,
+    medium_groups: Vec<&'static str>,
 }
 
 async fn handle_capabilities(State(state): State<Arc<api::AppState>>) -> impl IntoResponse {
@@ -7613,6 +7614,12 @@ async fn handle_capabilities(State(state): State<Arc<api::AppState>>) -> impl In
         entity_types: vec!["feed", "track", "publisher"],
         include_params,
         search_filters,
+        medium_groups: state
+            .groups
+            .held_groups()
+            .into_iter()
+            .map(MediumGroup::name)
+            .collect(),
     })
 }
 
@@ -8088,6 +8095,106 @@ async fn handle_artist_tracks(
     Ok(Json(result))
 }
 
+#[derive(Debug, Deserialize)]
+struct PublisherFeedsQuery {
+    cursor: Option<String>,
+    limit: Option<i64>,
+    reverse: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct PublisherFeedSourceResponse {
+    feed_guid: String,
+    feed_url: String,
+    updated_at: i64,
+}
+
+/// Reads held publisher feeds for crawler discovery (ADR 0110 §8.4).
+async fn handle_publisher_feeds(
+    State(state): State<Arc<api::AppState>>,
+    Query(params): Query<PublisherFeedsQuery>,
+) -> Result<impl IntoResponse, api::ApiError> {
+    let state2 = Arc::clone(&state);
+    let result = tokio::task::spawn_blocking(move || {
+        let conn = state2.db.reader().map_err(|e| api::ApiError {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: format!("database reader pool error: {e}"),
+            www_authenticate: None,
+        })?;
+        let limit = params.limit.unwrap_or(50).clamp(1, LIST_LIMIT_MAX);
+        let reverse = match params.reverse.as_deref() {
+            None | Some("false") => false,
+            Some("true") => true,
+            Some(_) => {
+                return Err(api::ApiError {
+                    status: StatusCode::BAD_REQUEST,
+                    message: "reverse accepts only true and false (ADR 0084 section 5)".into(),
+                    www_authenticate: None,
+                });
+            }
+        };
+        let after = params
+            .cursor
+            .as_deref()
+            .map(|cursor| parse_recent_cursor(cursor, reverse))
+            .transpose()?;
+        let mut rows = if let Some((updated_at, feed_guid)) = after {
+            let op = if reverse { ">" } else { "<" };
+            let direction = if reverse { "ASC" } else { "DESC" };
+            let mut stmt = conn.prepare(&format!(
+                "SELECT feed_guid, feed_url, updated_at FROM feeds \
+                     WHERE lower(raw_medium) = 'publisher' \
+                       AND (updated_at {op} ?1 OR (updated_at = ?1 AND feed_guid {op} ?2)) \
+                     ORDER BY updated_at {direction}, feed_guid {direction} LIMIT ?3"
+            ))?;
+            stmt.query_map(rusqlite::params![updated_at, feed_guid, limit + 1], |row| {
+                Ok(PublisherFeedSourceResponse {
+                    feed_guid: row.get(0)?,
+                    feed_url: row.get(1)?,
+                    updated_at: row.get(2)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?
+        } else {
+            let direction = if reverse { "ASC" } else { "DESC" };
+            let mut stmt = conn.prepare(&format!(
+                "SELECT feed_guid, feed_url, updated_at FROM feeds \
+                     WHERE lower(raw_medium) = 'publisher' \
+                     ORDER BY updated_at {direction}, feed_guid {direction} LIMIT ?1"
+            ))?;
+            stmt.query_map([limit + 1], |row| {
+                Ok(PublisherFeedSourceResponse {
+                    feed_guid: row.get(0)?,
+                    feed_url: row.get(1)?,
+                    updated_at: row.get(2)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?
+        };
+        let has_more = rows.len() > usize::try_from(limit).unwrap_or(usize::MAX);
+        rows.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+        let cursor = if has_more {
+            rows.last().map(|row| {
+                encode_cursor_for(&format!("{}\0{}", row.updated_at, row.feed_guid), reverse)
+            })
+        } else {
+            None
+        };
+        Ok::<_, api::ApiError>(QueryResponse {
+            data: rows,
+            pagination: Pagination { cursor, has_more },
+            meta: meta(&state2),
+        })
+    })
+    .await
+    .map_err(|e| api::ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: format!("internal task panic: {e}"),
+        www_authenticate: None,
+    })??;
+    Ok(Json(result))
+}
+
 // ── Router builder ──────────────────────────────────────────────────────────
 
 use axum::routing::get;
@@ -8128,7 +8235,9 @@ pub fn group_routes() -> axum::Router<Arc<api::AppState>> {
 /// The `node` routes of ADR 0110 §6.7 that this module serves. They stay at
 /// `/v1/...` and have no group.
 pub fn node_routes() -> axum::Router<Arc<api::AppState>> {
-    axum::Router::new().route("/v1/peers", get(handle_get_peers))
+    axum::Router::new()
+        .route("/v1/peers", get(handle_get_peers))
+        .route("/node/publisher-feeds", get(handle_publisher_feeds))
 }
 
 /// The read routes of a node: the `node` routes, and the `group` routes
@@ -8177,6 +8286,7 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<PlaylistPublisherResponse>(&mut schemas);
     register_schema::<TrackResponse>(&mut schemas);
     register_schema::<CapabilitiesResponse>(&mut schemas);
+    register_schema::<PublisherFeedSourceResponse>(&mut schemas);
     register_schema::<PeerResponse>(&mut schemas);
     register_schema::<PublisherSearchItem>(&mut schemas);
     register_schema::<PublisherDetailResponse>(&mut schemas);
