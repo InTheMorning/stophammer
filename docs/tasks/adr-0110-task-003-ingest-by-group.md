@@ -29,6 +29,16 @@ the limits of the group. This task does not change a publisher feed. Task
    node. The chain of `music` is `VERIFIER_CHAIN` with its default of today
    (§4.3). The chain of each other group is `VERIFIER_CHAIN_<GROUP>`
    (§4.4, task 002). The handler runs the chain of the group of the feed.
+   Main session choice of 2026-11-28:
+   - `AppState.chain` stays and holds the chain of `music`.
+   - A new field `AppState.groups: Arc<NodeGroups>` holds the group set of
+     the node and the chain of each group that is not `music`. Put the type
+     in `src/node_mediums.rs`.
+   - `NodeGroups::default()` is a node that holds `music` only, as with no
+     `NODE_MEDIUMS`.
+   - Add `groups: Default::default(),` to each `AppState { ... }` literal in
+     `src/` and `tests/`. This is the only change to those literals. Each
+     literal sets `skip_ssrf_validation`, so put the new line after it.
 3. Ingest limits (§4.5): a table in code gives the maximum body size and the
    maximum item count of each group. `music` keeps 2 MiB
    (`MAX_BODY_BYTES`) and 500 items (`MAX_TRACKS_PER_INGEST`).
@@ -58,7 +68,7 @@ the limits of the group. This task does not change a publisher feed. Task
 | Component | Status | Location | Reason |
 |---|---|---|---|
 | Medium group map | reuse | `stophammer-parser/src/lib.rs` | The module `medium_group` of task 001 |
-| Node group set | extend | `src/node_mediums.rs` | Task 002 did not put `NodeMediums` in `AppState`. Add the group chains to `AppState` in this task |
+| Node group set | extend | `src/node_mediums.rs` | Task 002 did not put `NodeMediums` in `AppState`. Step 2 adds `NodeGroups` to `AppState` |
 | Verifier chain | extend | `src/verify.rs` | `ChainSpec` and `build_chain` build each group chain with the same code |
 | Ingest handler | extend | `src/api.rs` | `handle_ingest_feed` keeps its read phase and its early return |
 | Body limit | extend | `src/api.rs` | `build_router` keeps `DefaultBodyLimit` and adds a route layer |
