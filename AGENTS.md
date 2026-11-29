@@ -22,7 +22,9 @@ release, except the work in the next list.
 - [ADR 0095](docs/adr/0095-a-release-on-two-platforms-is-two-feeds.md) changes
   no code, so no release holds it.
 - [ADR 0114](docs/adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md)
-  is Accepted. No code is written. Its §10 gives the open points.
+  is Accepted. The code of its four task packets is committed in
+  `stophammer` and `stophammer-crawler`, and no release holds it. Its §10
+  gives the open points.
 
 ### Open Checks
 
