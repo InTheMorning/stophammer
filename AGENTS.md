@@ -6,8 +6,9 @@ the same change.
 
 ## Where The Work Stands
 
-Release 0.21.1 is the latest release. `GET /node/info` gives the revision of
-the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
+Release 0.21.1 is the latest release. The primary runs the candidate
+0.23.0-rc.3. The version of `main` is 0.24.0, for the candidate
+`v0.24.0-rc.1`. `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
 gives how a release promotes its candidate, and
 [ADR 0066](docs/adr/0066-a-version-number-tells-what-to-upgrade.md) gives the
 version number. Each Accepted ADR in [the index](docs/adr/README.md) is in a
@@ -48,20 +49,18 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. The `adr-0110-task-*` files in `docs/tasks/` give the work.
   Task 001 is in `stophammer-parser` (`0ccee57`). Its open points 1, 3 and 4 stay open. The deploy keeps
-  `NODE_MEDIUMS` unset, so the node holds `music` only. Before the deploy,
-  compare the `/v1` answers of the running node and the new build on a
-  backup. Each difference must be in ADR 0110 §7.9.
+  `NODE_MEDIUMS` unset, so the node holds `music` only.
 - [ADR 0109](docs/adr/0109-our-podcast-group-holds-a-curated-list.md) is
   Proposed. It waits for the rule-based admission of the orchestrator. No
   task starts from it.
 - [ADR 0112](docs/adr/0112-the-podcast-ingest-limits-and-the-push-batches.md)
   gives the ingest limits of the group `podcast`, as constants, and the
-  ordered push batches. Task 011 does it after task 003.
-- [ADR 0113](docs/adr/0113-a-block-can-apply-to-one-group.md) is Accepted,
-  for the release after 0.23.0, on the branch `adr0039-after-0.23.0`. Tasks
-  001 to 003 build it in sequence, and task 004 writes the rows after the
-  deploy. Each task changes `docs/API.md` and `docs/operations.md` in the
-  commit of its code.
+  ordered push batches. The candidate 0.23.0-rc.3 holds it.
+- [ADR 0113](docs/adr/0113-a-block-can-apply-to-one-group.md) is Accepted.
+  Version 0.24.0 holds its code. After the deploy of 0.24.0,
+  [task 004](docs/tasks/adr-0113-task-004-the-rows-after-the-deploy.md)
+  writes the rows. A change to the block rule changes `docs/API.md` and
+  `docs/operations.md` in the commit of its code.
 - [ADR 0106](docs/adr/0106-a-feed-changes-its-guid-in-place.md): no release
   holds it. After the deploy, the next submission of each source URL with a
   new GUID changes its record in place.
