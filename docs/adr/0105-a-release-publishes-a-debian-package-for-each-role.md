@@ -2,8 +2,8 @@
 
 ## Status
 Accepted on 2026-11-18 by the operator. The orchestrator session relayed the
-rules of musicindex ADR 0084 and the decision of the operator. "Open Checks" gives the two
-checks of the first candidate.
+rules of musicindex ADR 0084 and the decision of the operator. Release 0.24.0
+holds it. The two checks of "Check Results" passed.
 
 - Bar: crosses repositories. musicindex ADR 0084 R-PACKAGE-5 asks each
   repository for its own packaging record. The release workflow also reads
@@ -159,12 +159,13 @@ Mechanical:
 No `cargo test` examines this record. The checks need `dpkg-deb` and a host
 with systemd. The release workflow has the two.
 
-## Open Checks
+## Check Results
 
-These checks stay open until the first candidate after this record runs the
-release workflow:
+The release run of `v0.24.0-rc.1` on 2026-11-29 passed each job, and the
+release `v0.24.0` publishes the three `.deb` files:
 
 1. The image of each role builds on GitHub. Since musicindex ADR 0083, the
    build gets the crate `musicindex-build-info` from GitHub. No host builds
    the images.
-2. `scripts/check-deb-install.sh` passes on the runner.
+2. `scripts/check-deb-install.sh` passes on the runner, in the job "Verify
+   Debian packages".

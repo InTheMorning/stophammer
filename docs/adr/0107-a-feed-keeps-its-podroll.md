@@ -4,7 +4,8 @@
 Accepted on 2026-11-26. On 2026-11-26 the operator asked, through the
 orchestrator session, that the suite carries the podroll of each feed. The
 orchestrator session gave the selection of the shape to this session. This
-session selected the shape below. No release holds it.
+session selected the shape below. Release 0.24.0 holds it. The refill pass of
+"Consequences" is open.
 [Task 001](../tasks/adr-0107-task-001-parser-reads-the-podroll.md) and
 [task 002](../tasks/adr-0107-task-002-node-keeps-the-podroll.md) give the
 work.

@@ -6,8 +6,12 @@ the same change.
 
 ## Where The Work Stands
 
-Release 0.21.1 is the latest release. The primary runs the candidate
-0.24.0-rc.1. `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
+Release 0.24.0 of 2026-11-29 is the latest release. It promotes the
+candidate `v0.24.0-rc.1`. The three repositories have the tag `v0.24.0`. On
+2026-11-29, `GET /node/info` gave the version 0.24.0 and the revision
+`6546e59`, which is the commit of `v0.24.0` and of `v0.24.0-rc.1`.
+
+`GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
 gives how a release promotes its candidate, and
 [ADR 0066](docs/adr/0066-a-version-number-tells-what-to-upgrade.md) gives the
 version number. Each Accepted ADR in [the index](docs/adr/README.md) is in a
@@ -15,23 +19,8 @@ release, except the work in the next list.
 
 ### Work That No Release Holds
 
-- [ADR 0105](docs/adr/0105-a-release-publishes-a-debian-package-for-each-role.md):
-  the release workflow makes a `.deb` for each role. Its "Open Checks" give the
-  image build and the install check of the first candidate.
-- musicindex ADR 0083: `GET /node/info` and `stophammer --version` give the
-  build values.
-- `stophammer-parser` holds musicindex ADR 0093 R-FEED-2 to R-FEED-4. Its
-  `AGENTS.md` gives the state.
 - [ADR 0095](docs/adr/0095-a-release-on-two-platforms-is-two-feeds.md) changes
   no code, so no release holds it.
-- [ADR 0057 task 003](docs/tasks/adr-0057-task-003-a-block-skips-the-verifier-chain.md):
-  a blocking body of a known feed skips the verifier chain, and the gossip
-  crawler does not skip a refused publisher feed. Its "Open Checks" give the
-  check after the deploy.
-- [ADR 0107](docs/adr/0107-a-feed-keeps-its-podroll.md): the node keeps the
-  podroll of each feed and gives it with `include=podroll`. After the deploy,
-  the refill pass and the refill check of its "Consequences" are open until
-  the check passes (ADR 0077 §2).
 
 ### Open Checks
 
@@ -42,26 +31,24 @@ Each line gives the owner, the condition and the next action.
   gives the steps.
 - ADR 0098 §2: count the feeds with a recipient of `type="lightning"` in the
   first backup after 2026-11-24. The ADR status gives the first count.
-- ADR 0105: the first candidate runs the new jobs and the two open checks.
+- [ADR 0057 task 003](docs/tasks/adr-0057-task-003-a-block-skips-the-verifier-chain.md):
+  release 0.24.0 holds it. Its "Open Checks" give the check after the deploy.
+  On 2026-11-29 the label feed gives `200`, so the check is open.
+- [ADR 0107](docs/adr/0107-a-feed-keeps-its-podroll.md): release 0.24.0 holds
+  it. The refill pass and the refill check of its "Consequences" are open
+  until the check passes (ADR 0077 §2).
 - [ADR 0103](docs/adr/0103-a-marked-publisher-feed-is-a-person.md) is
   Proposed. No code is written.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
-  Accepted. The `adr-0110-task-*` files in `docs/tasks/` give the work.
-  Task 001 is in `stophammer-parser` (`0ccee57`). Its open points 1, 3 and 4 stay open. The deploy keeps
+  Accepted. Release 0.24.0 holds tasks 001 to 011. The open points of task
+  001 (1, 3 and 4) and of task 009 stay open. The deploy keeps
   `NODE_MEDIUMS` unset, so the node holds `music` only.
 - [ADR 0109](docs/adr/0109-our-podcast-group-holds-a-curated-list.md) is
   Proposed. It waits for the rule-based admission of the orchestrator. No
   task starts from it.
-- [ADR 0112](docs/adr/0112-the-podcast-ingest-limits-and-the-push-batches.md)
-  gives the ingest limits of the group `podcast`, as constants, and the
-  ordered push batches. The candidate 0.24.0-rc.1 holds it.
-- [ADR 0113](docs/adr/0113-a-block-can-apply-to-one-group.md) is Accepted.
-  The candidate 0.24.0-rc.1 holds its code, and the primary holds the six
-  rows of its §6. A change to the block rule changes `docs/API.md` and
-  `docs/operations.md` in the commit of its code.
-- [ADR 0106](docs/adr/0106-a-feed-changes-its-guid-in-place.md): no release
-  holds it. After the deploy, the next submission of each source URL with a
-  new GUID changes its record in place.
+- [ADR 0113](docs/adr/0113-a-block-can-apply-to-one-group.md): the primary
+  holds the six rows of its §6. A change to the block rule changes
+  `docs/API.md` and `docs/operations.md` in the commit of its code.
 - [ADR 0055](docs/adr/0055-the-primary-fetches-what-it-signs.md) stays
   Proposed until a crawler or a nominator runs outside the host of the
   primary, or a leak of `CRAWL_TOKEN` is suspected.
@@ -77,8 +64,7 @@ Each line gives the owner, the condition and the next action.
   [The guide](docs/publisher-links-guide.md) tells a feed author how to write
   the links.
 - [The remaining accepted work plan](docs/plans/remaining-accepted-work-plan.md)
-  gives the four Elijah Lied GUID changes, which wait for the release of ADR
-  0106, and two research items.
+  gives two research items.
 
 ### Operating Facts
 

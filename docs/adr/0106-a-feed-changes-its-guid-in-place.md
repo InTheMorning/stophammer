@@ -4,7 +4,8 @@
 Accepted on 2026-11-22. The operator, through the orchestrator session,
 selected the recommended option of each question in "Decision" and kept
 `GET /v1/guid-changes` as an empty list. On the same day the operator also
-accepted §6, §7 and the order of §8. No release holds it.
+accepted §6, §7 and the order of §8. Release 0.24.0 holds it. On
+2026-11-29 the four old GUIDs of Elijah Lied give `404` with `superseded_by`.
 [Task 001](../tasks/adr-0106-task-001-guid-change-in-place.md) and
 [task 002](../tasks/adr-0106-task-002-redirect-and-classify.md) give the
 work.

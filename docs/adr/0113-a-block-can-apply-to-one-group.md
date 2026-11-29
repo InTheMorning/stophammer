@@ -1,8 +1,8 @@
 # ADR 0113: A Block Can Allow One Group
 
 ## Status
-Accepted on 2026-11-28 by the operator. No code is written. Tasks 001 to 004
-of this record do the work, for the release after 0.23.0.
+Accepted on 2026-11-28 by the operator. Release 0.24.0 holds the code of
+tasks 001 to 003. Task 004 put the six rows of §6 on the primary.
 
 On 2026-11-28 the orchestrator session sent the proposal of
 musicindex-research commit `870b201`

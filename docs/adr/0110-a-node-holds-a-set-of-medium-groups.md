@@ -2,8 +2,9 @@
 
 ## Status
 Accepted on 2026-11-28. The operator accepted this record through the
-orchestrator session on 2026-11-28. ADR 0109 stays Proposed. No code is
-written. The `adr-0110-task-*` files in `docs/tasks/` give the work.
+orchestrator session on 2026-11-28. ADR 0109 stays Proposed. Release 0.24.0
+holds tasks 001 to 011. The `adr-0110-task-*` files in `docs/tasks/` give
+the open points.
 
 Our deployment is one stophammer node. That node keeps music and podcasts in
 one database, and it serves each medium on its own read path. We do not

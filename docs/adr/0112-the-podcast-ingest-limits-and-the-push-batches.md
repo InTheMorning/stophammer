@@ -1,8 +1,8 @@
 # ADR 0112: The Podcast Ingest Limits And The Push Batches
 
 ## Status
-Accepted on 2026-11-28 by the operator. No code is written. Task 011 of
-ADR 0110 does the work.
+Accepted on 2026-11-28 by the operator. Release 0.24.0 holds it. Task 011
+of ADR 0110 did the work.
 
 On 2026-11-28 the operator chose, through the orchestrator session, that the
 group `podcast` gets its own ingest limits before the rule-based admission.
