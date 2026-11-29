@@ -424,6 +424,7 @@ async fn applying_a_log_with_old_artist_events_then_a_legacy_feed_and_track_stor
         description: None,
         track_artist: None,
         track_artist_sort: None,
+        hidden: false,
         created_at: 1_000_000,
         updated_at: 1_000_000,
     };

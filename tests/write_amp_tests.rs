@@ -115,6 +115,7 @@ fn ingest_and_count_track_events(
                 description: Some(format!("Description for {}", t.guid)),
                 track_artist: None,
                 track_artist_sort: None,
+                hidden: false,
                 created_at: now,
                 updated_at: now,
             };

@@ -2078,6 +2078,11 @@ fn get_track_rows_by_guid(
     group: MediumGroup,
     track_guid: &str,
 ) -> Result<Vec<TrackRow>, api::ApiError> {
+    let shown_filter = if group == MediumGroup::Podcast {
+        " AND t.hidden = 0"
+    } else {
+        ""
+    };
     // ADR 0110 §6.2: a track is in the group of its feed.
     let mut stmt = conn.prepare(&format!(
         "SELECT t.track_guid, t.feed_guid, t.title, t.publisher, t.track_artist, t.track_artist_sort, \
@@ -2086,7 +2091,7 @@ fn get_track_rows_by_guid(
          t.explicit, t.description, t.created_at, t.updated_at, COALESCE(f.title, ''), \
          f.release_artist, t.image_url, f.image_url, f.release_artist_source \
          FROM tracks t LEFT JOIN feeds f ON f.feed_guid = t.feed_guid \
-         WHERE t.track_guid = ?1 AND {} ORDER BY t.feed_guid ASC",
+         WHERE t.track_guid = ?1 AND {}{shown_filter} ORDER BY t.feed_guid ASC",
         db::feed_group_condition("f", 2)
     ))?;
 
@@ -2100,6 +2105,11 @@ fn get_track_row_for_feed(
     feed_guid: &str,
     track_guid: &str,
 ) -> Result<Option<TrackRow>, api::ApiError> {
+    let shown_filter = if group == MediumGroup::Podcast {
+        " AND t.hidden = 0"
+    } else {
+        ""
+    };
     conn.query_row(
         &format!(
             "SELECT t.track_guid, t.feed_guid, t.title, t.publisher, t.track_artist, t.track_artist_sort, \
@@ -2108,7 +2118,7 @@ fn get_track_row_for_feed(
          t.explicit, t.description, t.created_at, t.updated_at, COALESCE(f.title, ''), \
          f.release_artist, t.image_url, f.image_url, f.release_artist_source \
          FROM tracks t LEFT JOIN feeds f ON f.feed_guid = t.feed_guid \
-         WHERE t.feed_guid = ?1 AND t.track_guid = ?2 AND {}",
+         WHERE t.feed_guid = ?1 AND t.track_guid = ?2 AND {}{shown_filter}",
             db::feed_group_condition("f", 3)
         ),
         params![feed_guid, track_guid, group.name()],
@@ -2685,6 +2695,15 @@ fn build_feed_response(
     let live_items = Some(build_live_items_response(conn, &feed_guid, now)?);
     // ADR 0097 §3: the single-feed read gives the end of the return wait.
     let return_wait_until = Some(db::return_wait_until(conn, &feed_guid, now)?);
+    let episode_count = if group == MediumGroup::Podcast {
+        Some(conn.query_row(
+            "SELECT COUNT(*) FROM tracks WHERE feed_guid = ?1 AND hidden = 0",
+            [&feed_guid],
+            |row| row.get(0),
+        )?)
+    } else {
+        row.episode_count
+    };
 
     let mut resp = FeedResponse {
         feed_guid: row.feed_guid,
@@ -2720,7 +2739,7 @@ fn build_feed_response(
         release_track_counts: None,
         language: row.language,
         explicit: row.explicit_int != 0,
-        episode_count: row.episode_count,
+        episode_count,
         newest_item_at: row.newest_item_at,
         oldest_item_at: row.oldest_item_at,
         copy_count,
@@ -2780,10 +2799,15 @@ fn build_feed_response(
                 // other track route. The feed artwork is already in hand, so
                 // no join is needed to resolve it.
                 let feed_artwork = resp.image_url.clone();
-                let mut stmt = conn.prepare(
+                let hidden_filter = if group == MediumGroup::Podcast {
+                    " AND hidden = 0"
+                } else {
+                    ""
+                };
+                let mut stmt = conn.prepare(&format!(
                     "SELECT track_guid, title, pub_date, duration_secs, image_url, track_number, publisher \
-                     FROM tracks WHERE feed_guid = ?1 ORDER BY track_number ASC, pub_date DESC",
-                )?;
+                     FROM tracks WHERE feed_guid = ?1{hidden_filter} ORDER BY track_number ASC, pub_date DESC"
+                ))?;
                 let tracks: Vec<TrackSummary> = stmt
                     .query_map(params![feed_guid], |row| {
                         // ADR 0054 §4: sanitize once, since this value feeds
@@ -3312,12 +3336,17 @@ fn named_track_summary(
     feed_guid: &str,
     item_guid: &str,
 ) -> Result<NamedTrackSummary, api::ApiError> {
+    let shown_filter = if group == MediumGroup::Podcast {
+        " AND t.hidden = 0"
+    } else {
+        ""
+    };
     let track = conn
         .query_row(
             &format!(
                 "SELECT t.track_guid, t.title, t.duration_secs, t.image_url FROM tracks t \
                  JOIN feeds f ON f.feed_guid = t.feed_guid \
-                 WHERE t.feed_guid = ?1 AND t.track_guid = ?2 AND {}",
+                 WHERE t.feed_guid = ?1 AND t.track_guid = ?2 AND {}{shown_filter}",
                 db::feed_group_condition("f", 3)
             ),
             params![feed_guid, item_guid, group.name()],
@@ -7787,10 +7816,10 @@ async fn handle_publisher_search(
                     .query_row(
                         &format!(
                             "SELECT COUNT(*) FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
-                             WHERE t.publisher = ?1 AND {}",
+                             WHERE t.publisher = ?1 AND {} AND (?3 != 'podcast' OR t.hidden = 0)",
                             db::feed_group_condition("f", 2)
                         ),
-                        params![publisher_text, group.name()],
+                        params![publisher_text, group.name(), group.name()],
                         |row| row.get(0),
                     )
                     .unwrap_or(0);
@@ -7884,6 +7913,7 @@ async fn handle_publisher_detail(
              FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
              WHERE {track_match} \
              AND lower(f.raw_medium) = ?3 \
+             AND (?4 != 'podcast' OR t.hidden = 0) \
              AND {in_group} \
              ORDER BY t.pub_date DESC LIMIT ?2",
             in_group = db::feed_group_condition("f", 4)
@@ -8030,6 +8060,7 @@ async fn handle_artist_tracks(
                  FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
                  WHERE lower(t.track_artist) = ?1 \
                    AND {} \
+                   AND (?5 != 'podcast' OR t.hidden = 0) \
                    AND (t.created_at, t.track_guid) < (?2, ?3) \
                  ORDER BY t.created_at DESC, t.track_guid DESC \
                  LIMIT ?4",
@@ -8078,6 +8109,7 @@ async fn handle_artist_tracks(
                  FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
                  WHERE lower(t.track_artist) = ?1 \
                    AND {} \
+                   AND (?3 != 'podcast' OR t.hidden = 0) \
                  ORDER BY t.created_at DESC, t.track_guid DESC \
                  LIMIT ?2",
                 db::feed_group_condition("f", 3)

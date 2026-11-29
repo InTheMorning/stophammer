@@ -879,6 +879,17 @@ pub fn search_feeds_and_tracks(
     )
 }
 
+/// The condition that a search row is not a hidden episode (ADR 0114 §4.3).
+///
+/// A track row has the entity ID `[feed_guid, track_guid]`
+/// (`db::canonical_track_entity_id`). The lookup uses the primary key of
+/// `tracks`.
+const SHOWN_TRACK_CONDITION: &str = "(e.entity_type != 'track' OR NOT EXISTS (\
+     SELECT 1 FROM tracks ht \
+     WHERE ht.feed_guid = json_extract(e.entity_id, '$[0]') \
+     AND ht.track_guid = json_extract(e.entity_id, '$[1]') \
+     AND ht.hidden = 1))";
+
 fn rank_search(
     conn: &Connection,
     query: &str,
@@ -967,6 +978,9 @@ fn rank_search(
     // ADR 0110 §6.2: a path reads only the rows of its group.
     if let Some(group) = group {
         where_parts.push(group_condition(group, &mut values));
+        if group == MediumGroup::Podcast {
+            where_parts.push(SHOWN_TRACK_CONDITION.to_owned());
+        }
     }
 
     // ADR 0080 §2 and §3: a text filter is a condition on the index row, never
@@ -1119,6 +1133,9 @@ pub(crate) fn search_by_date_with_medium(
     let mut where_parts = Vec::new();
 
     where_parts.push(row_type_condition(entity_type_filter, medium, &mut values));
+    if medium.is_some_and(|scope| scope.group == MediumGroup::Podcast) {
+        where_parts.push(SHOWN_TRACK_CONDITION.to_owned());
+    }
 
     // A row with no date comes after each dated row, so a cursor with a date
     // also admits each row with no date.
@@ -1355,6 +1372,9 @@ pub(crate) fn search_sorted_with_medium(
 
     let mut where_parts = Vec::new();
     where_parts.push(row_type_condition(entity_type_filter, medium, &mut values));
+    if medium.is_some_and(|scope| scope.group == MediumGroup::Podcast) {
+        where_parts.push(SHOWN_TRACK_CONDITION.to_owned());
+    }
 
     if let Some(cursor) = cursor {
         push_key_cursor(

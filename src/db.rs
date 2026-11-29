@@ -308,6 +308,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0072_vts_source_feed_not_null.sql"),
     // Migration 73 stores the group that a feed block allows (ADR 0113 §1).
     include_str!("../migrations/0073_feed_block_allowed_group.sql"),
+    // Migration 74 stores whether a podcast episode is hidden (ADR 0114 §4).
+    include_str!("../migrations/0074_track_hidden.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -1826,8 +1828,8 @@ pub fn upsert_track(conn: &Connection, track: &Track) -> Result<(), DbError> {
     conn.execute(
         "INSERT INTO tracks (track_guid, feed_guid, title, title_lower, pub_date, \
          duration_secs, image_url, publisher, language, enclosure_url, enclosure_type, enclosure_bytes, track_number, season, \
-         explicit, description, track_artist, track_artist_sort, created_at, updated_at, title_sort) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21) \
+         explicit, description, track_artist, track_artist_sort, created_at, updated_at, title_sort, hidden) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22) \
          ON CONFLICT(feed_guid, track_guid) DO UPDATE SET \
            title            = excluded.title, \
            title_lower      = excluded.title_lower, \
@@ -1846,6 +1848,7 @@ pub fn upsert_track(conn: &Connection, track: &Track) -> Result<(), DbError> {
             track_artist     = excluded.track_artist, \
             track_artist_sort = excluded.track_artist_sort, \
             title_sort       = excluded.title_sort, \
+            hidden           = excluded.hidden, \
             updated_at       = excluded.updated_at",
         params![
             track.track_guid,
@@ -1870,6 +1873,7 @@ pub fn upsert_track(conn: &Connection, track: &Track) -> Result<(), DbError> {
             track.updated_at,
             // ADR 0084 §8: derived from `title` at each write, as for feeds.
             order_key(&track.title),
+            i64::from(track.hidden),
         ],
     )?;
     Ok(())
@@ -3679,7 +3683,7 @@ pub fn get_tracks_by_guid(conn: &Connection, track_guid: &str) -> Result<Vec<Tra
     let mut stmt = conn.prepare(
         "SELECT track_guid, feed_guid, title, title_lower, pub_date, \
          duration_secs, image_url, publisher, language, enclosure_url, enclosure_type, enclosure_bytes, track_number, \
-         season, explicit, description, track_artist, track_artist_sort, created_at, updated_at \
+         season, explicit, description, track_artist, track_artist_sort, created_at, updated_at, hidden \
          FROM tracks WHERE track_guid = ?1 ORDER BY feed_guid ASC",
     )?;
 
@@ -3706,6 +3710,7 @@ pub fn get_tracks_by_guid(conn: &Connection, track_guid: &str) -> Result<Vec<Tra
             track_artist_sort: row.get(17)?,
             created_at: row.get(18)?,
             updated_at: row.get(19)?,
+            hidden: row.get::<_, i64>(20)? != 0,
         })
     })?;
 
@@ -3726,7 +3731,7 @@ pub fn get_track_for_feed(
         .query_row(
             "SELECT track_guid, feed_guid, title, title_lower, pub_date, \
          duration_secs, image_url, publisher, language, enclosure_url, enclosure_type, enclosure_bytes, track_number, \
-         season, explicit, description, track_artist, track_artist_sort, created_at, updated_at \
+         season, explicit, description, track_artist, track_artist_sort, created_at, updated_at, hidden \
          FROM tracks WHERE feed_guid = ?1 AND track_guid = ?2",
             params![feed_guid, track_guid],
             |row| {
@@ -3752,6 +3757,7 @@ pub fn get_track_for_feed(
                     track_artist_sort: row.get(17)?,
                     created_at: row.get(18)?,
                     updated_at: row.get(19)?,
+                    hidden: row.get::<_, i64>(20)? != 0,
                 })
             },
         )
@@ -3771,7 +3777,7 @@ pub fn get_tracks_for_feed(conn: &Connection, feed_guid: &str) -> Result<Vec<Tra
     let mut stmt = conn.prepare(
         "SELECT track_guid, feed_guid, title, title_lower, pub_date, \
          duration_secs, image_url, publisher, language, enclosure_url, enclosure_type, enclosure_bytes, track_number, \
-         season, explicit, description, track_artist, track_artist_sort, created_at, updated_at \
+         season, explicit, description, track_artist, track_artist_sort, created_at, updated_at, hidden \
          FROM tracks WHERE feed_guid = ?1",
     )?;
 
@@ -3798,6 +3804,7 @@ pub fn get_tracks_for_feed(conn: &Connection, feed_guid: &str) -> Result<Vec<Tra
             track_artist_sort: row.get(17)?,
             created_at: row.get(18)?,
             updated_at: row.get(19)?,
+            hidden: row.get::<_, i64>(20)? != 0,
         })
     })?;
 
@@ -3928,6 +3935,7 @@ fn track_fields_changed(existing: &Track, new: &Track) -> bool {
         || existing.publisher != new.publisher
         || existing.track_artist != new.track_artist
         || existing.track_artist_sort != new.track_artist_sort
+        || existing.hidden != new.hidden
 }
 
 /// The fields of a recipient that a feed gives, with no row `id`.
@@ -7747,8 +7755,8 @@ pub fn ingest_transaction(
         tx.execute(
             "INSERT INTO tracks (track_guid, feed_guid, title, title_lower, pub_date, \
              duration_secs, image_url, publisher, language, enclosure_url, enclosure_type, enclosure_bytes, track_number, season, \
-             explicit, description, track_artist, track_artist_sort, created_at, updated_at, title_sort) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21) \
+             explicit, description, track_artist, track_artist_sort, created_at, updated_at, title_sort, hidden) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22) \
              ON CONFLICT(feed_guid, track_guid) DO UPDATE SET \
                title            = excluded.title, \
                title_lower      = excluded.title_lower, \
@@ -7767,6 +7775,7 @@ pub fn ingest_transaction(
                track_artist     = excluded.track_artist, \
                track_artist_sort = excluded.track_artist_sort, \
                title_sort       = excluded.title_sort, \
+               hidden           = excluded.hidden, \
                updated_at       = excluded.updated_at",
             params![
                 track.track_guid,
@@ -7791,6 +7800,7 @@ pub fn ingest_transaction(
                 track.updated_at,
                 // ADR 0084 §8: derived from `title` at each write.
                 order_key(&track.title),
+                i64::from(track.hidden),
             ],
         )?;
 

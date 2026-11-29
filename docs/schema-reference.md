@@ -79,6 +79,7 @@ Key columns:
 - `enclosure_bytes`
 - `track_number`
 - `explicit`
+- `hidden`
 
 Notes:
 - `title` is the track title in v1.
@@ -88,6 +89,8 @@ Notes:
   publisher in v1.
 - `track_artist` is stored separately from `feeds.release_artist`.
 - when track language is missing, ingest may inherit from the feed.
+- `hidden` marks a podcast episode that `/podcast/v1` does not show. The
+  signed track event carries this value. Migration 0074 adds the column.
 
 ### `payment_routes`
 Purpose: track-level `podcast:value` routes.

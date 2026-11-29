@@ -137,8 +137,20 @@ pub struct Track {
     pub description: Option<String>,
     pub track_artist: Option<String>,
     pub track_artist_sort: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hidden: bool,
     pub created_at: i64,
     pub updated_at: i64,
+}
+
+/// Gives `true` for `false`, so that serde writes no `hidden` key for a shown
+/// track (ADR 0114 §4.2).
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde skip_serializing_if gives a reference"
+)]
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 // Issue-11 RouteType alignment — 2026-03-13

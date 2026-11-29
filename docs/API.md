@@ -890,6 +890,10 @@ ADR 0082 section 2 owns the label and the source.
 A route ignores an include name it does not know. It gives no error. It also
 ignores a `limit` above the stated maximum, and returns the maximum instead.
 
+The `/podcast/v1` routes return only shown episodes. A hidden episode gives
+status 404 on a direct track read. Feed episode counts and search pages use
+shown episodes only. ADR 0114 section 4 owns this rule.
+
 ---
 
 ## 5. Queries -- Feeds

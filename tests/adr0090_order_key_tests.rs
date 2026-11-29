@@ -261,6 +261,7 @@ fn sample_track(feed_guid: &str, track_guid: &str, title: &str) -> Track {
         description: None,
         track_artist: None,
         track_artist_sort: None,
+        hidden: false,
         created_at: 1_000_000,
         updated_at: 1_000_000,
     }

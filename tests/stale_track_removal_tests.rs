@@ -73,6 +73,7 @@ fn ingest_feed_with_tracks(
                 description: Some(format!("Description for track {i}")),
                 track_artist: None,
                 track_artist_sort: None,
+                hidden: false,
                 created_at: now,
                 updated_at: now,
             };

@@ -32,6 +32,7 @@ fn event(seq: i64, size: usize) -> stophammer::event::Event {
         description: Some("x".repeat(size)),
         track_artist: Some("Artist".into()),
         track_artist_sort: None,
+        hidden: false,
         created_at: 1,
         updated_at: 1,
     };
@@ -548,6 +549,7 @@ async fn a_batch_rebuilds_the_search_one_time() {
             description: None,
             track_artist: Some("Artist".into()),
             track_artist_sort: None,
+            hidden: false,
             created_at: 1_700_000_000,
             updated_at: 1_700_000_000,
         };

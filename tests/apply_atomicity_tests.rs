@@ -465,6 +465,7 @@ fn ingest_transaction_writes_search_and_quality_atomically() {
         description: Some("First atomic track".into()),
         track_artist: Some("Atomic S1B Artist".into()),
         track_artist_sort: None,
+        hidden: false,
         created_at: now,
         updated_at: now,
     };

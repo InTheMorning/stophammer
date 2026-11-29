@@ -85,6 +85,7 @@ CREATE TABLE IF NOT EXISTS tracks (
     created_at       INTEGER NOT NULL,
     updated_at       INTEGER NOT NULL,
     title_sort       TEXT,
+    hidden           INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (feed_guid, track_guid)
 ) STRICT;
 

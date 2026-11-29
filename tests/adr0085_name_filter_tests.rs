@@ -592,6 +592,7 @@ fn title_track(feed: &str, guid: &str, title: &str, pub_date: i64) -> stophammer
         description: None,
         track_artist: None,
         track_artist_sort: None,
+        hidden: false,
         created_at: 1_000_000,
         updated_at: 1_000_000,
     }

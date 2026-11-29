@@ -64,6 +64,7 @@ fn track(feed_guid: &str, guid: &str, title: &str) -> Track {
         description: Some(String::new()),
         track_artist: None,
         track_artist_sort: None,
+        hidden: false,
         created_at: 1_000_000,
         updated_at: 1_000_000,
     }

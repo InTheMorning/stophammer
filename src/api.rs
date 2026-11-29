@@ -4217,6 +4217,7 @@ async fn handle_ingest_feed(
                         .unwrap_or_else(|| artist_name.clone()),
                 ),
                 track_artist_sort: None,
+                hidden: false,
                 created_at: now,
                 updated_at: now,
             };
@@ -4265,6 +4266,26 @@ async fn handle_ingest_feed(
                 .collect();
 
             track_tuples.push((track, routes, vts, track_remote_items));
+        }
+
+        // ADR 0114 §4.2: the primary sets the shown episodes of a feed of the
+        // group `podcast` with the rule of the verifier `music_podcast`.
+        if stophammer_parser::medium_group::classify(feed_data.raw_medium.as_deref())
+            == stophammer_parser::medium_group::MediumClass::Group(
+                stophammer_parser::medium_group::MediumGroup::Podcast,
+            )
+        {
+            let admission = crate::music_podcast::admission_result(
+                feed_data,
+                &crate::music_podcast::allow_guids_from_env(),
+                |split| crate::music_podcast::known_song(&conn, split),
+            )
+            .map_err(ApiError::from)?;
+            if let crate::music_podcast::AdmissionResult::EpisodesOnly(shown) = admission {
+                for (track, _, _, _) in &mut track_tuples {
+                    track.hidden = !shown.contains(&track.track_guid);
+                }
+            }
         }
 
         for live_item in live_items {

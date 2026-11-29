@@ -1367,6 +1367,7 @@ fn make_track_upserted_event(
         description: None,
         track_artist: None,
         track_artist_sort: None,
+        hidden: false,
         created_at: now,
         updated_at: now,
     };
