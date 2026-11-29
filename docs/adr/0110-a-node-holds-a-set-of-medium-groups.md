@@ -3,8 +3,9 @@
 ## Status
 Accepted on 2026-11-28. The operator accepted this record through the
 orchestrator session on 2026-11-28. ADR 0109 stays Proposed. Release 0.24.0
-holds tasks 001 to 011. The `adr-0110-task-*` files in `docs/tasks/` give
-the open points.
+holds tasks 001 to 011. Section 12 gives the open points.
+[The `/v1` comparison](../reviews/adr-0110-v1-comparison.md) gives the
+result of §7.9 before the deploy.
 
 Our deployment is one stophammer node. That node keeps music and podcasts in
 one database, and it serves each medium on its own read path. We do not
@@ -713,6 +714,17 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    feed that a held music feed names. Thus `/podcast/v1` gives no publisher
    row. Recommendation: a later change lets a held feed of each group name a
    publisher feed, when the operator wants podcast publishers.
+5. **The OpenAPI paths of each group.** Main session choice of 2026-11-28
+   (task 006): the OpenAPI document gives the `/{group}/v1` paths of each
+   group that the build knows, not only of the groups that the node holds.
+   The document functions take no node state. A node that does not hold a
+   group gives status 404 on its paths.
+6. **The skip of a gossip follow.** Main session choice of 2026-11-28 (task
+   009): `gossip` gives each follow URL of a notification the level
+   `FollowLevel::Publisher`. At that level the crawler cannot tell a
+   publisher reference of a music feed from a listed feed of a publisher
+   feed. Thus no follow URL at that level reads the skip
+   (`follow_reads_skip` in `src/modes/gossip.rs` of the crawler).
 
 ## Alternatives Considered
 

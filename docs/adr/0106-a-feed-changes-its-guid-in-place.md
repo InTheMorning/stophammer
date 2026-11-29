@@ -6,9 +6,11 @@ selected the recommended option of each question in "Decision" and kept
 `GET /v1/guid-changes` as an empty list. On the same day the operator also
 accepted §6, §7 and the order of §8. Release 0.24.0 holds it. On
 2026-11-29 the four old GUIDs of Elijah Lied give `404` with `superseded_by`.
-[Task 001](../tasks/adr-0106-task-001-guid-change-in-place.md) and
-[task 002](../tasks/adr-0106-task-002-redirect-and-classify.md) give the
-work.
+
+- Operator choice, 2026-11-22 (review F1 of `a3c92f1`): §8 step 5 puts the
+  source block of ADR 0057 before the verifier chain only for a GUID change.
+  The `Update` and `NewFeed` arms keep the block after the verifiers. The
+  operator made no change and asked for no new ADR.
 
 - Bar: difficult to change later. The change writes new signed events, and
   each community node applies them.

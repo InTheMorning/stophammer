@@ -6,9 +6,6 @@ orchestrator session, that the suite carries the podroll of each feed. The
 orchestrator session gave the selection of the shape to this session. This
 session selected the shape below. Release 0.24.0 holds it. The refill pass of
 "Consequences" is open.
-[Task 001](../tasks/adr-0107-task-001-parser-reads-the-podroll.md) and
-[task 002](../tasks/adr-0107-task-002-node-keeps-the-podroll.md) give the
-work.
 
 - Bar: crosses repositories, and an agent can make the opposite choice by
   mistake. The `stophammer-parser` change and the node change go together.

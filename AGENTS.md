@@ -40,8 +40,8 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0103](docs/adr/0103-a-marked-publisher-feed-is-a-person.md) is
   Proposed. No code is written.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
-  Accepted. Release 0.24.0 holds tasks 001 to 011. The open points of task
-  001 (1, 3 and 4) and of task 009 stay open. The deploy keeps
+  Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
+  4, 5 and 6 stay open. The deploy keeps
   `NODE_MEDIUMS` unset, so the node holds `music` only.
 - [ADR 0109](docs/adr/0109-our-podcast-group-holds-a-curated-list.md) is
   Proposed. It waits for the rule-based admission of the orchestrator. No
