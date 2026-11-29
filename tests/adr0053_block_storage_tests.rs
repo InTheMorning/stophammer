@@ -92,7 +92,7 @@ fn find_feed_block_finds_a_guid_in_upper_case_and_a_url_by_its_position_and_none
     )
     .expect("insert guid block");
 
-    let found = stophammer::db::find_feed_block(&conn, Some("HELD-GUID"), &[])
+    let found = stophammer::db::find_feed_block(&conn, Some("HELD-GUID"), &[], None)
         .expect("query find_feed_block")
         .expect("an upper-case guid must still match the stored lower-case value");
     assert_eq!(found.block_id, "block-guid");
@@ -114,7 +114,7 @@ fn find_feed_block_finds_a_guid_in_upper_case_and_a_url_by_its_position_and_none
         "https://example.com/first.xml",
         "https://example.com/second.xml",
     ];
-    let found = stophammer::db::find_feed_block(&conn, None, &urls)
+    let found = stophammer::db::find_feed_block(&conn, None, &urls, None)
         .expect("query find_feed_block")
         .expect("the second url of the list must match the stored block");
     assert_eq!(found.block_id, "block-url");
@@ -123,13 +123,14 @@ fn find_feed_block_finds_a_guid_in_upper_case_and_a_url_by_its_position_and_none
         &conn,
         Some("no-match-guid"),
         &["https://example.com/no-match.xml"],
+        None,
     )
     .expect("query find_feed_block");
     assert!(none.is_none(), "no match must return None");
 
     // An empty url must not be checked.
     let empty_url_only =
-        stophammer::db::find_feed_block(&conn, None, &[""]).expect("query find_feed_block");
+        stophammer::db::find_feed_block(&conn, None, &[""], None).expect("query find_feed_block");
     assert!(empty_url_only.is_none(), "an empty url must not be checked");
 }
 

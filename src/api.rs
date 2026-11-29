@@ -2348,7 +2348,9 @@ fn handle_source_gone_report(
     // ADR 0067 Invariants: an operator block of ADR 0053 is checked before
     // this rule. A gone report names no GUID, so only the URL block can
     // match.
-    if let Some(block) = db::find_feed_block(&conn, None, &[&req.source_url, &req.canonical_url])? {
+    if let Some(block) =
+        db::find_feed_block(&conn, None, &[&req.source_url, &req.canonical_url], None)?
+    {
         tracing::info!(
             canonical_url = req.canonical_url.as_str(),
             source_url = req.source_url.as_str(),
@@ -3102,15 +3104,44 @@ async fn handle_ingest_feed(
             // URL rejects the submission, after the crawl-token check and
             // before the verifier chain runs.
             let block_guid = req.feed_data.as_ref().map(|fd| fd.feed_guid.as_str());
-            if let Some(block) =
-                db::find_feed_block(&reader, block_guid, &[&req.source_url, &req.canonical_url])?
+            let medium = req.feed_data.as_ref().map(|feed_data| {
+                stophammer_parser::medium_group::classify(feed_data.raw_medium.as_deref())
+            });
+            if let Some(block) = db::find_feed_block(
+                &reader,
+                block_guid,
+                &[&req.source_url, &req.canonical_url],
+                medium,
+            )?
             {
+                if let Some(group) = block.allowed_group.as_deref() {
+                    tracing::info!(
+                        block_id = block.block_id.as_str(),
+                        group,
+                        feed_guid = block_guid.unwrap_or(""),
+                        "ADR 0113: ingest refused because its medium is outside the block group"
+                    );
+                    break 'read_phase ReadPhaseOutcome::CountedRefusal((
+                        ingest::IngestResponse {
+                            accepted: false,
+                            no_change: false,
+                            reason: Some("blocked".to_string()),
+                            events_emitted: vec![],
+                            warnings: vec![],
+                            retire_pending: None,
+                            source_url: None,
+                        },
+                        vec![],
+                        vec![],
+                    ));
+                }
                 tracing::info!(
                     feed_guid = block_guid.unwrap_or(""),
                     canonical_url = req.canonical_url.as_str(),
                     block_id = block.block_id.as_str(),
+                    group = "",
                     kind = block.kind.as_str(),
-                    "ADR 0053 section 1: ingest rejected, feed is blocked"
+                    "ADR 0113: ingest rejected by a block with no group"
                 );
                 return Ok((
                     ingest::IngestResponse {

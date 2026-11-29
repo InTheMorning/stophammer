@@ -1086,7 +1086,9 @@ block.
 
 | Submission | Feed in the index at this source URL? | Result |
 |---|---|---|
-| Its GUID or a URL matches a `feed_blocks` row | any | `blocked`. Not counted. The row stays until an operator deletes it |
+| Its GUID or a URL matches a `feed_blocks` row with no group | any | `blocked`. Not counted. The row stays until an operator deletes it |
+| Its GUID or a URL matches a `feed_blocks` row with a group, and the medium is not in that group | any | `blocked`. Counted as a refused row below. The row stays until an operator deletes it |
+| Its GUID or a URL matches a `feed_blocks` row with a group, and the medium is in that group | any | The row lets the submission continue to the usual checks |
 | A body that a medium, admission, verifier or publisher check refuses | no | Refused. Not counted, because no record can retire |
 | The same | yes, no timer | Refused. The timer starts, and the answer has `retire_pending: true` |
 | The same | yes, first refusal less than 24 hours before | Refused. The first time stays, and the answer has `retire_pending: true` |
@@ -1097,6 +1099,9 @@ block.
 
 Examples:
 
+- A GUID block allows the group `music`. It blocks a `podcast` submission and
+  counts the refusal for a held feed. It lets a `music` or `musicL` submission
+  continue to the usual checks.
 - A feed has a block row with reason `retired`. Its publisher corrects the
   medium. Each crawl still gets `blocked`, and nothing changes after
   24 hours. Delete the row with `DELETE /v1/blocks/{block_id}` to let the

@@ -380,9 +380,13 @@ these rules:
 **A block rejects the submission first (ADR 0053 section 1):**
 
 The node checks a block table right after the crawl-token check. The check
-reads the declared GUID and both URLs. A match rejects the submission. The
-node signs no event. A block refusal is not a counted refusal
-(ADR 0110 §10.2), and a block does not expire.
+reads the declared GUID and both URLs. A row with no group rejects each
+matching submission. Its refusal is not counted. A row with a group rejects a
+matching submission when its declared medium is not in that group, for example
+`podcast` or `video` for a row with the group `music`. This refusal is
+counted for a held feed (ADR 0110 §10.2, ADR 0113).
+
+A medium in the group continues to the usual checks. A block does not expire.
 
 | Value | Meaning | The crawler should |
 |-------|---------|---------------------|

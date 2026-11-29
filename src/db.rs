@@ -5315,13 +5315,15 @@ pub fn get_feed_block_by_pair(
     .map_err(Into::into)
 }
 
-/// Returns the first `feed_blocks` row matching `feed_guid` or one of `urls`,
-/// or `None` when none matches.
+/// Returns the first `feed_blocks` row matching the identity and medium, or
+/// `None` when no row matches.
 ///
-/// The GUID is checked first, then each URL in the order given. An empty URL
-/// is not checked. Each value is normalized before the lookup.
+/// The GUID is checked first, then each URL in order. An empty URL is skipped.
+/// A row with no group matches each medium. A row with a group matches a
+/// medium outside its group. With no feed body (`medium` is `None`), a URL row
+/// with a group matches and a GUID row with a group does not.
 ///
-/// ADR 0053 Section 1.
+/// ADR 0053 Section 1 and ADR 0113 section 2.
 ///
 /// # Errors
 ///
@@ -5330,9 +5332,11 @@ pub fn find_feed_block(
     conn: &Connection,
     feed_guid: Option<&str>,
     urls: &[&str],
+    medium: Option<stophammer_parser::medium_group::MediumClass>,
 ) -> Result<Option<FeedBlock>, DbError> {
     if let Some(guid) = feed_guid
         && let Some(block) = get_feed_block_by_pair(conn, FeedBlockKind::Guid, guid)?
+        && feed_block_matches_medium(&block, medium.as_ref())
     {
         return Ok(Some(block));
     }
@@ -5340,11 +5344,29 @@ pub fn find_feed_block(
         if url.is_empty() {
             continue;
         }
-        if let Some(block) = get_feed_block_by_pair(conn, FeedBlockKind::Url, url)? {
+        if let Some(block) = get_feed_block_by_pair(conn, FeedBlockKind::Url, url)?
+            && feed_block_matches_medium(&block, medium.as_ref())
+        {
             return Ok(Some(block));
         }
     }
     Ok(None)
+}
+
+fn feed_block_matches_medium(
+    block: &FeedBlock,
+    medium: Option<&stophammer_parser::medium_group::MediumClass>,
+) -> bool {
+    let Some(allowed_group) = block.allowed_group.as_deref() else {
+        return true;
+    };
+    match medium {
+        None => block.kind == FeedBlockKind::Url,
+        Some(stophammer_parser::medium_group::MediumClass::Group(group)) => {
+            group.name() != allowed_group
+        }
+        Some(_) => true,
+    }
 }
 
 // ── feed_copies (ADR 0058) ───────────────────────────────────────────────────
