@@ -1,8 +1,8 @@
 # ADR 0114: A Music Podcast Is Admitted By Its Known Songs
 
 ## Status
-Proposed on 2026-11-29. No code is written. The operator has not decided
-§4.1 and §5. The acceptance of this record decides them.
+Accepted on 2026-11-29 by the operator. No code is written. The acceptance
+also decides §4.1 and §5. The open points of §10 stay open.
 
 On 2026-11-29 the orchestrator session asked the stophammer session to write
 this record. The orchestrator writes no other proposal. The research note
