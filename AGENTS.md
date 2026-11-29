@@ -7,8 +7,7 @@ the same change.
 ## Where The Work Stands
 
 Release 0.21.1 is the latest release. The primary runs the candidate
-0.23.0-rc.3. The version of `main` is 0.24.0, for the candidate
-`v0.24.0-rc.1`. `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
+0.24.0-rc.1. `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
 gives how a release promotes its candidate, and
 [ADR 0066](docs/adr/0066-a-version-number-tells-what-to-upgrade.md) gives the
 version number. Each Accepted ADR in [the index](docs/adr/README.md) is in a
@@ -55,11 +54,10 @@ Each line gives the owner, the condition and the next action.
   task starts from it.
 - [ADR 0112](docs/adr/0112-the-podcast-ingest-limits-and-the-push-batches.md)
   gives the ingest limits of the group `podcast`, as constants, and the
-  ordered push batches. The candidate 0.23.0-rc.3 holds it.
+  ordered push batches. The candidate 0.24.0-rc.1 holds it.
 - [ADR 0113](docs/adr/0113-a-block-can-apply-to-one-group.md) is Accepted.
-  Version 0.24.0 holds its code. After the deploy of 0.24.0,
-  [task 004](docs/tasks/adr-0113-task-004-the-rows-after-the-deploy.md)
-  writes the rows. A change to the block rule changes `docs/API.md` and
+  The candidate 0.24.0-rc.1 holds its code, and the primary holds the six
+  rows of its §6. A change to the block rule changes `docs/API.md` and
   `docs/operations.md` in the commit of its code.
 - [ADR 0106](docs/adr/0106-a-feed-changes-its-guid-in-place.md): no release
   holds it. After the deploy, the next submission of each source URL with a
