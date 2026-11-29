@@ -1,7 +1,8 @@
 # ADR 0114: A Music Podcast Is Admitted By Its Known Songs
 
 ## Status
-Proposed on 2026-11-29. No code is written.
+Proposed on 2026-11-29. No code is written. The operator has not decided
+§4.1 and §5. The acceptance of this record decides them.
 
 On 2026-11-29 the orchestrator session asked the stophammer session to write
 this record. The orchestrator writes no other proposal. The research note
@@ -160,8 +161,12 @@ mockup thus counts songs, not seconds.
 3. Each route of `/podcast/v1`, and `/podcast/v1/search`, gives only the shown
    episodes. A hidden episode gives the answer of an episode that the node
    does not hold.
-4. The result changes only at a new ingest of the feed. A song feed that the
-   node gets after that ingest changes the result at the next crawl of the podcast feed.
+4. The result changes only at an accepted ingest of the feed. `content_hash`
+   refuses a body with the bytes of the last accepted ingest
+   (`src/verifiers/content_hash.rs:53`). Thus a crawl with no change of the
+   bytes does not calculate the result again. Thus the result changes when
+   the feed bytes change, or with `force_reingest`. A change of the group
+   `music` alone does not change it. §10.6 gives the open point.
 
 ### 5. The `podcastindex` pass reads the VTS list
 
@@ -217,6 +222,13 @@ The crawler follows no remote item of a podcast feed. It follows the
 5. **Directly paid entries.** The mockup could count a local VTS entry as its
    duration divided by a number of minutes. The approved default is off, so
    §3.2 counts none.
+6. **A new calculation of the shown episodes.** An accepted podcast feed with
+   no new bytes keeps its result when the group `music` grows or a song feed
+   retires (§4.4). A refused feed has no stored hash, so the node examines it
+   again at each crawl. Most podcast feeds change at each new episode.
+   Recommendation: no new pass now. If a result stays old for too long, a
+   periodic `refresh` with `FORCE_REINGEST=true` for the held `podcast` feeds calculates it
+   again. The operator has not decided it.
 
 ## Consequences
 
@@ -260,8 +272,10 @@ Visual: none.
 A third admission type runs the rule before the chain, and a chain edit
 cannot remove it (ADR 0110 §3.7). `/node/info` can also tell the crawler that
 the group needs a source. But the node then has two places that refuse a feed.
-The start-up check of §1.4 and the variable of §6.2 give the same protection
-with less code.
+The start-up check of §1.4 gives the same protection of the admission with
+less code. §6.2 is not a protection. It is a crawler default that limits the
+load. A crawler with `DISCOVER_GROUPS=music,podcast` sends more feeds, and
+`music_podcast` refuses them.
 
 ### The curated list of ADR 0109
 
