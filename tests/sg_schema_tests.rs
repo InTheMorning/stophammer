@@ -123,8 +123,8 @@ fn test_split_check_constraint_value_time_split_recipients() {
     insert_track(&conn, "track-sg-vts", "feed-sg", now);
 
     conn.execute(
-        "INSERT INTO value_time_splits (source_track_guid, start_time_secs, form, created_at) \
-         VALUES ('track-sg-vts', 0, 'local', ?1)",
+        "INSERT INTO value_time_splits (source_feed_guid, source_track_guid, start_time_secs, form, created_at) \
+         VALUES ('feed-sg', 'track-sg-vts', 0, 'local', ?1)",
         params![now],
     )
     .expect("insert a local split");

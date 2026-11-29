@@ -157,7 +157,7 @@ CREATE INDEX IF NOT EXISTS idx_feed_list_value_guid ON feed_list_value_raw(feed_
 -- values (ADR 0073 §2, migration 0053).
 CREATE TABLE IF NOT EXISTS value_time_splits (
     id                     INTEGER PRIMARY KEY,
-    source_feed_guid       TEXT,
+    source_feed_guid       TEXT NOT NULL,
     source_track_guid      TEXT NOT NULL,
     position               INTEGER NOT NULL DEFAULT 0,
     form                   TEXT NOT NULL CHECK(form IN ('remote','local')),
@@ -664,12 +664,12 @@ BEGIN
     WHERE split_id IN (
         SELECT id FROM value_time_splits
         WHERE source_track_guid = OLD.track_guid
-          AND (source_feed_guid = OLD.feed_guid OR source_feed_guid IS NULL)
+          AND source_feed_guid = OLD.feed_guid
     );
 
     DELETE FROM value_time_splits
     WHERE source_track_guid = OLD.track_guid
-      AND (source_feed_guid = OLD.feed_guid OR source_feed_guid IS NULL);
+      AND source_feed_guid = OLD.feed_guid;
 
     DELETE FROM payment_routes
     WHERE track_guid = OLD.track_guid

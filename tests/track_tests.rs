@@ -161,17 +161,17 @@ fn track_value_time_splits() {
     // Insert 2 value time splits
     conn.execute(
         "INSERT INTO value_time_splits \
-         (source_track_guid, start_time_secs, duration_secs, remote_feed_guid, remote_item_guid, form, created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![track_guid, 0.0, 120.0, "remote-feed-1", "remote-item-1", "remote", now],
+         (source_feed_guid, source_track_guid, start_time_secs, duration_secs, remote_feed_guid, remote_item_guid, form, created_at) \
+         VALUES (?8, ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![track_guid, 0.0, 120.0, "remote-feed-1", "remote-item-1", "remote", now, feed_guid],
     )
     .unwrap();
 
     conn.execute(
         "INSERT INTO value_time_splits \
-         (source_track_guid, start_time_secs, duration_secs, remote_feed_guid, remote_item_guid, form, created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        params![track_guid, 120.0, 180.0, "remote-feed-2", "remote-item-2", "remote", now],
+         (source_feed_guid, source_track_guid, start_time_secs, duration_secs, remote_feed_guid, remote_item_guid, form, created_at) \
+         VALUES (?8, ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![track_guid, 120.0, 180.0, "remote-feed-2", "remote-item-2", "remote", now, feed_guid],
     )
     .unwrap();
 

@@ -67,6 +67,7 @@ const ALLOWED_DROP_TABLE_LINES: &[&str] = &[
     "DROP TABLE feed_payment_routes_legacy_0065;",
     "DROP TABLE value_time_split_recipients_legacy_0065;",
     "DROP TABLE feed_list_value_raw_legacy_0065;",
+    "DROP TABLE value_time_splits;",
     // Migration 0054 (ADR 0078 §1, §6): the replacement of `search_index`.
     "DROP TABLE IF EXISTS search_index;",
     // Migration 0066 (ADR 0106 §4): the pending GUID changes.
@@ -1028,9 +1029,8 @@ fn open_db_runs_feed_url_observations_migration_at_the_adr_0046_watermark() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 65,
-        "the runner must record version 65 after migrations 0036, 0037, 0038, 0039, 0040, \
-         0041, 0042, 0043, 0044, 0045, 0046, 0047, 0048, 0049, 0050, 0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069, 0070 and 0071 run"
+        recorded_version, 66,
+        "the runner records version 66 after migration 0072"
     );
 }
 
@@ -1148,9 +1148,8 @@ fn open_db_runs_feed_release_artist_source_migration_at_the_adr_0046_watermark()
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 65,
-        "the runner must record version 65 after migrations 0037, 0038, 0039, 0040, 0041, 0042, \
-         0043, 0044, 0045, 0046, 0047, 0048, 0049, 0050, 0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069, 0070 and 0071 run"
+        recorded_version, 66,
+        "the runner records version 66 after migration 0072"
     );
 }
 
@@ -1205,9 +1204,8 @@ fn open_db_runs_source_gone_answers_migration_at_position_39() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 65,
-        "the runner must record version 65 after migrations 0045, 0046, 0047, 0048, 0049, 0050, \
-         0051, 0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069, 0070 and 0071 run"
+        recorded_version, 66,
+        "the runner records version 66 after migration 0072"
     );
 }
 
@@ -1270,9 +1268,8 @@ fn open_db_runs_drop_proof_tables_migration_at_position_40() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 65,
-        "the runner must record version 65 after migrations 0046, 0047, 0048, 0049, 0050, 0051, \
-         0052, 0053, 0054, 0055, 0056, 0057, 0058, 0059, 0060, 0061, 0062, 0063, 0064, 0065, 0066, 0067, 0068, 0069, 0070 and 0071 run"
+        recorded_version, 66,
+        "the runner records version 66 after migration 0072"
     );
 
     let trigger_sql: String = conn
@@ -1624,7 +1621,7 @@ fn migration_with_marker_and_fk_violation_fails_and_changes_nothing() {
 
 // ADR 0110 task 008: migration 0071 adds the kind of the local answer timer.
 #[test]
-fn migration_0071_adds_the_source_answer_kind_at_position_65() {
+fn migration_0071_adds_the_source_answer_kind_and_0072_runs_after_it() {
     let dir = tempfile::tempdir().expect("create temp dir");
     let db_path = dir.path().join("source-answer-kind-migration.db");
     {
@@ -1648,5 +1645,5 @@ fn migration_0071_adds_the_source_answer_kind_at_position_65() {
             row.get(0)
         })
         .expect("read migration version");
-    assert_eq!(version, 65);
+    assert_eq!(version, 66);
 }

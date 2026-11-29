@@ -246,9 +246,9 @@ fn value_time_splits_ordering() {
     let times = [120, 0, 60, 240, 180];
     for (i, &start) in times.iter().enumerate() {
         conn.execute(
-            "INSERT INTO value_time_splits (source_track_guid, start_time_secs, duration_secs, remote_feed_guid, remote_item_guid, form, created_at)
-             VALUES (?1, ?2, 60, ?3, ?4, 'remote', ?5)",
-            params![&tg, start, format!("remote-feed-{i}"), format!("remote-item-{i}"), now],
+            "INSERT INTO value_time_splits (source_feed_guid, source_track_guid, start_time_secs, duration_secs, remote_feed_guid, remote_item_guid, form, created_at)
+             VALUES (?6, ?1, ?2, 60, ?3, ?4, 'remote', ?5)",
+            params![&tg, start, format!("remote-feed-{i}"), format!("remote-item-{i}"), now, fg],
         )
         .unwrap();
     }

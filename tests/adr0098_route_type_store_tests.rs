@@ -263,8 +263,9 @@ fn store_reads_an_unrecognized_route_type_as_other() {
         [],
     )
     .expect("insert track");
-    stophammer::db::replace_payment_routes(
+    stophammer::db::replace_payment_routes_for_feed_track(
         &conn,
+        "feed-store-0098",
         "track-store-0098",
         &[PaymentRoute {
             id: None,

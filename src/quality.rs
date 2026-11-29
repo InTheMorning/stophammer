@@ -248,7 +248,7 @@ pub fn compute_track_quality_for_feed_track(
     let has_vts: bool = conn.query_row(
         "SELECT EXISTS( \
              SELECT 1 FROM value_time_splits \
-             WHERE source_track_guid = ?2 AND (source_feed_guid = ?1 OR source_feed_guid IS NULL) \
+             WHERE source_track_guid = ?2 AND source_feed_guid = ?1 \
          )",
         params![feed_guid, track_guid],
         |row| row.get(0),

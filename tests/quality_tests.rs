@@ -52,8 +52,8 @@ fn test_compute_track_quality_all_fields() {
     .unwrap();
 
     conn.execute(
-        "INSERT INTO value_time_splits (source_track_guid, start_time_secs, remote_feed_guid, remote_item_guid, form, created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO value_time_splits (source_feed_guid, source_track_guid, start_time_secs, remote_feed_guid, remote_item_guid, form, created_at) \
+         VALUES ('feed-1', ?1, ?2, ?3, ?4, ?5, ?6)",
         params!["track-1", 0, "remote-feed", "remote-item", "remote", now],
     )
     .unwrap();

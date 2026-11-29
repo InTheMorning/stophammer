@@ -304,6 +304,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0070_search_entities_medium_group.sql"),
     // Entry 65 adds the refusal timer kind (ADR 0110 §10.3).
     include_str!("../migrations/0071_source_gone_answer_kind.sql"),
+    // Migration 72 makes the source feed mandatory for each value time split (ADR 0039).
+    include_str!("../migrations/0072_vts_source_feed_not_null.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -1586,7 +1588,7 @@ const VALUE_TIME_SPLIT_COLUMNS: &str = "id, source_feed_guid, source_track_guid,
 /// because a connection can run with foreign keys off.
 const DELETE_FEED_TRACK_SPLIT_RECIPIENTS_SQL: &str = "DELETE FROM value_time_split_recipients \
      WHERE split_id IN (SELECT id FROM value_time_splits \
-     WHERE source_track_guid = ?2 AND (source_feed_guid = ?1 OR source_feed_guid IS NULL))";
+     WHERE source_track_guid = ?2 AND source_feed_guid = ?1)";
 
 /// Maps one row of [`VALUE_TIME_SPLIT_COLUMNS`] to a split with no
 /// recipients. [`attach_value_time_split_recipients`] adds them.
@@ -1655,7 +1657,7 @@ fn attach_value_time_split_recipients(
 /// stored as stated, with no default and no limit.
 fn insert_value_time_split(
     conn: &Connection,
-    source_feed_guid: Option<&str>,
+    source_feed_guid: &str,
     source_track_guid: &str,
     s: &ValueTimeSplit,
 ) -> Result<(), DbError> {
@@ -1720,7 +1722,7 @@ pub fn get_value_time_splits_for_feed_track(
 ) -> Result<Vec<ValueTimeSplit>, DbError> {
     let mut stmt = conn.prepare(&format!(
         "SELECT {VALUE_TIME_SPLIT_COLUMNS} FROM value_time_splits \
-         WHERE source_track_guid = ?2 AND (source_feed_guid = ?1 OR source_feed_guid IS NULL) \
+         WHERE source_track_guid = ?2 AND source_feed_guid = ?1 \
          ORDER BY position, id"
     ))?;
     let mut splits: Vec<ValueTimeSplit> = stmt
@@ -1960,45 +1962,6 @@ pub fn sync_source_read_models_for_feed(conn: &Connection, feed_guid: &str) -> R
 
 // ── replace_payment_routes ────────────────────────────────────────────────────
 
-/// Deletes all payment routes for `track_guid` and inserts the new `routes`.
-///
-/// # Errors
-///
-/// Returns [`DbError`] if any SQL delete/insert or JSON serialisation fails.
-pub fn replace_payment_routes(
-    conn: &Connection,
-    track_guid: &str,
-    routes: &[PaymentRoute],
-) -> Result<(), DbError> {
-    conn.execute(
-        "DELETE FROM payment_routes WHERE track_guid = ?1",
-        params![track_guid],
-    )?;
-    for r in routes {
-        let route_type = r.route_type.as_str();
-        conn.execute(
-            "INSERT INTO payment_routes (track_guid, feed_guid, recipient_name, route_type, address, \
-             custom_key, custom_value, split, fee, value_type, value_method, block_index) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
-            params![
-                r.track_guid,
-                r.feed_guid,
-                r.recipient_name,
-                route_type,
-                r.address,
-                r.custom_key.as_deref().unwrap_or(""),
-                r.custom_value.as_deref().unwrap_or(""),
-                r.split,
-                i64::from(r.fee),
-                r.value_type,
-                r.value_method,
-                r.block_index,
-            ],
-        )?;
-    }
-    Ok(())
-}
-
 pub fn replace_payment_routes_for_feed_track(
     conn: &Connection,
     feed_guid: &str,
@@ -2130,7 +2093,7 @@ pub fn replace_value_time_splits_for_feed_track(
         params![source_feed_guid, source_track_guid],
     )?;
     conn.execute(
-        "DELETE FROM value_time_splits WHERE source_track_guid = ?2 AND (source_feed_guid = ?1 OR source_feed_guid IS NULL)",
+        "DELETE FROM value_time_splits WHERE source_track_guid = ?2 AND source_feed_guid = ?1",
         params![source_feed_guid, source_track_guid],
     )?;
     for s in splits {
@@ -2139,7 +2102,7 @@ pub fn replace_value_time_splits_for_feed_track(
         } else {
             s.source_feed_guid.as_str()
         };
-        insert_value_time_split(conn, Some(feed_guid), source_track_guid, s)?;
+        insert_value_time_split(conn, feed_guid, source_track_guid, s)?;
     }
     Ok(())
 }
@@ -3233,7 +3196,7 @@ pub(crate) fn delete_track_sql(
         params![feed_guid, track_guid],
     )?;
     conn.execute(
-        "DELETE FROM value_time_splits WHERE source_track_guid = ?2 AND (source_feed_guid = ?1 OR source_feed_guid IS NULL)",
+        "DELETE FROM value_time_splits WHERE source_track_guid = ?2 AND source_feed_guid = ?1",
         params![feed_guid, track_guid],
     )?;
     conn.execute(
@@ -3310,18 +3273,6 @@ pub(crate) fn delete_feed_sql(conn: &Connection, feed_guid: &str) -> Result<(), 
         "DELETE FROM value_time_splits WHERE source_feed_guid = ?1",
         params![feed_guid],
     )?;
-    for track_guid in &track_guids {
-        conn.execute(
-            "DELETE FROM value_time_split_recipients WHERE split_id IN \
-             (SELECT id FROM value_time_splits WHERE source_track_guid = ?2 AND source_feed_guid IS NULL)",
-            params![feed_guid, track_guid],
-        )?;
-        conn.execute(
-            "DELETE FROM value_time_splits WHERE source_track_guid = ?2 AND source_feed_guid IS NULL",
-            params![feed_guid, track_guid],
-        )?;
-    }
-
     conn.execute(
         "DELETE FROM payment_routes WHERE feed_guid = ?1",
         params![feed_guid],
@@ -7849,7 +7800,7 @@ pub fn ingest_transaction(
             params![track.feed_guid, track.track_guid],
         )?;
         tx.execute(
-            "DELETE FROM value_time_splits WHERE source_track_guid = ?2 AND (source_feed_guid = ?1 OR source_feed_guid IS NULL)",
+            "DELETE FROM value_time_splits WHERE source_track_guid = ?2 AND source_feed_guid = ?1",
             params![track.feed_guid, track.track_guid],
         )?;
         for s in splits {
@@ -7858,7 +7809,7 @@ pub fn ingest_transaction(
             } else {
                 s.source_feed_guid.as_str()
             };
-            insert_value_time_split(&tx, Some(split_feed_guid), &track.track_guid, s)?;
+            insert_value_time_split(&tx, split_feed_guid, &track.track_guid, s)?;
         }
 
         // replace track remote items

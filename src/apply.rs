@@ -144,7 +144,9 @@ fn apply_single_event_inner(
                     &p.routes,
                 )?;
             } else {
-                db::replace_payment_routes(conn, &p.track_guid, &p.routes)?;
+                return Err(db::DbError::Other(
+                    "ADR 0039: a RoutesReplaced event must name its feed_guid.".to_string(),
+                ));
             }
         }
         event::EventPayload::FeedRoutesReplaced(p) => {

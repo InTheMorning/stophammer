@@ -90,10 +90,17 @@ fn insert_feed_payment_route(conn: &rusqlite::Connection, feed_guid: &str) {
 }
 
 fn insert_value_time_split(conn: &rusqlite::Connection, track_guid: &str, now: i64) {
+    let feed_guid: String = conn
+        .query_row(
+            "SELECT feed_guid FROM tracks WHERE track_guid = ?1 LIMIT 1",
+            [track_guid],
+            |row| row.get(0),
+        )
+        .expect("read track feed GUID");
     conn.execute(
-        "INSERT INTO value_time_splits (source_track_guid, start_time_secs, duration_secs, \
+        "INSERT INTO value_time_splits (source_feed_guid, source_track_guid, start_time_secs, duration_secs, \
          remote_feed_guid, remote_item_guid, form, created_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+         VALUES (?8, ?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             track_guid,
             30,
@@ -101,7 +108,8 @@ fn insert_value_time_split(conn: &rusqlite::Connection, track_guid: &str, now: i
             "remote-feed-1",
             "remote-item-1",
             "remote",
-            now
+            now,
+            feed_guid
         ],
     )
     .unwrap();
