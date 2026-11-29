@@ -114,6 +114,7 @@
     "properties": [
       "block_id",
       "blocked_at",
+      "allowed_group",
       "kind",
       "reason",
       "value"

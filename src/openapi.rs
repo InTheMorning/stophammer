@@ -961,7 +961,8 @@ fn spec_value(mode: DocMode) -> Value {
                         json!({
                             "kind": "guid",
                             "value": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-                            "reason": "reported as spam"
+                            "reason": "reported as spam",
+                            "allowed_group": "music"
                         })
                     )),
                     json!({
@@ -1226,12 +1227,14 @@ fn feed_path_item(mode: DocMode) -> Value {
                 "Feeds",
                 vec![
                     path_param("guid", "string", "Feed GUID."),
-                    query_param("block", "boolean", None, false, "Defaults to `true`. When `false`, retires with no block. Only the admin token may send `block=false`.")
+                    query_param("block", "boolean", None, false, "Defaults to `true`. When `false`, retires with no block. Only the admin token may send `block=false`."),
+                    query_param("block_except_group", "string", None, false, "Optional group allowed by the retirement block: music or podcast. Needs block=true.")
                 ],
                 None,
                 json!({
                     "204": no_content_response("Feed retired."),
                     "403": error_response("Missing or invalid admin token."),
+                    "400": error_response("Unknown block_except_group, or block_except_group needs block=true."),
                     "404": error_response("Feed not found.")
                 }),
                 Some(admin_only_security()),

@@ -5438,9 +5438,25 @@ fn check_sync_token(headers: &HeaderMap, sync_token: Option<&str>) -> Result<(),
 ///
 /// ADR 0053 Section 1. `block` defaults to `true`: the retirement also blocks
 /// the feed GUID and its stored URL. `block=false` needs the admin token.
+/// Reads the group that a block row allows (ADR 0113 §4). `None` gives no
+/// group. A name that is not `music` or `podcast` gives status 400.
+fn parse_allowed_group(name: Option<&str>) -> Result<Option<String>, ApiError> {
+    let Some(name) = name else {
+        return Ok(None);
+    };
+    stophammer_parser::medium_group::MediumGroup::from_name(name)
+        .map(|group| Some(group.name().to_string()))
+        .ok_or_else(|| ApiError {
+            status: StatusCode::BAD_REQUEST,
+            message: "ADR 0113 §4: allowed_group must be music or podcast.".into(),
+            www_authenticate: None,
+        })
+}
+
 #[derive(Debug, Deserialize)]
 struct RetireParams {
     block: Option<bool>,
+    block_except_group: Option<String>,
 }
 
 async fn handle_retire_feed(
@@ -5450,6 +5466,14 @@ async fn handle_retire_feed(
     Query(params): Query<RetireParams>,
 ) -> Result<StatusCode, ApiError> {
     let block = params.block.unwrap_or(true);
+    let allowed_group = parse_allowed_group(params.block_except_group.as_deref())?;
+    if allowed_group.is_some() && !block {
+        return Err(ApiError {
+            status: StatusCode::BAD_REQUEST,
+            message: "ADR 0113 §4: block_except_group needs block=true.".into(),
+            www_authenticate: None,
+        });
+    }
     let state2 = Arc::clone(&state);
     let guid2 = guid.clone();
     // Mutex safety compliant — 2026-03-12
@@ -5507,7 +5531,7 @@ async fn handle_retire_feed(
                         value: feed.feed_guid.clone(),
                         reason: "retired".to_string(),
                         blocked_at: now,
-                        allowed_group: None,
+                        allowed_group: allowed_group.clone(),
                     },
                     db::FeedBlock {
                         block_id: uuid::Uuid::new_v4().to_string(),
@@ -5515,7 +5539,7 @@ async fn handle_retire_feed(
                         value: feed.feed_url.clone(),
                         reason: "retired".to_string(),
                         blocked_at: now,
-                        allowed_group: None,
+                        allowed_group: allowed_group.clone(),
                     },
                 ]
             } else {
@@ -5683,6 +5707,7 @@ struct CreateBlockRequest {
     kind: db::FeedBlockKind,
     value: String,
     reason: String,
+    allowed_group: Option<String>,
 }
 
 /// Response body for a `409 Conflict` from `POST /v1/blocks`: the
@@ -5724,6 +5749,7 @@ async fn handle_create_block(
             www_authenticate: None,
         });
     }
+    let allowed_group = parse_allowed_group(req.allowed_group.as_deref())?;
 
     let state2 = Arc::clone(&state);
     let outcome = spawn_db_mut(state.db.clone(), move |conn| {
@@ -5742,7 +5768,7 @@ async fn handle_create_block(
             value,
             reason,
             blocked_at: now,
-            allowed_group: None,
+            allowed_group: allowed_group.clone(),
         };
         db::insert_feed_block(&tx, &block)?;
 

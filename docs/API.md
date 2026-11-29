@@ -2989,12 +2989,14 @@ In the same transaction, this also blocks the feed GUID and the stored feed URL 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `block` | boolean | `true` | When `false`, retires with no block. The primary then keeps a hold on the GUID for the stored feed URL (ADR 0079 section 1) |
+| `block_except_group` | string | none | `music` or `podcast`. The two block rows let this group pass (ADR 0113). Needs `block=true` |
 
 **Response:** `204 No Content`
 
 | Code | Meaning |
 |------|---------|
 | 204  | Feed retired |
+| 400  | `block_except_group` is not `music` or `podcast`, or `block_except_group` is sent with `block=false` |
 | 403  | Missing or invalid admin token |
 | 404  | Feed not found |
 
@@ -3040,6 +3042,7 @@ Signs one `FeedBlocked` event.
 | `kind` | string | `guid` or `url` |
 | `value` | string | The GUID or the URL to block |
 | `reason` | string | Why the operator blocked this value |
+| `allowed_group` | string, optional | `music` or `podcast`. The row lets this group pass (ADR 0113) |
 
 **Response (`201 Created`):** the new row.
 
@@ -3059,7 +3062,7 @@ The response row can include `allowed_group`. The field is missing when the row 
 | Code | Meaning |
 |------|---------|
 | 201  | Block created |
-| 400  | Empty `value` or empty `reason` after trim |
+| 400  | Empty `value` or empty `reason` after trim, or an unknown `allowed_group` |
 | 403  | Missing or invalid admin token |
 | 409  | The `kind` and `value` pair already has a block. The body carries `block_id` |
 

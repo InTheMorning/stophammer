@@ -23,6 +23,91 @@ const TOKEN: &str = "adr0113-block-token";
 const GUID: &str = "30000000-0000-4000-8000-000000000011";
 const URL: &str = "https://adr0113.example.test/feed.xml";
 
+async fn admin_request(
+    state: &Arc<api::AppState>,
+    method: Method,
+    uri: &str,
+    body: Value,
+) -> (StatusCode, Value) {
+    let response = api::build_router(Arc::clone(state))
+        .oneshot(
+            Request::builder()
+                .method(method)
+                .uri(uri)
+                .header("X-Admin-Token", "admin")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&body).expect("serialize request"),
+                ))
+                .expect("build request"),
+        )
+        .await
+        .expect("send request");
+    let status = response.status();
+    let bytes = response
+        .into_body()
+        .collect()
+        .await
+        .expect("read response")
+        .to_bytes();
+    (
+        status,
+        if bytes.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&bytes).expect("parse response")
+        },
+    )
+}
+
+#[tokio::test]
+async fn post_blocks_stores_an_allowed_group() {
+    let state = ingest_state();
+    let (status, row) = admin_request(
+        &state,
+        Method::POST,
+        "/v1/blocks",
+        json!({"kind":"guid","value":GUID,"reason":"test","allowed_group":"podcast"}),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "ADR 0113: POST must accept a valid group; fix the create block route"
+    );
+    assert_eq!(
+        row["allowed_group"], "podcast",
+        "ADR 0113: the answer must carry its group; fix block response construction"
+    );
+    let (status, listing) = admin_request(&state, Method::GET, "/v1/blocks", Value::Null).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "ADR 0113: block listing must succeed; fix list route auth"
+    );
+    assert_eq!(
+        listing["blocks"][0]["allowed_group"], "podcast",
+        "ADR 0113: GET must carry the stored group; fix block listing"
+    );
+}
+
+#[tokio::test]
+async fn post_blocks_refuses_an_unknown_group() {
+    let state = ingest_state();
+    let (status, _) = admin_request(
+        &state,
+        Method::POST,
+        "/v1/blocks",
+        json!({"kind":"guid","value":GUID,"reason":"test","allowed_group":"video"}),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "ADR 0113: an unknown group must fail; validate allowed_group"
+    );
+}
+
 fn ingest_state() -> Arc<api::AppState> {
     let signer = Arc::new(common::temp_signer("adr0113-block-group"));
     let chain = verify::build_chain(&verify::ChainSpec { names: vec![] }, TOKEN.into());
@@ -305,5 +390,98 @@ fn the_migration_refuses_an_unknown_group() {
     assert!(
         result.is_err(),
         "ADR 0113: the migration must reject an unknown group; fix the allowed_group CHECK constraint"
+    );
+}
+
+/// Ingests the test feed so that a retirement has a feed to retire.
+async fn seed_feed(state: &Arc<api::AppState>) {
+    let seeded = send(state, payload(GUID, URL, "music", "seed")).await;
+    assert_eq!(
+        seeded["accepted"], true,
+        "ADR 0113: the retirement test needs a feed; fix the ingest fixture"
+    );
+}
+
+#[tokio::test]
+async fn a_retirement_writes_two_rows_with_the_group() {
+    let state = ingest_state();
+    seed_feed(&state).await;
+    let (status, _) = admin_request(
+        &state,
+        Method::DELETE,
+        &format!("/v1/feeds/{GUID}?block_except_group=podcast"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::NO_CONTENT,
+        "ADR 0113: a retirement with block_except_group must succeed; fix RetireParams"
+    );
+    let conn = state.db.writer().lock().expect("lock database");
+    let rows = db::list_feed_blocks(&conn).expect("list block rows");
+    assert_eq!(
+        rows.len(),
+        2,
+        "ADR 0113: a retirement writes a GUID row and a URL row; fix handle_retire_feed"
+    );
+    for row in &rows {
+        assert_eq!(
+            row.allowed_group.as_deref(),
+            Some("podcast"),
+            "ADR 0113: each retirement row holds block_except_group; fix handle_retire_feed"
+        );
+    }
+    let mut stmt = conn
+        .prepare("SELECT payload_json FROM events WHERE event_type = 'feed_blocked'")
+        .expect("prepare event query");
+    let payloads: Vec<String> = stmt
+        .query_map([], |row| row.get(0))
+        .expect("query events")
+        .collect::<Result<_, _>>()
+        .expect("read events");
+    assert_eq!(
+        payloads.len(),
+        2,
+        "ADR 0113: a retirement signs one FeedBlocked event for each row; fix handle_retire_feed"
+    );
+    for payload_json in &payloads {
+        let payload: FeedBlockedPayload =
+            serde_json::from_str(payload_json).expect("read FeedBlocked payload");
+        assert_eq!(
+            payload.allowed_group.as_deref(),
+            Some("podcast"),
+            "ADR 0113: each FeedBlocked event carries the group; copy the row group into the event"
+        );
+    }
+}
+
+#[tokio::test]
+async fn block_except_group_needs_a_block() {
+    let state = ingest_state();
+    seed_feed(&state).await;
+    let (status, _) = admin_request(
+        &state,
+        Method::DELETE,
+        &format!("/v1/feeds/{GUID}?block=false&block_except_group=podcast"),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "ADR 0113 §4: block_except_group with block=false must get 400; fix RetireParams"
+    );
+    let conn = state.db.writer().lock().expect("lock database");
+    let feeds: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM feeds WHERE feed_guid = ?1",
+            [GUID],
+            |row| row.get(0),
+        )
+        .expect("count feeds");
+    assert_eq!(
+        feeds, 1,
+        "ADR 0113 §4: a refused retirement must not retire the feed; check the query first"
     );
 }

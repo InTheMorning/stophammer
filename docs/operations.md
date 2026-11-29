@@ -1102,6 +1102,9 @@ Examples:
 - A GUID block allows the group `music`. It blocks a `podcast` submission and
   counts the refusal for a held feed. It lets a `music` or `musicL` submission
   continue to the usual checks.
+  To write this row, send `POST /v1/blocks` with `"allowed_group": "music"`.
+  To write the two rows of a retirement with a group, send
+  `DELETE /v1/feeds/{guid}?block_except_group=music`.
 - A feed has a block row with reason `retired`. Its publisher corrects the
   medium. Each crawl still gets `blocked`, and nothing changes after
   24 hours. Delete the row with `DELETE /v1/blocks/{block_id}` to let the
