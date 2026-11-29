@@ -117,6 +117,7 @@ Date: 2026-11-27
     the retire of a stale copy (section 10).
   - [ADR 0075](0075-the-primary-is-the-only-peer-bootstrap.md) for community
     nodes.
+- Changed by: [ADR 0113](0113-a-block-can-apply-to-one-group.md) (Proposed)
 
 ## Context
 

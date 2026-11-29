@@ -3,6 +3,8 @@
 ## Status
 Accepted on 2026-09-25. Deployed on 2026-09-25.
 
+- Changed by: [ADR 0113](0113-a-block-can-apply-to-one-group.md) (Proposed)
+
 ## Date
 2026-09-24
 
