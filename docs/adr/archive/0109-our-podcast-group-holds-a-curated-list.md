@@ -1,15 +1,9 @@
 # ADR 0109: Our Podcast Group Holds A Curated List
 
 ## Status
-Proposed on 2026-11-27. No code is written. It uses
-[ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md), which the operator
-accepted on 2026-11-28.
-
-On 2026-11-28 the operator asked for a rule-based admission of music podcasts
-in place of a curated list. Thus this record waits for the rule-based
-admission that the orchestrator writes. The admission source of §1.1 and §2
-does not bind a change. A subsequent change of this record follows that
-proposal. Until then, no task starts from this record.
+Proposed on 2026-11-27. No code was written. Superseded on 2026-11-29 by
+[ADR 0114](../0114-a-music-podcast-is-admitted-by-its-known-songs.md), which
+restates each live rule of this record. Read this file for research only.
 
 On 2026-11-27 the operator decided two points, through the orchestrator
 session. The research note
@@ -45,7 +39,7 @@ this record. ADR 0112 holds that section now.
 
 On 2026-11-28 the operator chose, through the orchestrator session, that the
 group `podcast` gets its ingest limits before the rule-based admission.
-Thus [ADR 0112](0112-the-podcast-ingest-limits-and-the-push-batches.md)
+Thus [ADR 0112](../0112-the-podcast-ingest-limits-and-the-push-batches.md)
 holds the former section 4 and the context of the size of a long podcast.
 
 - Revised: 2026-11-28. Section 4 and its context, alternative and checks
@@ -54,11 +48,11 @@ holds the former section 4 and the context of the size of a long podcast.
   agent can make the opposite choice by mistake: accept each podcast, or use
   `v4v_payment` for podcasts.
 - Uses:
-  - [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) for the groups,
+  - [ADR 0110](../0110-a-node-holds-a-set-of-medium-groups.md) for the groups,
     the admission list, the chain and the read path of each group.
-  - [ADR 0082](0082-a-funding-link-is-a-source-link.md) for the funding link.
-  - [ADR 0088](0088-a-feed-is-found-by-its-url.md) for the URL lookup.
-  - [ADR 0098](0098-a-value-block-keeps-its-type-and-method.md) for the value
+  - [ADR 0082](../0082-a-funding-link-is-a-source-link.md) for the funding link.
+  - [ADR 0088](../0088-a-feed-is-found-by-its-url.md) for the URL lookup.
+  - [ADR 0098](../0098-a-value-block-keeps-its-type-and-method.md) for the value
     block type.
 
 ## Date

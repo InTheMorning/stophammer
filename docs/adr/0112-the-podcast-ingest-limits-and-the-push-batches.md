@@ -7,8 +7,8 @@ of ADR 0110 did the work.
 On 2026-11-28 the operator chose, through the orchestrator session, that the
 group `podcast` gets its own ingest limits before the rule-based admission.
 This record takes §4 out of
-[ADR 0109](0109-our-podcast-group-holds-a-curated-list.md), which stays
-Proposed. It keeps the values of ADR 0109 §4. A check of the code found two
+[ADR 0109](archive/0109-our-podcast-group-holds-a-curated-list.md), which
+ADR 0114 supersedes. It keeps the values of ADR 0109 §4. A check of the code found two
 defects in the push rules of ADR 0109 §4.2. Section 3 gives the corrected
 rules. The Context shows the code.
 

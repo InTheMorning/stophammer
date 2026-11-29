@@ -43,9 +43,8 @@ Each line gives the owner, the condition and the next action.
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
   4, 5 and 6 stay open. The deploy keeps
   `NODE_MEDIUMS` unset, so the node holds `music` only.
-- [ADR 0109](docs/adr/0109-our-podcast-group-holds-a-curated-list.md) is
-  Proposed. It waits for the rule-based admission of the orchestrator. No
-  task starts from it.
+- [ADR 0114](docs/adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md)
+  is Proposed. No code is written. Its §10 gives the open points.
 - [ADR 0113](docs/adr/0113-a-block-can-apply-to-one-group.md): the primary
   holds the six rows of its §6. A change to the block rule changes
   `docs/API.md` and `docs/operations.md` in the commit of its code.

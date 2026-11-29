@@ -2,7 +2,7 @@
 
 ## Status
 Accepted on 2026-11-28. The operator accepted this record through the
-orchestrator session on 2026-11-28. ADR 0109 stays Proposed. Release 0.24.0
+orchestrator session on 2026-11-28. Release 0.24.0
 holds tasks 001 to 011. Section 12 gives the open points.
 [The `/v1` comparison](../reviews/adr-0110-v1-comparison.md) gives the
 result of §7.9 before the deploy.
@@ -16,7 +16,7 @@ mediums.
 On 2026-11-27 the operator gave the goal of this record in the session of
 stophammer: stophammer is one general program. An operator selects the
 mediums of a node. Our running node holds music. The podcast configuration of
-our node is open in ADR 0109. Another operator can run a node that holds each Podcast Index (PI)
+our node is in ADR 0114. Another operator can run a node that holds each Podcast Index (PI)
 podcast with an explicit `podcast:medium`.
 
 The operator chose these points in the same session:
@@ -25,7 +25,7 @@ The operator chose these points in the same session:
   each medium and no database file for each medium.
 - Our running node holds the two groups `music` and `podcast`.
 - A community node copies each medium of its primary.
-- This record gives the general mechanism. ADR 0109 gives our podcast
+- This record gives the general mechanism. ADR 0114 gives our podcast
   configuration and uses this record.
 - A feed with no `podcast:medium` has no group, and each node refuses it. The
   goal is clean data with an explicit medium, not an index of each feed.
@@ -618,8 +618,8 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
 5. The modes `crawl` and `ndjson` do not change. The node refuses a feed that
    the admission rule does not accept.
 6. The list mode of a group with the admission `list` reads the list, sends it
-   with `PUT /ingest/admission/{group}` and crawls each URL. ADR 0109 gives the
-   list mode of the group `podcast`.
+   with `PUT /ingest/admission/{group}` and crawls each URL. Our node has no
+   group with the admission `list` (ADR 0114 §1.1).
 7. A publisher feed gives the URL of each item with no `medium` attribute.
    It also gives the URL of each item whose attribute is a medium of a group
    with the admission `open`. This changes ADR 0101 §2. The follow limit of 200 URLs for one

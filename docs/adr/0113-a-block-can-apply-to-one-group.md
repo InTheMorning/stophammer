@@ -136,7 +136,7 @@ A feed with a row comes back only when these conditions are all correct:
 - The node holds that group. Today the node holds only `music`, and it
   refuses a `podcast` feed (ADR 0110 §1.4 and §4.1).
 - The admission of that group accepts the feed. For the group `podcast`, that
-  is the rule-based admission that ADR 0109 Status names.
+  is the rule-based admission of ADR 0114.
 
 ### 6. The rows after the deploy
 
