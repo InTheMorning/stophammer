@@ -176,6 +176,7 @@ fn seed_blocks_writes_nothing_for_a_pair_already_blocked_under_a_different_reaso
         value: "preexisting-guid".to_string(),
         reason: "operator note: known spam feed".to_string(),
         blocked_at: now,
+        allowed_group: None,
     };
     assert!(
         db::insert_feed_block(&conn, &existing).expect("insert the operator's block"),

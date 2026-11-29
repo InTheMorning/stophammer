@@ -475,6 +475,7 @@ CREATE TABLE IF NOT EXISTS feed_blocks (
     value      TEXT NOT NULL,
     reason     TEXT NOT NULL,
     blocked_at INTEGER NOT NULL,
+    allowed_group TEXT CHECK (allowed_group IS NULL OR allowed_group IN ('music', 'podcast')),
     UNIQUE (kind, value)
 ) STRICT;
 

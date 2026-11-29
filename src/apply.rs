@@ -211,6 +211,7 @@ fn apply_single_event_inner(
                     value: p.value.clone(),
                     reason: p.reason.clone(),
                     blocked_at: p.blocked_at,
+                    allowed_group: p.allowed_group.clone(),
                 },
             )?;
         }

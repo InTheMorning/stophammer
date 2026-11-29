@@ -161,6 +161,7 @@ fn open_db_repairs_feed_scoped_track_identity_when_0032_was_skipped() {
     {
         let conn = rusqlite::Connection::open(&db_path).expect("open legacy db");
         apply_migration_files_through_0031(&conn);
+        apply_feed_blocks_of_position_32(&conn);
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS schema_migrations (
                 version    INTEGER PRIMARY KEY,
@@ -197,6 +198,7 @@ fn open_db_repairs_source_contributor_npub_when_0033_was_skipped() {
     {
         let conn = rusqlite::Connection::open(&db_path).expect("open legacy db");
         apply_migration_files_through_0032(&conn);
+        apply_feed_blocks_of_position_32(&conn);
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS schema_migrations (
                 version    INTEGER PRIMARY KEY,
@@ -399,6 +401,14 @@ fn table_has_composite_pk(
             .iter()
             .any(|(name, pk_position)| name == expected && *pk_position > 0)
     })
+}
+
+/// A database that records position 32 or more has run position 32, which is
+/// `0038_feed_blocks.sql` (ADR 0046). Migration 0073 changes that table
+/// (ADR 0113 §1), so a fixture with such a position must hold it.
+fn apply_feed_blocks_of_position_32(conn: &rusqlite::Connection) {
+    conn.execute_batch(include_str!("../migrations/0038_feed_blocks.sql"))
+        .expect("ADR 0046: a fixture at position 32 or more holds feed_blocks");
 }
 
 fn apply_migration_files_through_0031(conn: &rusqlite::Connection) {
@@ -1029,8 +1039,8 @@ fn open_db_runs_feed_url_observations_migration_at_the_adr_0046_watermark() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 66,
-        "the runner records version 66 after migration 0072"
+        recorded_version, 67,
+        "the runner records version 67 after migration 0073"
     );
 }
 
@@ -1148,8 +1158,8 @@ fn open_db_runs_feed_release_artist_source_migration_at_the_adr_0046_watermark()
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 66,
-        "the runner records version 66 after migration 0072"
+        recorded_version, 67,
+        "the runner records version 67 after migration 0073"
     );
 }
 
@@ -1204,8 +1214,8 @@ fn open_db_runs_source_gone_answers_migration_at_position_39() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 66,
-        "the runner records version 66 after migration 0072"
+        recorded_version, 67,
+        "the runner records version 67 after migration 0073"
     );
 }
 
@@ -1268,8 +1278,8 @@ fn open_db_runs_drop_proof_tables_migration_at_position_40() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 66,
-        "the runner records version 66 after migration 0072"
+        recorded_version, 67,
+        "the runner records version 67 after migration 0073"
     );
 
     let trigger_sql: String = conn
@@ -1645,5 +1655,5 @@ fn migration_0071_adds_the_source_answer_kind_and_0072_runs_after_it() {
             row.get(0)
         })
         .expect("read migration version");
-    assert_eq!(version, 66);
+    assert_eq!(version, 67);
 }

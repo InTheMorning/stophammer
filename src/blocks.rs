@@ -85,6 +85,7 @@ pub fn seed_blocks(
             value: kind.normalize(value),
             reason: SEEDED_REASON.to_string(),
             blocked_at: now,
+            allowed_group: None,
         };
         if !db::insert_feed_block(&tx, &block)? {
             continue;
@@ -96,6 +97,7 @@ pub fn seed_blocks(
             value: block.value.clone(),
             reason: block.reason.clone(),
             blocked_at: block.blocked_at,
+            allowed_group: block.allowed_group.clone(),
         };
         let payload_json = serde_json::to_string(&payload)?;
         let event_id = uuid::Uuid::new_v4().to_string();

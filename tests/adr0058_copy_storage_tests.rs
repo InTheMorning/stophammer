@@ -414,6 +414,7 @@ fn inserting_a_url_block_deletes_the_row_of_that_url_and_keeps_another() {
             value: blocked_url.into(),
             reason: "impersonation".into(),
             blocked_at: now,
+            allowed_group: None,
         },
     )
     .expect("insert url block");

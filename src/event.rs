@@ -380,6 +380,8 @@ pub struct FeedBlockedPayload {
     pub value: String,
     pub reason: String,
     pub blocked_at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_group: Option<String>,
 }
 
 /// Emitted when a previously blocked feed GUID or URL is unblocked.

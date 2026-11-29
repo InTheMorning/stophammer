@@ -306,6 +306,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0071_source_gone_answer_kind.sql"),
     // Migration 72 makes the source feed mandatory for each value time split (ADR 0039).
     include_str!("../migrations/0072_vts_source_feed_not_null.sql"),
+    // Migration 73 stores the group that a feed block allows (ADR 0113 §1).
+    include_str!("../migrations/0073_feed_block_allowed_group.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -3491,6 +3493,7 @@ pub fn delete_feed_with_event(
             value: block.value.clone(),
             reason: block.reason.clone(),
             blocked_at: block.blocked_at,
+            allowed_group: block.allowed_group.clone(),
         };
         let block_payload_json = serde_json::to_string(&block_payload)?;
         let (block_seq, block_signed_by, block_signature) = insert_event(
@@ -5211,14 +5214,15 @@ pub use crate::model::{FeedBlock, FeedBlockKind};
 pub fn insert_feed_block(conn: &Connection, block: &FeedBlock) -> Result<bool, DbError> {
     let value = block.kind.normalize(&block.value);
     let changed = conn.execute(
-        "INSERT OR IGNORE INTO feed_blocks (block_id, kind, value, reason, blocked_at) \
-         VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT OR IGNORE INTO feed_blocks (block_id, kind, value, reason, blocked_at, allowed_group) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         params![
             block.block_id,
             block.kind.as_str(),
             value,
             block.reason,
-            block.blocked_at
+            block.blocked_at,
+            block.allowed_group
         ],
     )?;
     if changed > 0 && block.kind == FeedBlockKind::Url {
@@ -5268,6 +5272,7 @@ fn feed_block_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<FeedBlock> {
         value: row.get(2)?,
         reason: row.get(3)?,
         blocked_at: row.get(4)?,
+        allowed_group: row.get(5)?,
     })
 }
 
@@ -5279,8 +5284,9 @@ fn feed_block_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<FeedBlock> {
 ///
 /// Returns [`DbError`] if the query fails.
 pub fn list_feed_blocks(conn: &Connection) -> Result<Vec<FeedBlock>, DbError> {
-    let mut stmt =
-        conn.prepare("SELECT block_id, kind, value, reason, blocked_at FROM feed_blocks")?;
+    let mut stmt = conn.prepare(
+        "SELECT block_id, kind, value, reason, blocked_at, allowed_group FROM feed_blocks",
+    )?;
     let rows = stmt.query_map([], feed_block_from_row)?;
     rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
 }
@@ -5300,7 +5306,7 @@ pub fn get_feed_block_by_pair(
 ) -> Result<Option<FeedBlock>, DbError> {
     let normalized = kind.normalize(value);
     conn.query_row(
-        "SELECT block_id, kind, value, reason, blocked_at FROM feed_blocks \
+        "SELECT block_id, kind, value, reason, blocked_at, allowed_group FROM feed_blocks \
          WHERE kind = ?1 AND value = ?2",
         params![kind.as_str(), normalized],
         feed_block_from_row,

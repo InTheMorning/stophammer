@@ -44,6 +44,7 @@ fn insert_feed_block_returns_true_once_and_false_for_the_same_pair_under_a_new_b
         value: "Some-Guid".into(),
         reason: "test".into(),
         blocked_at: now,
+        allowed_group: None,
     };
     assert!(
         stophammer::db::insert_feed_block(&conn, &first).expect("insert first block"),
@@ -57,6 +58,7 @@ fn insert_feed_block_returns_true_once_and_false_for_the_same_pair_under_a_new_b
         value: "some-guid".into(),
         reason: "test again".into(),
         blocked_at: now + 100,
+        allowed_group: None,
     };
     assert!(
         !stophammer::db::insert_feed_block(&conn, &second).expect("insert second block"),
@@ -85,6 +87,7 @@ fn find_feed_block_finds_a_guid_in_upper_case_and_a_url_by_its_position_and_none
             value: "held-guid".into(),
             reason: "guid block".into(),
             blocked_at: now,
+            allowed_group: None,
         },
     )
     .expect("insert guid block");
@@ -102,6 +105,7 @@ fn find_feed_block_finds_a_guid_in_upper_case_and_a_url_by_its_position_and_none
             value: "https://example.com/second.xml".into(),
             reason: "url block".into(),
             blocked_at: now,
+            allowed_group: None,
         },
     )
     .expect("insert url block");
@@ -146,6 +150,7 @@ fn delete_feed_block_returns_true_once_and_false_after() {
             value: "https://example.com/delete.xml".into(),
             reason: "to remove".into(),
             blocked_at: now,
+            allowed_group: None,
         },
     )
     .expect("insert block");
@@ -174,6 +179,7 @@ fn feed_blocked_and_feed_unblocked_payloads_round_trip_through_event_payload() {
         value: "rt-guid".into(),
         reason: "round trip".into(),
         blocked_at: now,
+        allowed_group: None,
     });
     let blocked_json = serde_json::to_string(&blocked).expect("serialize FeedBlocked");
     assert!(
@@ -220,6 +226,7 @@ fn make_feed_blocked_event(event_id: &str, block_id: &str, seq: i64, now: i64) -
         value: "apply-guid".into(),
         reason: "apply test".into(),
         blocked_at: now,
+        allowed_group: None,
     };
     let payload_json = serde_json::to_string(&inner).expect("serialize");
 

@@ -5476,6 +5476,7 @@ async fn handle_retire_feed(
                         value: feed.feed_guid.clone(),
                         reason: "retired".to_string(),
                         blocked_at: now,
+                        allowed_group: None,
                     },
                     db::FeedBlock {
                         block_id: uuid::Uuid::new_v4().to_string(),
@@ -5483,6 +5484,7 @@ async fn handle_retire_feed(
                         value: feed.feed_url.clone(),
                         reason: "retired".to_string(),
                         blocked_at: now,
+                        allowed_group: None,
                     },
                 ]
             } else {
@@ -5709,6 +5711,7 @@ async fn handle_create_block(
             value,
             reason,
             blocked_at: now,
+            allowed_group: None,
         };
         db::insert_feed_block(&tx, &block)?;
 
@@ -5719,6 +5722,7 @@ async fn handle_create_block(
             value: block.value.clone(),
             reason: block.reason.clone(),
             blocked_at: block.blocked_at,
+            allowed_group: block.allowed_group.clone(),
         };
         let payload_json = serde_json::to_string(&payload)?;
         // Issue-SEQ-INTEGRITY — 2026-03-14: sign after insert to include seq.

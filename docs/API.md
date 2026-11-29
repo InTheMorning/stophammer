@@ -3045,9 +3045,12 @@ Signs one `FeedBlocked` event.
   "kind": "guid",
   "value": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
   "reason": "reported as spam",
-  "blocked_at": 1710288000
+  "blocked_at": 1710288000,
+  "allowed_group": "music"
 }
 ```
+
+The response row can include `allowed_group`. The field is missing when the row has no group.
 
 | Code | Meaning |
 |------|---------|
@@ -3075,11 +3078,14 @@ Lists every block row, in `blocked_at` order.
       "kind": "guid",
       "value": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
       "reason": "reported as spam",
-      "blocked_at": 1710288000
+      "blocked_at": 1710288000,
+      "allowed_group": "music"
     }
   ]
 }
 ```
+
+Each response row can include `allowed_group`. The field is missing when the row has no group.
 
 | Code | Meaning |
 |------|---------|
