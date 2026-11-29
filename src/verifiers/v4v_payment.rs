@@ -99,7 +99,7 @@ impl Verifier for V4VPaymentVerifier {
 
 /// Returns `Ok(())` if `routes` contains at least one recipient with a
 /// non-empty address and a positive split, or `Err(reason)` otherwise.
-fn validate_routes(context: &str, routes: &[IngestPaymentRoute]) -> Result<(), String> {
+pub(crate) fn validate_routes(context: &str, routes: &[IngestPaymentRoute]) -> Result<(), String> {
     let valid = routes.iter().any(|r| !r.address.is_empty() && r.split > 0);
     if valid {
         Ok(())

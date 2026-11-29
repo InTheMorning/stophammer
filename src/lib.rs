@@ -56,6 +56,7 @@ pub mod ingest;
 pub mod live;
 pub mod medium;
 pub mod model;
+pub mod music_podcast;
 pub mod node_mediums;
 pub mod openapi;
 pub mod quality;

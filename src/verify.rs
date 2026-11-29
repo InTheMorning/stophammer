@@ -325,13 +325,15 @@ impl ChainSpec {
     /// The verifier names that [`build_chain`] knows.
     ///
     /// `crawl_token` is not in the list (ADR 0051 section 4).
-    pub const KNOWN_VERIFIERS: [&'static str; 6] = [
+    pub const KNOWN_VERIFIERS: [&'static str; 8] = [
         "content_hash",
         "medium_music",
         "feed_guid",
         "v4v_payment",
         "payment_route_sum",
         "enclosure_type",
+        "podcast_support",
+        "music_podcast",
     ];
 
     /// Reads the chain text of one medium group (ADR 0110 section 4.4).
@@ -404,7 +406,8 @@ pub fn build_chain(spec: &ChainSpec, crawl_token: String) -> VerifierChain {
     use crate::verifiers::{
         content_hash::ContentHashVerifier, enclosure_type::EnclosureTypeVerifier,
         feed_guid::FeedGuidVerifier, medium_music::MediumMusicVerifier,
-        payment_route_sum::PaymentRouteSumVerifier, v4v_payment::V4VPaymentVerifier,
+        music_podcast::MusicPodcastVerifier, payment_route_sum::PaymentRouteSumVerifier,
+        podcast_support::PodcastSupportVerifier, v4v_payment::V4VPaymentVerifier,
     };
 
     let mut verifiers: Vec<Box<dyn Verifier>> = Vec::new();
@@ -439,11 +442,14 @@ pub fn build_chain(spec: &ChainSpec, crawl_token: String) -> VerifierChain {
             "v4v_payment" => Box::new(V4VPaymentVerifier),
             "payment_route_sum" => Box::new(PaymentRouteSumVerifier),
             "enclosure_type" => Box::new(EnclosureTypeVerifier),
+            "podcast_support" => Box::new(PodcastSupportVerifier),
+            "music_podcast" => Box::new(MusicPodcastVerifier),
             unknown => {
                 panic!(
                     "FATAL: unknown verifier '{unknown}' in VERIFIER_CHAIN. \
                      Valid verifiers are: content_hash, medium_music, \
-                     feed_guid, v4v_payment, payment_route_sum, enclosure_type. \
+                     feed_guid, v4v_payment, payment_route_sum, enclosure_type, \
+                     podcast_support, music_podcast. \
                      Check the VERIFIER_CHAIN env var for typos."
                 );
             }

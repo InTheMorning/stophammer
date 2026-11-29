@@ -235,7 +235,39 @@ impl NodeMediums {
     /// breaks. See [`Self::from_vars`].
     pub fn from_env() -> Result<Self, String> {
         let vars: HashMap<String, String> = std::env::vars().collect();
-        Self::from_vars(&vars)
+        let settings = Self::from_vars(&vars)?;
+        settings.check_music_podcast()?;
+        Ok(settings)
+    }
+
+    /// Checks that an open group `podcast` runs `music_podcast` (ADR 0114
+    /// §1.4). [`Self::from_env`] runs this check at start-up.
+    /// [`Self::from_vars`] does not run it, so a test of a group mechanism
+    /// can use a short chain.
+    ///
+    /// # Errors
+    ///
+    /// Returns the message of ADR 0114 §1.4 when the chain of an open group
+    /// `podcast` does not name `music_podcast`.
+    pub fn check_music_podcast(&self) -> Result<(), String> {
+        let refused = self.groups.iter().any(|settings| {
+            settings.group == MediumGroup::Podcast
+                && settings.admission == Admission::Open
+                && !settings
+                    .chain
+                    .as_deref()
+                    .unwrap_or_default()
+                    .split(',')
+                    .any(|name| name.trim() == "music_podcast")
+        });
+        if refused {
+            return Err(
+                "ADR 0114 §1.4: the open group podcast needs music_podcast in \
+                        VERIFIER_CHAIN_PODCAST. Add music_podcast to the chain."
+                    .into(),
+            );
+        }
+        Ok(())
     }
 
     /// Reads the groups from a set of variables.
@@ -247,8 +279,6 @@ impl NodeMediums {
     /// - Section 2.1: `NODE_MEDIUMS` names an unknown group, names a group
     ///   twice or names no group.
     /// - Section 3.1: an admission value is not `open` or `list`.
-    /// - Section 4.4: `NODE_MEDIUMS` holds `podcast` and `VERIFIER_CHAIN_PODCAST`
-    ///   is not set.
     /// - Section 4.6: `VERIFIER_CHAIN_MUSIC` is set, a variable names a group
     ///   that the node does not hold or that does not exist, or a chain names
     ///   an unknown verifier.
@@ -328,11 +358,7 @@ impl NodeMediums {
                     .map_err(|err| format!("{err} ({chain_name})"))?;
                 Some(spec.names.join(","))
             } else if group == MediumGroup::Podcast {
-                return Err(format!(
-                    "ADR 0110 §4.4: NODE_MEDIUMS holds podcast and {chain_name} is not set. \
-                     The record of the group gives its default chain, and ADR 0109 is \
-                     not accepted. Set {chain_name}."
-                ));
+                Some("content_hash,feed_guid,podcast_support,music_podcast,enclosure_type".into())
             } else {
                 None
             };

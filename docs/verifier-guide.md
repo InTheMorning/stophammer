@@ -126,6 +126,10 @@ Publisher feeds use `VERIFIER_CHAIN_PUBLISHER`. Its default chain is
 
 The `VERIFIER_CHAIN` environment variable controls which quality verifiers run and in what order. It is a comma-separated list of verifier names. `crawl_token` is not a correct name here ([ADR 0051](adr/archive/0051-feed-content-comes-from-its-source-url.md) section 4). The node always checks the crawl token first. `build_chain` panics if the list names it.
 
+The podcast chain also supports `podcast_support` and `music_podcast`. The
+default chain is `content_hash,feed_guid,podcast_support,music_podcast,enclosure_type`
+([ADR 0114](adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) §2).
+
 ```bash
 # Default (all built-ins in recommended order)
 VERIFIER_CHAIN=content_hash,medium_music,feed_guid,v4v_payment,enclosure_type

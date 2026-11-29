@@ -13,5 +13,7 @@ pub mod crawl_token;
 pub mod enclosure_type;
 pub mod feed_guid;
 pub mod medium_music;
+pub mod music_podcast;
 pub mod payment_route_sum;
+pub mod podcast_support;
 pub mod v4v_payment;

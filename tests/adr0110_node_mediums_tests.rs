@@ -58,6 +58,42 @@ fn node_mediums_parse_the_environment() {
 }
 
 #[test]
+fn open_podcast_group_needs_music_podcast_and_gets_the_default_chain() {
+    let short_chain = NodeMediums::from_vars(&vars(&[
+        ("NODE_MEDIUMS", "music,podcast"),
+        ("VERIFIER_CHAIN_PODCAST", "feed_guid"),
+    ]))
+    .expect("from_vars does not run the check of ADR 0114 §1.4");
+    let error = short_chain
+        .check_music_podcast()
+        .expect_err("open podcast group needs music_podcast");
+    assert_eq!(
+        error,
+        "ADR 0114 §1.4: the open group podcast needs music_podcast in VERIFIER_CHAIN_PODCAST. Add music_podcast to the chain."
+    );
+
+    let listed = NodeMediums::from_vars(&vars(&[
+        ("NODE_MEDIUMS", "music,podcast"),
+        ("MEDIUM_ADMISSION_PODCAST", "list"),
+        ("VERIFIER_CHAIN_PODCAST", "feed_guid"),
+    ]))
+    .expect("list group");
+    listed
+        .check_music_podcast()
+        .expect("the check applies only to an open group");
+
+    let settings = NodeMediums::from_vars(&vars(&[("NODE_MEDIUMS", "music,podcast")]))
+        .expect("default podcast chain");
+    settings
+        .check_music_podcast()
+        .expect("the default chain names music_podcast");
+    assert_eq!(
+        settings.groups[1].chain.as_deref(),
+        Some("content_hash,feed_guid,podcast_support,music_podcast,enclosure_type")
+    );
+}
+
+#[test]
 fn publisher_chain_defaults_and_checks_its_verifiers() {
     let defaults = NodeMediums::from_vars(&HashMap::new()).expect("default settings");
     assert_eq!(defaults.publisher_chain, None);
@@ -122,11 +158,6 @@ fn node_mediums_refuse_each_bad_value() {
                 ("VERIFIER_CHAIN_PODCAST", "no_such_verifier"),
             ],
             "ADR 0110 §4.6",
-        ),
-        (
-            "podcast with no chain",
-            vec![("NODE_MEDIUMS", "music,podcast")],
-            "ADR 0110 §4.4",
         ),
     ];
     for (label, pairs, section) in cases {
