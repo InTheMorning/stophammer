@@ -1,8 +1,8 @@
 # ADR 0113: A Block Can Allow One Group
 
 ## Status
-Proposed on 2026-11-28. No code is written. Task 001 of this record does the
-work, for the release after 0.23.0.
+Accepted on 2026-11-28 by the operator. No code is written. Tasks 001 to 004
+of this record do the work, for the release after 0.23.0.
 
 On 2026-11-28 the orchestrator session sent the proposal of
 musicindex-research commit `870b201`
@@ -12,8 +12,7 @@ leaves the other medium of the same group open (Context).
 
 - Operator choice of 2026-11-28 (research commit `0289287`): a row names the
   one correct group. It refuses each submission when the declared medium is
-  not in that group. The operator can change this choice before this record is
-  Accepted.
+  not in that group.
 
 - Bar: crosses modules (the ingest check, the signed events and the apply of
   a community node) and difficult to change (a field of a signed event that
@@ -141,7 +140,7 @@ A feed with a row comes back only when these conditions are all correct:
 
 ### 6. The rows after the deploy
 
-After the deploy of this record, the operator writes these rows. Task 001
+After the deploy of this record, the operator writes these rows. Task 004
 gives the steps.
 
 1. The four rows of the Context (the GUID row and the URL row of the Business
@@ -193,7 +192,7 @@ of the row stays in the index while its live feed declares a different group.
 
 ## Verification
 
-Task 001 gives the tests. Each one is mechanical:
+Tasks 001 and 002 give the tests. Each one is mechanical:
 
 1. A GUID row with the group `music`. A submission that declares `music` and
    a submission that declares `musicL` pass the row, and get the result of the

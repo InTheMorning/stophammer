@@ -1080,6 +1080,36 @@ with reason `source_refused`, and its answer has no `retire_pending`. The
 primary writes a hold and no block. An
 accepted body or a `no_change` answer from the source URL clears the timer.
 
+Time alone does nothing. The primary examines the timer only when a
+submission arrives. ADR 0110 §10 owns these rules, and ADR 0053 §1 owns the
+block.
+
+| Submission | Feed in the index at this source URL? | Result |
+|---|---|---|
+| Its GUID or a URL matches a `feed_blocks` row | any | `blocked`. Not counted. The row stays until an operator deletes it |
+| A body that a medium, admission, verifier or publisher check refuses | no | Refused. Not counted, because no record can retire |
+| The same | yes, no timer | Refused. The timer starts, and the answer has `retire_pending: true` |
+| The same | yes, first refusal less than 24 hours before | Refused. The first time stays, and the answer has `retire_pending: true` |
+| The same | yes, first refusal 24 hours or more before | The feed retires with `source_refused`. The primary writes a hold |
+| A body that the node accepts, or a `no_change` answer | yes | The timer is deleted. A later refusal starts a new timer |
+| A refusal for a limit, an incorrect crawl token, `retired_source_conflict` or a node error | any | Not counted |
+| No body (a gone report) | any | The gone rules of ADR 0067 apply, not this count |
+
+Examples:
+
+- A feed has a block row with reason `retired`. Its publisher corrects the
+  medium. Each crawl still gets `blocked`, and nothing changes after
+  24 hours. Delete the row with `DELETE /v1/blocks/{block_id}` to let the
+  feed in again.
+- A feed in the index changes its medium from `music` to `video` at 09:00.
+  The crawl at 09:00 starts the timer. The crawl at 21:00 is refused, and the
+  feed stays. The crawl at 09:30 on the next day retires it. When the feed
+  declares `music` again and passes the chain, it comes back from its source
+  URL.
+- The same feed declares `music` again at 20:00, before its second refusal.
+  The node accepts the body and deletes the timer. A refusal at 10:00 on the
+  next day starts a new timer.
+
 ### Ingest warns `move to ... refused`
 
 A record can leave a URL by a move or by an operator relocation. A later body

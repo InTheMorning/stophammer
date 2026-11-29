@@ -381,7 +381,8 @@ these rules:
 
 The node checks a block table right after the crawl-token check. The check
 reads the declared GUID and both URLs. A match rejects the submission. The
-node signs no event.
+node signs no event. A block refusal is not a counted refusal
+(ADR 0110 §10.2), and a block does not expire.
 
 | Value | Meaning | The crawler should |
 |-------|---------|---------------------|
@@ -452,10 +453,17 @@ section 2).
 | `source_gone` | A second accepted report, 24 hours or more after the first. The record is retired | Stop crawling this URL |
 | `source_gone_ignored` | The node did not accept the report. The URL is not a stored source URL. Or a redirect carried it. Or the report is a `404` from a host that is not listed | Nothing to do |
 
+The node counts a refusal only when two conditions are true: the submission
+has a body, and its URL is the stored source URL of a feed in the index
+(ADR 0110 §10.2).
+
 A counted refusal of a held feed includes `retire_pending: true`. A refusal
 24 hours or more after the first retires the feed with reason
 `source_refused`. The node writes a hold and no block. The answer of that
-retire does not include `retire_pending`, because no record waits.
+retire does not include `retire_pending`, because no record waits. An
+accepted body or a `no_change` answer deletes the time of the first refusal.
+The section "A held feed gets a counted refusal" of `docs/operations.md`
+gives the full table.
 
 **Feed retirement reasons:**
 

@@ -57,6 +57,11 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0112](docs/adr/0112-the-podcast-ingest-limits-and-the-push-batches.md)
   gives the ingest limits of the group `podcast`, as constants, and the
   ordered push batches. Task 011 does it after task 003.
+- [ADR 0113](docs/adr/0113-a-block-can-apply-to-one-group.md) is Accepted,
+  for the release after 0.23.0, on the branch `adr0039-after-0.23.0`. Tasks
+  001 to 003 build it in sequence, and task 004 writes the rows after the
+  deploy. Each task changes `docs/API.md` and `docs/operations.md` in the
+  commit of its code.
 - [ADR 0106](docs/adr/0106-a-feed-changes-its-guid-in-place.md): no release
   holds it. After the deploy, the next submission of each source URL with a
   new GUID changes its record in place.

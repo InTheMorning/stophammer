@@ -75,10 +75,14 @@ The primary:
 - fans out sync traffic to community nodes
 - serves the full read API
 
-If you need to keep a known-bad feed out of the index, add `feed_blocklist`
-to `VERIFIER_CHAIN` and set exact-match `BLOCKED_FEED_GUIDS` and/or
-`BLOCKED_FEED_URLS` on the primary. Community nodes follow the primary's
-decision and do not re-run verifiers locally.
+To keep a known-bad feed out of the index, retire it with
+`DELETE /v1/feeds/{guid}`, or write a block with `POST /v1/blocks`. The node
+checks each block before the verifier chain (ADR 0053 §1). A block stays
+until an operator deletes it. `BLOCKED_FEED_GUIDS` and `BLOCKED_FEED_URLS`
+seed block rows at the start of the primary. Community nodes get each block
+as a signed event and do not run verifiers. The section "A held feed gets a
+counted refusal" in [operations.md](operations.md) tells what happens to a
+feed over time.
 
 ### I want to run a community replica
 
