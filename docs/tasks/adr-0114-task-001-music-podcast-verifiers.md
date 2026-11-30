@@ -79,8 +79,8 @@ Main session choices of 2026-11-29. They are not operator decisions.
    - A function that makes the known-song test from a `rusqlite::Connection`
      (§3.1). It reads only feeds of the group `music`.
 3. Write `podcast_support` (§2.2) and `music_podcast` (§3). `music_podcast`
-   gives `Fail` with the text `[music_podcast] no_song` or
-   `[music_podcast] too_few_episodes`, and `Pass` in the two other cases.
+   gives `Fail` with the text `no_song` or `too_few_episodes`, and `Pass` in
+   the two other cases. The chain puts `[music_podcast]` before the text.
 4. Add the two names to `KNOWN_VERIFIERS` and `build_chain`.
 5. In `NodeMediums::from_vars`:
    - When `VERIFIER_CHAIN_PODCAST` is not set, use the default chain of §2.1.

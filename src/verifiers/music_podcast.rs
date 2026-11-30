@@ -11,6 +11,8 @@ impl Verifier for MusicPodcastVerifier {
         "music_podcast"
     }
 
+    /// The chain puts `[music_podcast]` before the text, so the text has no
+    /// prefix (ADR 0114 §3.5).
     fn verify(&self, ctx: &IngestContext) -> VerifyResult {
         let Some(feed) = &ctx.request.feed_data else {
             return VerifyResult::Pass;
@@ -22,12 +24,12 @@ impl Verifier for MusicPodcastVerifier {
         ) {
             Ok(AdmissionResult::WholeFeed | AdmissionResult::EpisodesOnly(_)) => VerifyResult::Pass,
             Ok(AdmissionResult::Refused(RefusalReason::NoSong)) => {
-                VerifyResult::Fail("[music_podcast] no_song".into())
+                VerifyResult::Fail("no_song".into())
             }
             Ok(AdmissionResult::Refused(RefusalReason::TooFewEpisodes)) => {
-                VerifyResult::Fail("[music_podcast] too_few_episodes".into())
+                VerifyResult::Fail("too_few_episodes".into())
             }
-            Err(error) => VerifyResult::Fail(format!("[music_podcast] database error: {error}")),
+            Err(error) => VerifyResult::Fail(format!("database error: {error}")),
         }
     }
 }

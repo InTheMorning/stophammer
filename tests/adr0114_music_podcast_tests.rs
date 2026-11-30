@@ -8,6 +8,10 @@ use stophammer::model::ValueTimeSplitForm;
 use stophammer::music_podcast::{self, AdmissionResult, RefusalReason};
 
 fn feed(song_counts: &[usize]) -> IngestFeedData {
+    serde_json::from_value(feed_value(song_counts)).expect("feed data")
+}
+
+fn feed_value(song_counts: &[usize]) -> Value {
     let tracks: Vec<Value> = song_counts
         .iter()
         .enumerate()
@@ -29,13 +33,12 @@ fn feed(song_counts: &[usize]) -> IngestFeedData {
             })
         })
         .collect();
-    serde_json::from_value(json!({
+    json!({
         "feed_guid": "podcast-guid",
         "title": "Podcast",
         "explicit": false,
         "tracks": tracks
-    }))
-    .expect("feed data")
+    })
 }
 
 #[test]
@@ -207,4 +210,34 @@ fn podcast_support_accepts_an_item_funding_link_and_refuses_no_support() {
         PodcastSupportVerifier.verify(&ctx),
         VerifyResult::Fail(_)
     ));
+}
+
+/// ADR 0114 §3.5: the chain gives each refusal reason with one prefix.
+#[test]
+fn music_podcast_refusal_reasons_have_one_prefix() {
+    use stophammer::verify::{ChainSpec, IngestContext, build_chain};
+
+    let spec = ChainSpec::parse_checked("music_podcast").expect("chain");
+    let chain = build_chain(&spec, "adr0114-token".to_owned());
+    let conn = common::test_db();
+    for song in 0..2 {
+        let remote_feed = format!("remote-feed-{song}");
+        insert_feed(&conn, &remote_feed, "music");
+        insert_track(&conn, &format!("song-{song}"), &remote_feed);
+    }
+
+    for (song_counts, reason) in [
+        (&[0_usize, 0][..], "[music_podcast] no_song"),
+        (&[2, 2][..], "[music_podcast] too_few_episodes"),
+    ] {
+        let mut request = support_request(&feed_value(song_counts));
+        "adr0114-token".clone_into(&mut request.crawl_token);
+        let ctx = IngestContext {
+            request: &request,
+            db: &conn,
+            existing: None,
+        };
+        let error = chain.run(&ctx).expect_err("refused feed");
+        assert_eq!(error.0, reason);
+    }
 }
