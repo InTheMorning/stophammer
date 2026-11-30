@@ -1,8 +1,9 @@
 # ADR 0114: A Music Podcast Is Admitted By Its Known Songs
 
 ## Status
-Accepted on 2026-11-29 by the operator. No code is written. The acceptance
-also decides §4.1 and §5. The open points of §10 stay open.
+Accepted on 2026-11-29 by the operator. The code is committed, and no
+release holds it. The acceptance also decides §4.1 and §5. §10 gives the
+operator decisions and the one open measurement.
 
 On 2026-11-29 the orchestrator session asked the stophammer session to write
 this record. The orchestrator writes no other proposal. The research note
@@ -10,6 +11,7 @@ this record. The orchestrator writes no other proposal. The research note
 records the operator choices in its section "Operator choices" (commit
 `dbfcfff`).
 
+- Revised: 2026-11-29. The operator decided §10 items 1, 3, 4 and 6.
 - Supersedes: ADR 0109. This record restates each live rule of ADR 0109:
   §1.2 and §1.3 in §1, §2.5 in §8, §3 in §2, and §5 in §9. It replaces the
   list admission of ADR 0109 §1.1 and the list mode of ADR 0109 §2.
@@ -207,18 +209,26 @@ The crawler follows no remote item of a podcast feed. It follows the
 - A podcast client in musicindex-lib.
 - A copy of the PI API.
 
-### 10. Open points
+### 10. Operator decisions and open points
 
 1. **The VTS follow.** The crawler can follow the `remoteItem` of each VTS
    entry of a podcast feed to its music feed. This increases the known songs.
-   It changes §8. The operator has not decided it.
+   It changes §8. Operator decision of 2026-11-29: the crawler does not
+   follow these entries.
+
+   After the first `podcastindex` pass that reads the VTS list, count the
+   refused feeds. Also count the VTS entries with a song that the node does
+   not hold. A new record can add the follow from these counts. The counts
+   are open.
 2. **The owner of the allow list.** The operator keeps
    `MUSIC_PODCAST_ALLOW_GUIDS` in the environment file of the primary. A
    different owner or store needs a change of this record.
 3. **Musician interviews.** An interview with 3 or more known songs is
-   shown, for example "Sunday Brunch" of Plebchain Radio. The operator has not
-   decided if musicindex shows such an episode.
+   shown, for example "Sunday Brunch" of Plebchain Radio. Operator decision
+   of 2026-11-29: the node shows such an episode. No rule identifies an
+   interview.
 4. **An age rule.** A feed with only old episodes passes as a new feed does.
+   Operator decision of 2026-11-29: no age rule.
 5. **Directly paid entries.** The mockup could count a local VTS entry as its
    duration divided by a number of minutes. The approved default is off, so
    §3.2 counts none.
@@ -227,8 +237,8 @@ The crawler follows no remote item of a podcast feed. It follows the
    retires (§4.4). A refused feed has no stored hash, so the node examines it
    again at each crawl. Most podcast feeds change at each new episode.
    Recommendation: no new pass now. If a result stays old for too long, a
-   periodic `refresh` with `FORCE_REINGEST=true` for the held `podcast` feeds calculates it
-   again. The operator has not decided it.
+   periodic `refresh` with `FORCE_REINGEST=true` for the held `podcast` feeds
+   calculates it again. Operator decision of 2026-11-29: no new pass now.
 
 ## Consequences
 

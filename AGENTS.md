@@ -23,8 +23,8 @@ release, except the work in the next list.
   no code, so no release holds it.
 - [ADR 0114](docs/adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md)
   is Accepted. The code of its four task packets is committed in
-  `stophammer` and `stophammer-crawler`, and no release holds it. Its §10
-  gives the open points.
+  `stophammer` and `stophammer-crawler`, and no release holds it. Its
+  §10 item 1 gives a count after the first pass that reads the VTS list.
 
 ### Open Checks
 
