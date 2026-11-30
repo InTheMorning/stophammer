@@ -59,6 +59,7 @@ pub mod model;
 pub mod music_podcast;
 pub mod node_mediums;
 pub mod openapi;
+pub mod podcast_plays;
 pub mod quality;
 pub mod query;
 pub mod search;

@@ -310,6 +310,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0073_feed_block_allowed_group.sql"),
     // Migration 74 stores whether a podcast episode is hidden (ADR 0114 §4).
     include_str!("../migrations/0074_track_hidden.sql"),
+    // Migration 75 indexes remote item GUIDs for podcast play reads (ADR 0115 §5.1).
+    include_str!("../migrations/0075_vts_remote_item_index.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement

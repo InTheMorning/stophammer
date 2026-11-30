@@ -178,6 +178,7 @@ CREATE TABLE IF NOT EXISTS value_time_splits (
 
 CREATE INDEX IF NOT EXISTS idx_vts_source ON value_time_splits(source_feed_guid, source_track_guid);
 CREATE INDEX IF NOT EXISTS idx_vts_track_guid_only ON value_time_splits(source_track_guid);
+CREATE INDEX IF NOT EXISTS idx_vts_remote_item ON value_time_splits(remote_item_guid);
 
 -- The recipients of a local split, in source order (ADR 0073 §2).
 CREATE TABLE IF NOT EXISTS value_time_split_recipients (
