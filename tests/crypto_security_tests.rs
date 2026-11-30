@@ -1,7 +1,6 @@
 mod common;
 
-use ed25519_dalek::{Signature, Signer, SigningKey, Verifier};
-use rand_core::OsRng;
+use ed25519_dalek::{Signature, Signer, Verifier};
 use rusqlite::params;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
@@ -17,7 +16,7 @@ use std::collections::HashSet;
 fn signature_bound_to_event_type() {
     use stophammer::event::{EventSigningPayload, EventType};
 
-    let key = SigningKey::generate(&mut OsRng);
+    let key = stophammer::signing::new_signing_key().expect("random key");
 
     let payload_json = r#"{"artist":{"artist_id":"a1","name":"Test","name_lower":"test","created_at":1,"updated_at":1}}"#;
 
@@ -398,7 +397,7 @@ fn verify_event_signature_rejects_unknown_signer() {
     use stophammer::model::Artist;
 
     let signer = common::temp_signer("crypto-sec-test-3");
-    let attacker_key = SigningKey::generate(&mut OsRng);
+    let attacker_key = stophammer::signing::new_signing_key().expect("random key");
     let attacker_pubkey = hex::encode(attacker_key.verifying_key().to_bytes());
 
     let artist = Artist {

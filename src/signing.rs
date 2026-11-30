@@ -12,7 +12,6 @@
 
 use crate::event::{Event, EventSigningPayload, EventType};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use rand_core::OsRng;
 use sha2::{Digest, Sha256};
 use std::fmt;
 
@@ -78,6 +77,19 @@ impl std::error::Error for SigningError {
     }
 }
 
+/// Makes a new ed25519 signing key from 32 bytes of the system random source.
+///
+/// An ed25519 secret key is 32 random bytes, so the key needs no RNG type.
+///
+/// # Errors
+///
+/// Returns [`SigningError::Io`] when the system random source fails.
+pub fn new_signing_key() -> Result<SigningKey, SigningError> {
+    let mut secret = [0_u8; 32];
+    getrandom::fill(&mut secret).map_err(std::io::Error::other)?;
+    Ok(SigningKey::from_bytes(&secret))
+}
+
 impl NodeSigner {
     /// Loads a 32-byte ed25519 signing key from `path`, or generates one on first run.
     ///
@@ -99,7 +111,7 @@ impl NodeSigner {
             })?;
             SigningKey::from_bytes(&arr)
         } else {
-            let key = SigningKey::generate(&mut OsRng);
+            let key = new_signing_key()?;
             std::fs::write(path, key.to_bytes())?;
             #[cfg(unix)]
             {

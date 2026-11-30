@@ -1,7 +1,6 @@
 mod common;
 
 use ed25519_dalek::{Signer, SigningKey};
-use rand_core::OsRng;
 use rusqlite::params;
 use sha2::{Digest, Sha256};
 
@@ -97,7 +96,7 @@ fn event_payload_tagged_envelope() {
 fn event_seq_monotonic() {
     let conn = common::test_db();
     let now = common::now();
-    let key = SigningKey::generate(&mut OsRng);
+    let key = stophammer::signing::new_signing_key().expect("random key");
 
     let payload = r#"{"artist":{"artist_id":"a1","name":"A","name_lower":"a","created_at":1,"updated_at":1}}"#;
 
@@ -138,7 +137,7 @@ fn event_seq_monotonic() {
 fn event_idempotent_insert() {
     let conn = common::test_db();
     let now = common::now();
-    let key = SigningKey::generate(&mut OsRng);
+    let key = stophammer::signing::new_signing_key().expect("random key");
     let pubkey_hex = hex::encode(key.verifying_key().to_bytes());
 
     let event_id = "evt-idem-1";
@@ -192,7 +191,7 @@ fn event_idempotent_insert() {
 fn event_pagination() {
     let conn = common::test_db();
     let now = common::now();
-    let key = SigningKey::generate(&mut OsRng);
+    let key = stophammer::signing::new_signing_key().expect("random key");
 
     let payload = r#"{"artist":{"artist_id":"a1","name":"A","name_lower":"a","created_at":1,"updated_at":1}}"#;
 

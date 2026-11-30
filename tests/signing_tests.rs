@@ -1,13 +1,12 @@
 mod common;
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier};
-use rand_core::OsRng;
 use rusqlite::params;
 use sha2::{Digest, Sha256};
 
 #[test]
 fn signing_key_roundtrip() {
-    let key = SigningKey::generate(&mut OsRng);
+    let key = stophammer::signing::new_signing_key().expect("random key");
     let path = "/tmp/stophammer-test-key";
     std::fs::write(path, key.to_bytes()).unwrap();
     let loaded_bytes = std::fs::read(path).unwrap();
@@ -26,7 +25,7 @@ fn event_signature_stored_correctly() {
     let now = common::now();
 
     // Generate a signing key and sign a dummy event
-    let key = SigningKey::generate(&mut OsRng);
+    let key = stophammer::signing::new_signing_key().expect("random key");
     let pubkey_hex = hex::encode(key.verifying_key().to_bytes());
 
     let event_id = "evt-sig-store-1";
@@ -81,7 +80,7 @@ fn wrong_pubkey_rejects() {
     let now = common::now();
 
     // Sign with key A
-    let key_a = SigningKey::generate(&mut OsRng);
+    let key_a = stophammer::signing::new_signing_key().expect("random key");
     let event_id = "evt-wrong-pk";
     let event_type = "artist_upserted";
     let payload_json = r#"{"artist":{"artist_id":"a2","name":"A","name_lower":"a","created_at":1,"updated_at":1}}"#;
@@ -101,7 +100,7 @@ fn wrong_pubkey_rejects() {
     let sig: Signature = key_a.sign(&digest);
 
     // Attempt verification with key B (different key)
-    let key_b = SigningKey::generate(&mut OsRng);
+    let key_b = stophammer::signing::new_signing_key().expect("random key");
     let verifier_b = key_b.verifying_key();
 
     let result = verifier_b.verify(&digest, &sig);
@@ -112,7 +111,7 @@ fn wrong_pubkey_rejects() {
 fn tampered_payload_rejects() {
     let now = common::now();
 
-    let key = SigningKey::generate(&mut OsRng);
+    let key = stophammer::signing::new_signing_key().expect("random key");
     let verifier = key.verifying_key();
 
     let event_id = "evt-tamper";
