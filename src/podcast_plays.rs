@@ -6,6 +6,22 @@ use rusqlite::{Connection, params, params_from_iter, types::Value};
 
 use crate::db::{self, DbError};
 
+#[cfg(feature = "test-util")]
+static PLAY_COUNTS_FOR_CALLS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
+/// Resets the test count for calls to `play_counts_for`.
+#[cfg(feature = "test-util")]
+pub fn reset_play_counts_for_calls() {
+    PLAY_COUNTS_FOR_CALLS.store(0, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Returns the test count for calls to `play_counts_for`.
+#[cfg(feature = "test-util")]
+pub fn play_counts_for_calls() -> usize {
+    PLAY_COUNTS_FOR_CALLS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayRow {
     pub feed_guid: String,
@@ -150,6 +166,8 @@ pub fn play_counts_for(
     conn: &Connection,
     songs: &[(String, String)],
 ) -> Result<HashMap<(String, String), PlayCounts>, DbError> {
+    #[cfg(feature = "test-util")]
+    PLAY_COUNTS_FOR_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     if songs.is_empty() {
         return Ok(HashMap::new());
     }

@@ -903,7 +903,9 @@ shown episodes only. ADR 0114 section 4 owns this rule.
 Returns a single feed by its `podcast:guid`.
 
 - **Authentication:** None
-- **Include options:** `tracks`, `payment_routes`, `value_blocks`, `source_links`, `source_ids`, `source_contributors`, `source_platforms`, `source_release_claims`, `remote_items`, `podroll`, `publisher`
+- **Include options:** `tracks`, `payment_routes`, `value_blocks`, `source_links`, `source_ids`, `source_contributors`, `source_platforms`, `source_release_claims`, `remote_items`, `podroll`, `publisher`, `podcast_plays`
+
+The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to each track row from `include=tracks,podcast_plays`. The node gives these fields only when the music path holds `podcast` (ADR 0115 section 3).
 
 **Publisher feeds and groups.** A publisher feed has no group of its own. The
 group of an item of a publisher feed is the group of its target feed. The node
@@ -2110,12 +2112,25 @@ relay means the event is dead: the stream ended, or the relay never held it.
 
 ## 6. Queries -- Tracks
 
+### GET /v1/tracks
+
+Lists tracks that have the artist name given in `artist`. The name match ignores capitalization. The response is paginated newest first.
+
+- **Authentication:** None
+- **Parameters:** `artist`, `limit`, `cursor`, `include`
+- **Include options:** `podcast_plays`
+
+The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to each row. The node gives these fields only when the music path holds `podcast` (ADR 0115 section 3).
+Without this include, the response has no count fields.
+
 ### GET /v1/feeds/{guid}/tracks/{track_guid}
 
 Canonical track lookup by parent `feed_guid` plus raw source `track_guid`.
 
 - **Authentication:** None
-- **Include options:** `payment_routes`, `value_blocks`, `value_time_splits`, `local_value_time_splits`, `source_links`, `source_ids`, `source_contributors`, `source_release_claims`, `source_enclosures`, `source_transcripts`, `remote_items`, `publisher`
+- **Include options:** `payment_routes`, `value_blocks`, `value_time_splits`, `local_value_time_splits`, `source_links`, `source_ids`, `source_contributors`, `source_release_claims`, `source_enclosures`, `source_transcripts`, `remote_items`, `publisher`, `podcast_plays`
+
+The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the track. The node gives these fields only when the music path holds `podcast` (ADR 0115 section 3).
 
 **Response (`200 OK`):** same shape as `GET /v1/tracks/{guid}`.
 
@@ -2172,7 +2187,9 @@ publish the same `track_guid`, the endpoint returns `409 Conflict` with
 canonical feed-scoped URLs for the caller to retry.
 
 - **Authentication:** None
-- **Include options:** `payment_routes`, `value_blocks`, `value_time_splits`, `local_value_time_splits`, `source_links`, `source_ids`, `source_contributors`, `source_release_claims`, `source_enclosures`, `source_transcripts`, `remote_items`, `publisher`
+- **Include options:** `payment_routes`, `value_blocks`, `value_time_splits`, `local_value_time_splits`, `source_links`, `source_ids`, `source_contributors`, `source_release_claims`, `source_enclosures`, `source_transcripts`, `remote_items`, `publisher`, `podcast_plays`
+
+The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the track. The node gives these fields only when the music path holds `podcast` (ADR 0115 section 3).
 
 **Response (`200 OK`):**
 
@@ -2701,8 +2718,9 @@ index (ADR 0071 section 5).
   "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "search_medium", "podcast_plays"],
   "entity_types": ["feed", "track", "publisher"],
   "include_params": {
-    "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher"],
-    "track": ["payment_routes", "value_blocks", "value_time_splits", "local_value_time_splits", "source_links", "source_ids", "source_contributors", "source_release_claims", "source_enclosures", "source_transcripts", "remote_items", "publisher"],
+    "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher", "podcast_plays"],
+    "track": ["payment_routes", "value_blocks", "value_time_splits", "local_value_time_splits", "source_links", "source_ids", "source_contributors", "source_release_claims", "source_enclosures", "source_transcripts", "remote_items", "publisher", "podcast_plays"],
+    "track_list": ["podcast_plays"],
     "feed_list": ["link_facts", "named_feeds"],
     "artist_list": ["link_facts"],
     "search": ["link_facts"]
@@ -2756,6 +2774,8 @@ each feed and publisher hit of `GET /v1/search` (ADR 0094 sections 2 and 3).
 section 4). A client sends `medium` only when the node lists `search_medium`.
 
 The `podcast_plays` value means that the node serves this read. The music path includes this value only when the node holds `podcast` (ADR 0115 section 3).
+
+The `feed`, `track` and `track_list` entries name the include on feed, track and artist track list reads. The artist track list is `GET /v1/tracks?artist=...&include=podcast_plays`.
 
 `feed_by_url` marks `GET /v1/feeds/by-url` (ADR 0088 section 4). A node with no
 `feed_by_url` answers that path as a feed read of the GUID `by-url`, which gives

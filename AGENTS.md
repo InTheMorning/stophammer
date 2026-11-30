@@ -25,6 +25,11 @@ release, except the work in the next list.
   is Accepted. The code of its four task packets is committed in
   `stophammer` and `stophammer-crawler`, and no release holds it. Its
   §10 item 1 gives a count after the first pass that reads the VTS list.
+- [ADR 0115](docs/adr/0115-a-song-gives-the-podcast-episodes-that-play-it.md)
+  is Accepted. The code of its three task packets is committed in
+  `stophammer`, and no release holds it. It gives no play until the node
+  holds the group `podcast`. After that deploy, measure the index on the
+  production data ([task 001](docs/tasks/adr-0115-task-001-podcast-play-query.md)).
 
 ### Open Checks
 
@@ -43,9 +48,6 @@ Each line gives the owner, the condition and the next action.
   until the check passes (ADR 0077 §2).
 - [ADR 0103](docs/adr/0103-a-marked-publisher-feed-is-a-person.md) is
   Proposed. No code is written.
-- [ADR 0115](docs/adr/0115-a-song-gives-the-podcast-episodes-that-play-it.md)
-  is Accepted. No code is written. It gives no play until the node holds the
-  group `podcast`.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
   4, 5 and 6 stay open. The deploy keeps

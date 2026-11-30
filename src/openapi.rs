@@ -580,7 +580,8 @@ fn spec_value(mode: DocMode) -> Value {
                 vec![
                     query_param("artist", "string", None, true, "Artist name to filter by (case-insensitive exact match)."),
                     limit_query_param("Maximum rows to return.", query::LIST_LIMIT_MAX),
-                    query_param("cursor", "string", None, false, "Opaque pagination cursor.")
+                    query_param("cursor", "string", None, false, "Opaque pagination cursor."),
+                    include_query_param(query::TRACK_LIST_INCLUDES)
                 ],
                 None,
                 json!({
@@ -707,7 +708,8 @@ fn spec_value(mode: DocMode) -> Value {
                             "entity_types": ["feed", "track"],
                             "include_params": {
                                 "feed": query::FEED_INCLUDES,
-                                "track": query::TRACK_INCLUDES
+                                "track": query::TRACK_INCLUDES,
+                                "track_list": query::TRACK_LIST_INCLUDES
                             },
                             "search_filters": search_filters_example(),
                             "medium_groups": ["music", "podcast"]

@@ -43,6 +43,11 @@ const INCLUDE_ROUTES: &[(&str, &str, &[&str])] = &[
         stophammer::query::TRACK_INCLUDES,
     ),
     (
+        "/v1/tracks",
+        "handle_artist_tracks",
+        stophammer::query::TRACK_LIST_INCLUDES,
+    ),
+    (
         "/v1/feeds/{guid}/tracks/{track_guid}",
         "build_track_response",
         stophammer::query::TRACK_INCLUDES,

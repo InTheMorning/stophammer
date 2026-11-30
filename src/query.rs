@@ -33,7 +33,7 @@ use crate::model::{
     order_key, sort_key, web_link_for_read, web_url_or_none,
 };
 use crate::podcast_plays::{self, PlayCursor, PlayRow};
-use crate::{api, db, event, live, medium};
+use crate::{api, db, event, live, medium, node_mediums::NodeGroups};
 
 // ── Pagination ──────────────────────────────────────────────────────────────
 
@@ -215,11 +215,15 @@ impl ListQuery {
     fn capped_limit(&self) -> i64 {
         self.limit.unwrap_or(50).clamp(1, LIST_LIMIT_MAX)
     }
+}
 
-    fn includes(&self, field: &str) -> bool {
-        self.include
-            .as_deref()
-            .is_some_and(|s| s.split(',').any(|f| f.trim() == field))
+fn include_named(include: Option<&str>, name: &str) -> bool {
+    include.is_some_and(|value| value.split(',').any(|part| part.trim() == name))
+}
+
+impl ListQuery {
+    fn includes(&self, name: &str) -> bool {
+        include_named(self.include.as_deref(), name)
     }
 }
 
@@ -416,11 +420,16 @@ pub struct ArtistTracksQuery {
     artist: String,
     limit: Option<i64>,
     cursor: Option<String>,
+    include: Option<String>,
 }
 
 impl ArtistTracksQuery {
     fn capped_limit(&self) -> i64 {
         self.limit.unwrap_or(50).clamp(1, LIST_LIMIT_MAX)
+    }
+
+    fn includes(&self, name: &str) -> bool {
+        include_named(self.include.as_deref(), name)
     }
 }
 
@@ -451,6 +460,7 @@ pub const FEED_INCLUDES: &[&str] = &[
     "remote_items",
     "podroll",
     "publisher",
+    "podcast_plays",
 ];
 
 /// The include names `GET /v1/feeds/recent` and `GET /v1/feeds/by-name`
@@ -656,7 +666,11 @@ pub const TRACK_INCLUDES: &[&str] = &[
     "source_transcripts",
     "remote_items",
     "publisher",
+    "podcast_plays",
 ];
+
+/// The include names `GET /v1/tracks` accepts.
+pub const TRACK_LIST_INCLUDES: &[&str] = &["podcast_plays"];
 
 // ── Serializable types ──────────────────────────────────────────────────────
 
@@ -1160,6 +1174,10 @@ struct TrackSummary {
     feed_image_url: Option<String>,
     track_number: Option<i64>,
     publisher_text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    podcast_play_count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    podcast_count: Option<i64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -1235,6 +1253,10 @@ struct TrackResponse {
     remote_items: Option<Vec<TrackRemoteItemResponse>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     publisher: Option<Vec<PublisherResponse>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    podcast_play_count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    podcast_count: Option<i64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -1391,6 +1413,10 @@ struct ArtistTrackItem {
     /// 0049 §5.
     release_artist_source: Option<String>,
     created_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    podcast_play_count: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    podcast_count: Option<i64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -2261,6 +2287,7 @@ async fn handle_get_feed(
     Path(feed_guid): Path<String>,
     Query(params): Query<ListQuery>,
 ) -> Result<Response, api::ApiError> {
+    let plays_allowed = podcast_plays_allowed(group, &state.groups);
     let state2 = Arc::clone(&state);
     let outcome = tokio::task::spawn_blocking(move || {
         // Mutex safety compliant — 2026-03-12
@@ -2292,7 +2319,7 @@ async fn handle_get_feed(
             return Ok::<_, api::ApiError>(outcome);
         };
 
-        let resp = build_feed_response(&conn, group, row, &params)?;
+        let resp = build_feed_response(&conn, group, plays_allowed, row, &params)?;
 
         Ok(FeedDetailOutcome::Found(Box::new(QueryResponse {
             data: resp,
@@ -2717,6 +2744,7 @@ fn live_value_uri_response(uri: Option<&str>) -> Option<String> {
 fn build_feed_response(
     conn: &rusqlite::Connection,
     group: MediumGroup,
+    podcast_plays_allowed: bool,
     row: FeedRow,
     params: &ListQuery,
 ) -> Result<FeedResponse, api::ApiError> {
@@ -2845,7 +2873,7 @@ fn build_feed_response(
                     "SELECT track_guid, title, pub_date, duration_secs, image_url, track_number, publisher \
                      FROM tracks WHERE feed_guid = ?1{hidden_filter} ORDER BY track_number ASC, pub_date DESC"
                 ))?;
-                let tracks: Vec<TrackSummary> = stmt
+                let mut tracks: Vec<TrackSummary> = stmt
                     .query_map(params![feed_guid], |row| {
                         // ADR 0054 §4: sanitize once, since this value feeds
                         // both `image_url` (with the feed-artwork fallback)
@@ -2862,11 +2890,29 @@ fn build_feed_response(
                             feed_image_url: feed_artwork.clone(),
                             track_number: row.get(5)?,
                             publisher_text: row.get(6)?,
+                            podcast_play_count: None,
+                            podcast_count: None,
                         })
                     })?
                     .collect::<Result<_, _>>()?;
+                if params.includes("podcast_plays") && podcast_plays_allowed {
+                    let songs: Vec<_> = tracks
+                        .iter()
+                        .map(|track| (feed_guid.clone(), track.track_guid.clone()))
+                        .collect();
+                    let counts = podcast_plays::play_counts_for(conn, &songs)?;
+                    for track in &mut tracks {
+                        let count = counts
+                            .get(&(feed_guid.clone(), track.track_guid.clone()))
+                            .copied()
+                            .unwrap_or_default();
+                        track.podcast_play_count = Some(count.podcast_play_count);
+                        track.podcast_count = Some(count.podcast_count);
+                    }
+                }
                 resp.tracks = Some(tracks);
             }
+            "podcast_plays" => {}
             "payment_routes" => {
                 resp.payment_routes = Some(lightning_routes(stored_feed_routes(conn, &feed_guid)?));
             }
@@ -2991,6 +3037,7 @@ fn build_feed_response(
 fn build_track_response(
     conn: &rusqlite::Connection,
     group: MediumGroup,
+    podcast_plays_allowed: bool,
     row: TrackRow,
     params: &ListQuery,
 ) -> Result<TrackResponse, api::ApiError> {
@@ -3035,6 +3082,8 @@ fn build_track_response(
         source_transcripts: None,
         remote_items: None,
         publisher: None,
+        podcast_play_count: None,
+        podcast_count: None,
     };
 
     // HitIt request 3: this loop reads `TRACK_INCLUDES`, the same list
@@ -3044,6 +3093,12 @@ fn build_track_response(
             continue;
         }
         match name {
+            "podcast_plays" if podcast_plays_allowed => {
+                let counts = podcast_plays::play_counts(conn, &feed_guid, &track_guid)?;
+                resp.podcast_play_count = Some(counts.podcast_play_count);
+                resp.podcast_count = Some(counts.podcast_count);
+            }
+            "podcast_plays" => {}
             "payment_routes" => {
                 resp.payment_routes = Some(lightning_routes(stored_track_routes(
                     conn,
@@ -4097,6 +4152,7 @@ async fn handle_get_track(
     Path(track_guid): Path<String>,
     Query(params): Query<ListQuery>,
 ) -> Result<Response, api::ApiError> {
+    let plays_allowed = podcast_plays_allowed(group, &state.groups);
     let state2 = Arc::clone(&state);
     let track_guid2 = track_guid.clone();
     let result = tokio::task::spawn_blocking(move || {
@@ -4118,6 +4174,7 @@ async fn handle_get_track(
                 let resp = build_track_response(
                     &conn,
                     group,
+                    plays_allowed,
                     rows.into_iter().next().expect("one row"),
                     &params,
                 )?;
@@ -4177,6 +4234,7 @@ async fn handle_get_feed_track(
     Path((feed_guid, track_guid)): Path<(String, String)>,
     Query(params): Query<ListQuery>,
 ) -> Result<Response, api::ApiError> {
+    let plays_allowed = podcast_plays_allowed(group, &state.groups);
     let state2 = Arc::clone(&state);
     let not_found_feed_guid = feed_guid.clone();
     let not_found_track_guid = track_guid.clone();
@@ -4200,7 +4258,11 @@ async fn handle_get_feed_track(
             });
         };
         Ok(TrackDetailOutcome::Found(Box::new(build_track_response(
-            &conn, group, row, &params,
+            &conn,
+            group,
+            plays_allowed,
+            row,
+            &params,
         )?)))
     })
     .await
@@ -4236,6 +4298,11 @@ async fn handle_get_feed_track(
         )
             .into_response()),
     }
+}
+
+/// ADR 0115 §3.1 permits podcast play counts on the music path when this node holds `podcast`.
+fn podcast_plays_allowed(group: MediumGroup, groups: &NodeGroups) -> bool {
+    group == MediumGroup::Music && groups.holds(MediumGroup::Podcast)
 }
 
 async fn handle_podcast_plays(
@@ -7798,6 +7865,12 @@ async fn handle_capabilities(
     let mut include_params = HashMap::new();
     include_params.insert("feed", FEED_INCLUDES.to_vec());
     include_params.insert("track", TRACK_INCLUDES.to_vec());
+    include_params.insert("track_list", TRACK_LIST_INCLUDES.to_vec());
+    if !podcast_plays_allowed(group, &state.groups) {
+        for names in include_params.values_mut() {
+            names.retain(|name| *name != "podcast_plays");
+        }
+    }
     // ADR 0068 §1: the include names of `GET /v1/feeds/recent`.
     include_params.insert("feed_list", FEED_LIST_INCLUDES.to_vec());
     // ADR 0071 §2: the include names of `GET /v1/artist-names`.
@@ -7834,7 +7907,7 @@ async fn handle_capabilities(
         "playlist_links",
         "search_medium",
     ];
-    if group == MediumGroup::Music && state.groups.holds(MediumGroup::Podcast) {
+    if podcast_plays_allowed(group, &state.groups) {
         capabilities.push("podcast_plays");
     }
     Json(CapabilitiesResponse {
@@ -8163,6 +8236,7 @@ async fn handle_artist_tracks(
     Extension(group): Extension<MediumGroup>,
     Query(params): Query<ArtistTracksQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
+    let plays_allowed = podcast_plays_allowed(group, &state.groups);
     let artist_lower = params.artist.to_lowercase();
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
@@ -8236,6 +8310,8 @@ async fn handle_artist_tracks(
                         track_image_url: web_url_or_none(track_image_url.as_deref()),
                         feed_image_url: web_url_or_none(feed_image_url.as_deref()),
                         release_artist_source: row.get(14)?,
+                        podcast_play_count: None,
+                        podcast_count: None,
                     })
                 },
             )?
@@ -8276,16 +8352,34 @@ async fn handle_artist_tracks(
                     track_image_url: web_url_or_none(track_image_url.as_deref()),
                     feed_image_url: web_url_or_none(feed_image_url.as_deref()),
                     release_artist_source: row.get(14)?,
+                    podcast_play_count: None,
+                    podcast_count: None,
                 })
             })?
             .collect::<Result<_, _>>()?
         };
 
         let has_more = rows.len() > usize::try_from(limit).unwrap_or(usize::MAX);
-        let items: Vec<_> = rows
+        let mut items: Vec<_> = rows
             .into_iter()
             .take(usize::try_from(limit).unwrap_or(usize::MAX))
             .collect();
+
+        if params.includes("podcast_plays") && plays_allowed {
+            let songs: Vec<_> = items
+                .iter()
+                .map(|item| (item.feed_guid.clone(), item.track_guid.clone()))
+                .collect();
+            let counts = podcast_plays::play_counts_for(&conn, &songs)?;
+            for item in &mut items {
+                let count = counts
+                    .get(&(item.feed_guid.clone(), item.track_guid.clone()))
+                    .copied()
+                    .unwrap_or_default();
+                item.podcast_play_count = Some(count.podcast_play_count);
+                item.podcast_count = Some(count.podcast_count);
+            }
+        }
 
         let next_cursor = if has_more {
             items
@@ -8469,7 +8563,7 @@ pub fn read_routes(groups: &crate::node_mediums::NodeGroups) -> axum::Router<Arc
     let mut router = node_routes();
     for group in groups.held_groups() {
         let mut group_router = group_routes();
-        if group == MediumGroup::Music && groups.holds(MediumGroup::Podcast) {
+        if podcast_plays_allowed(group, groups) {
             group_router = group_router.route(
                 "/feeds/{guid}/tracks/{track_guid}/podcast-plays",
                 get(handle_podcast_plays),
