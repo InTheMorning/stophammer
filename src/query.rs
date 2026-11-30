@@ -32,6 +32,7 @@ use crate::model::{
     Feed, LiveEvent, RouteRecipient, ValueTimeSplit, ValueTimeSplitForm, guid_origin_matches,
     order_key, sort_key, web_link_for_read, web_url_or_none,
 };
+use crate::podcast_plays::{self, PlayCursor, PlayRow};
 use crate::{api, db, event, live, medium};
 
 // ── Pagination ──────────────────────────────────────────────────────────────
@@ -1089,6 +1090,42 @@ struct FeedCopiesResponse {
     pagination: Pagination,
     meta: ResponseMeta,
     copies_over_limit: i64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct PodcastPlaysResponse {
+    data: Vec<PodcastPlayItem>,
+    podcast_play_count: i64,
+    podcast_count: i64,
+    pagination: Pagination,
+    meta: ResponseMeta,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct PodcastPlayItem {
+    feed_guid: String,
+    feed_title: String,
+    feed_image_url: Option<String>,
+    track_guid: String,
+    title: String,
+    pub_date: Option<i64>,
+    entry_count: i64,
+    first_start_time_secs: i64,
+}
+
+impl From<PlayRow> for PodcastPlayItem {
+    fn from(row: PlayRow) -> Self {
+        Self {
+            feed_guid: row.feed_guid,
+            feed_title: row.feed_title,
+            feed_image_url: row.feed_image_url,
+            track_guid: row.track_guid,
+            title: row.title,
+            pub_date: row.pub_date,
+            entry_count: row.entry_count,
+            first_start_time_secs: row.first_start_time_secs,
+        }
+    }
 }
 
 /// One item of `GET /v1/copies` (ADR 0058 Section 3): a record with at
@@ -4199,6 +4236,103 @@ async fn handle_get_feed_track(
         )
             .into_response()),
     }
+}
+
+async fn handle_podcast_plays(
+    State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
+    Path((feed_guid, track_guid)): Path<(String, String)>,
+    Query(params): Query<ListQuery>,
+) -> Result<Response, api::ApiError> {
+    let after = params
+        .cursor
+        .as_deref()
+        .map(|cursor| {
+            let decoded = decode_cursor(cursor)?;
+            let mut parts = decoded.splitn(3, '\0');
+            let date = parts.next().unwrap_or_default();
+            let podcast_guid = parts.next().unwrap_or_default();
+            let episode_guid = parts.next().unwrap_or_default();
+            if parts.next().is_some() || podcast_guid.is_empty() || episode_guid.is_empty() {
+                return Err(api::ApiError {
+                    status: StatusCode::BAD_REQUEST,
+                    message: "invalid cursor format".into(),
+                    www_authenticate: None,
+                });
+            }
+            let pub_date = if date.is_empty() {
+                None
+            } else {
+                Some(date.parse().map_err(|_error| api::ApiError {
+                    status: StatusCode::BAD_REQUEST,
+                    message: "invalid cursor format".into(),
+                    www_authenticate: None,
+                })?)
+            };
+            Ok(PlayCursor {
+                pub_date,
+                feed_guid: podcast_guid.to_owned(),
+                track_guid: episode_guid.to_owned(),
+            })
+        })
+        .transpose()?;
+    let limit = params.limit.unwrap_or(50).clamp(1, LIST_LIMIT_MAX);
+    let state2 = Arc::clone(&state);
+    let missing_feed_guid = feed_guid.clone();
+    let missing_track_guid = track_guid.clone();
+    let outcome = tokio::task::spawn_blocking(move || {
+        let conn = state2.db.reader().map_err(|error| api::ApiError {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: format!("database reader pool error: {error}"),
+            www_authenticate: None,
+        })?;
+        if get_track_row_for_feed(&conn, group, &feed_guid, &track_guid)?.is_none() {
+            return Ok::<_, api::ApiError>(None);
+        }
+        let (rows, cursor) = podcast_plays::plays_page(
+            &conn,
+            &feed_guid,
+            &track_guid,
+            after.as_ref(),
+            usize::try_from(limit).unwrap_or(50),
+        )?;
+        let counts = podcast_plays::play_counts(&conn, &feed_guid, &track_guid)?;
+        Ok(Some((rows, cursor, counts)))
+    })
+    .await
+    .map_err(|error| api::ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: format!("internal task panic: {error}"),
+        www_authenticate: None,
+    })??;
+    let Some((rows, cursor, counts)) = outcome else {
+        return Err(api::ApiError {
+            status: StatusCode::NOT_FOUND,
+            message: format!("track {missing_track_guid} not found in feed {missing_feed_guid}"),
+            www_authenticate: None,
+        });
+    };
+    let cursor = cursor.map(|value| {
+        encode_cursor(&format!(
+            "{}\0{}\0{}",
+            value
+                .pub_date
+                .map_or_else(String::new, |date| date.to_string()),
+            value.feed_guid,
+            value.track_guid
+        ))
+    });
+    Ok(Json(PodcastPlaysResponse {
+        data: rows.into_iter().map(PodcastPlayItem::from).collect(),
+        podcast_play_count: counts.podcast_play_count,
+        podcast_count: counts.podcast_count,
+        pagination: Pagination {
+            has_more: cursor.is_some(),
+            cursor,
+        },
+        meta: meta(&state),
+    })
+    .into_response())
 }
 
 // ── GET /v1/feeds/{guid}/route-history ──────────────────────────────────────
@@ -7655,7 +7789,10 @@ struct CapabilitiesResponse {
     medium_groups: Vec<&'static str>,
 }
 
-async fn handle_capabilities(State(state): State<Arc<api::AppState>>) -> impl IntoResponse {
+async fn handle_capabilities(
+    State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
+) -> impl IntoResponse {
     // HitIt request 3: this reads `FEED_INCLUDES` and `TRACK_INCLUDES`, the
     // same lists the include parsing of each route reads.
     let mut include_params = HashMap::new();
@@ -7680,30 +7817,33 @@ async fn handle_capabilities(State(state): State<Arc<api::AppState>>) -> impl In
             (entity_type, names)
         })
         .collect();
+    let mut capabilities = vec![
+        "query",
+        "search",
+        "sync",
+        "push",
+        "name_lists",
+        "sort",
+        "feed_by_url",
+        "artist_newest",
+        "artist_role_filter",
+        "publisher_row_date",
+        "artist_row_release_artist",
+        "release_track_counts",
+        "search_feed_summary",
+        "playlist_links",
+        "search_medium",
+    ];
+    if group == MediumGroup::Music && state.groups.holds(MediumGroup::Podcast) {
+        capabilities.push("podcast_plays");
+    }
     Json(CapabilitiesResponse {
         api_version: "v1",
         node_pubkey: state.node_pubkey_hex.clone(),
         // ADR 0070 §6: `name_lists` names the two routes that give an
         // identity one row in sort-key order. ADR 0084 §11: `sort` comes
         // last. It tells a client that `reverse` and the search `sort` exist.
-        capabilities: vec![
-            "query",
-            "search",
-            "sync",
-            "push",
-            "name_lists",
-            "sort",
-            "feed_by_url",
-            "artist_newest",
-            "artist_role_filter",
-            "publisher_row_date",
-            "artist_row_release_artist",
-            "release_track_counts",
-            "search_feed_summary",
-            // ADR 0102 §7: clients use this name before reading playlist links.
-            "playlist_links",
-            "search_medium",
-        ],
+        capabilities,
         // ADR 0071 §5: `type=publisher` finds a publisher feed by a word of
         // its title.
         entity_types: vec!["feed", "track", "publisher"],
@@ -8328,7 +8468,14 @@ pub fn node_routes() -> axum::Router<Arc<api::AppState>> {
 pub fn read_routes(groups: &crate::node_mediums::NodeGroups) -> axum::Router<Arc<api::AppState>> {
     let mut router = node_routes();
     for group in groups.held_groups() {
-        let nested = group_routes().layer(Extension(group));
+        let mut group_router = group_routes();
+        if group == MediumGroup::Music && groups.holds(MediumGroup::Podcast) {
+            group_router = group_router.route(
+                "/feeds/{guid}/tracks/{track_guid}/podcast-plays",
+                get(handle_podcast_plays),
+            );
+        }
+        let nested = group_router.layer(Extension(group));
         if group == MediumGroup::Music {
             router = router.nest("/v1", nested.clone());
         }
@@ -8374,6 +8521,8 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<PublisherLinkStatsResponse>(&mut schemas);
     register_schema::<RouteHistoryEntry>(&mut schemas);
     register_schema::<FeedCopiesResponse>(&mut schemas);
+    register_schema::<PodcastPlaysResponse>(&mut schemas);
+    register_schema::<PodcastPlayItem>(&mut schemas);
     register_schema::<CopyRecordResponse>(&mut schemas);
     register_schema::<GuidChangeResponse>(&mut schemas);
     register_schema::<FeedSupersededBody>(&mut schemas);

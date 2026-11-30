@@ -421,7 +421,7 @@
 
 <header role="banner">
   <h1>Stophammer API</h1>
-  <p>Primary operators can set feed admission URLs with <code>PUT /ingest/admission/{group}</code>. They can see unlisted feeds with <code>GET /v1/admission/{group}/unlisted</code>. Group reads use <code>/v1</code> for music and <code>/{group}/v1</code> for each other held group. <code>/music/v1</code> is also available.</p>
+  <p>Primary operators can set feed admission URLs with <code>PUT /ingest/admission/{group}</code>. They can see unlisted feeds with <code>GET /v1/admission/{group}/unlisted</code>. Group reads use <code>/v1</code> for music and <code>/{group}/v1</code> for each other held group. <code>/music/v1</code> is also available. When the node holds <code>podcast</code>, <code>GET /v1/feeds/{guid}/tracks/{track_guid}/podcast-plays</code> lists the episodes that play a song.</p>
   <div class="settings-bar" role="toolbar" aria-label="API Settings">
 
     <div class="s-group s-url">

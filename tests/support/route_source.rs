@@ -88,10 +88,15 @@ pub fn routes_in(body: &str) -> Vec<Route> {
 
 /// The routes that `query::read_routes` serves at `/v1`: the `group` routes
 /// of `group_routes`, which have no `/v1` prefix in the source (ADR 0110
-/// §6.1), and the `node` routes of `node_routes`.
+/// §6.1), the music path routes that `read_routes` adds (ADR 0115 §4), and
+/// the `node` routes of `node_routes`.
 pub fn read_routes() -> Vec<Route> {
     let group = routes_in(&function_body("src/query.rs", "pub fn group_routes("))
         .into_iter()
+        .chain(routes_in(&function_body(
+            "src/query.rs",
+            "pub fn read_routes(",
+        )))
         .map(|(method, path)| (method, format!("/v1{path}")));
     group
         .chain(routes_in(&function_body(

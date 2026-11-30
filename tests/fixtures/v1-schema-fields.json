@@ -377,6 +377,27 @@
       "has_more"
     ]
   },
+  "PodcastPlayItem": {
+    "properties": [
+      "entry_count",
+      "feed_guid",
+      "feed_image_url",
+      "feed_title",
+      "first_start_time_secs",
+      "pub_date",
+      "title",
+      "track_guid"
+    ]
+  },
+  "PodcastPlaysResponse": {
+    "properties": [
+      "data",
+      "meta",
+      "pagination",
+      "podcast_count",
+      "podcast_play_count"
+    ]
+  },
   "PeerEntry": {
     "properties": [
       "last_push_at",

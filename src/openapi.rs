@@ -48,6 +48,13 @@ fn document(mode: DocMode) -> utoipa::openapi::OpenApi {
         feed_track_item,
     );
     for (_, path, class) in api::ROUTE_CLASSES {
+        if *class == api::RouteClass::MusicPath {
+            if let Some(item) = doc.paths.paths.get(*path).cloned() {
+                let group_path = path.replacen("/v1", "/music/v1", 1);
+                doc.paths.paths.insert(group_path, item);
+            }
+            continue;
+        }
         if *class != api::RouteClass::Group {
             continue;
         }
@@ -106,6 +113,34 @@ fn spec_value(mode: DocMode) -> Value {
                             "built_at": "2026-09-25T10:30:45Z"
                         })
                     )
+                }),
+                None
+            )
+        }),
+    );
+    paths.insert(
+        "/v1/feeds/{guid}/tracks/{track_guid}/podcast-plays".into(),
+        json!({
+            "get": operation(
+                "List podcast plays of a track",
+                "Lists shown podcast episodes that play a music track.",
+                "Tracks",
+                vec![
+                    path_param("guid", "string", "Music feed GUID."),
+                    path_param("track_guid", "string", "Track GUID."),
+                    limit_query_param("Maximum rows to return.", query::LIST_LIMIT_MAX),
+                    query_param("cursor", "string", None, false, "Opaque pagination cursor."),
+                ],
+                None,
+                json!({
+                    "200": json_response(
+                        "Podcast plays and counts.",
+                        json!({ "$ref": "#/components/schemas/PodcastPlaysResponse" }),
+                        json!({"data": [], "podcast_play_count": 0, "podcast_count": 0,
+                            "pagination": {"cursor": null, "has_more": false}, "meta": {}})
+                    ),
+                    "400": error_response("The cursor is invalid."),
+                    "404": error_response("The track is not found in the specified feed.")
                 }),
                 None
             )

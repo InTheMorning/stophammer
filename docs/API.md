@@ -2124,6 +2124,44 @@ Canonical track lookup by parent `feed_guid` plus raw source `track_guid`.
 | 200  | Success |
 | 404  | Track not found. A changed feed GUID also gives `superseded_by` (ADR 0106 section 3) |
 
+### GET /v1/feeds/{guid}/tracks/{track_guid}/podcast-plays
+
+Lists shown podcast episodes that play this music track. The node serves this endpoint on `/v1` and `/music/v1` when it holds `podcast`.
+
+- **Authentication:** None
+- **Parameters:** `limit`, `cursor`
+
+**Response (`200 OK`):**
+
+```json
+{
+  "data": [{
+    "feed_guid": "podcast-feed-guid",
+    "feed_title": "Mutton, Mead & Music",
+    "feed_image_url": "https://example.com/show.jpg",
+    "track_guid": "episode-guid",
+    "title": "Episode 112",
+    "pub_date": 1764460800,
+    "entry_count": 2,
+    "first_start_time_secs": 1325
+  }],
+  "podcast_play_count": 41,
+  "podcast_count": 9,
+  "pagination": {"cursor": "opaque", "has_more": true},
+  "meta": {"api_version": "v1", "node_pubkey": "hex-pubkey"}
+}
+```
+
+`feed_image_url` and `pub_date` can be null. Other row fields cannot be null. Rows sort by `pub_date` newest first, then `feed_guid` and `track_guid`. Undated episodes follow dated episodes. The counts cover all pages.
+
+| Code | Meaning |
+|------|---------|
+| 200  | Success |
+| 400  | The cursor is invalid |
+| 404  | The song is not found in the specified music feed |
+
+The endpoint gives 404 when the node does not hold `podcast`. A podcast episode GUID at this music path also gives 404.
+
 ---
 
 ### GET /v1/tracks/{guid}
@@ -2660,7 +2698,7 @@ index (ADR 0071 section 5).
   "api_version": "v1",
   "node_pubkey": "hex-pubkey",
   "medium_groups": ["music", "podcast"],
-  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "search_medium"],
+  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "search_medium", "podcast_plays"],
   "entity_types": ["feed", "track", "publisher"],
   "include_params": {
     "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher"],
@@ -2716,6 +2754,8 @@ each feed and publisher hit of `GET /v1/search` (ADR 0094 sections 2 and 3).
 
 `search_medium` marks the `medium` parameter of `GET /v1/search` (ADR 0094
 section 4). A client sends `medium` only when the node lists `search_medium`.
+
+The `podcast_plays` value means that the node serves this read. The music path includes this value only when the node holds `podcast` (ADR 0115 section 3).
 
 `feed_by_url` marks `GET /v1/feeds/by-url` (ADR 0088 section 4). A node with no
 `feed_by_url` answers that path as a feed read of the GUID `by-url`, which gives

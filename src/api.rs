@@ -2083,6 +2083,8 @@ pub enum RouteClass {
     /// A read of the rows of one group. [`query::read_routes`] serves it at
     /// the prefix of each held group.
     Group,
+    /// A read on the music path that also reads podcast rows (ADR 0115 §4).
+    MusicPath,
     /// A route of the node: it has no group.
     Node,
     /// A route that changes the node, or that reads its state for the
@@ -2101,6 +2103,11 @@ pub const ROUTE_CLASSES: &[(&str, &str, RouteClass)] = &[
         "GET",
         "/v1/feeds/{guid}/tracks/{track_guid}",
         RouteClass::Group,
+    ),
+    (
+        "GET",
+        "/v1/feeds/{guid}/tracks/{track_guid}/podcast-plays",
+        RouteClass::MusicPath,
     ),
     ("GET", "/v1/feeds/{guid}/route-history", RouteClass::Group),
     ("GET", "/v1/feeds/{guid}/copies", RouteClass::Group),

@@ -869,7 +869,7 @@ fn each_route_has_a_class() {
     let stale: Vec<_> = from_table.difference(&from_source).collect();
     assert!(
         stale.is_empty(),
-        "ADR 0110 §6.7: ROUTE_CLASSES holds routes that build_router does not serve: {stale:?}.\n\
+        "ADR 0110 §6.7 or ADR 0115 §4: ROUTE_CLASSES holds routes that build_router does not serve: {stale:?}.\n\
          Remove each stale row from the table in src/api.rs."
     );
 
@@ -912,16 +912,27 @@ fn openapi_lists_each_group_path() {
         serde_json::to_value(stophammer::openapi::readonly_document()).expect("readonly document"),
     ] {
         for (method, path, class) in ROUTE_CLASSES {
-            if *class != RouteClass::Group {
-                continue;
-            }
-            for prefix in ["/music", "/podcast"] {
+            let prefixes: &[&str] = match class {
+                RouteClass::Group => &["/music", "/podcast"],
+                RouteClass::MusicPath => &["/music"],
+                RouteClass::Node | RouteClass::Operator => continue,
+            };
+            for prefix in prefixes {
                 let group_path = path.replacen("/v1", &format!("{prefix}/v1"), 1);
                 assert!(
                     document["paths"][&group_path]
                         .get(method.to_ascii_lowercase())
                         .is_some(),
-                    "ADR 0110 §6.7: {method} {group_path} is missing from the OpenAPI document"
+                    "ADR 0110 §6.7 or ADR 0115 §4: {method} {group_path} is missing from the OpenAPI document"
+                );
+            }
+            if *class == RouteClass::MusicPath {
+                let podcast_path = path.replacen("/v1", "/podcast/v1", 1);
+                assert!(
+                    document["paths"][&podcast_path]
+                        .get(method.to_ascii_lowercase())
+                        .is_none(),
+                    "ADR 0115 §4: {method} {podcast_path} must not appear in the OpenAPI document"
                 );
             }
         }
