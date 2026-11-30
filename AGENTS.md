@@ -6,10 +6,11 @@ the same change.
 
 ## Where The Work Stands
 
-Release 0.24.0 of 2026-11-29 is the latest release. It promotes the
-candidate `v0.24.0-rc.1`. The three repositories have the tag `v0.24.0`. On
-2026-11-29, `GET /node/info` gave the version 0.24.0 and the revision
-`6546e59`, which is the commit of `v0.24.0` and of `v0.24.0-rc.1`.
+Release 0.25.0 of 2026-11-30 is the latest release. It promotes the
+candidate `v0.25.0-rc.2`. The three repositories have the tag `v0.25.0`. On
+2026-11-30, `GET /node/info` gave the version 0.25.0 and the revision
+`71b52cd`, which is the commit of `v0.25.0` and of `v0.25.0-rc.2`. The node
+holds the groups `music` and `podcast`.
 
 `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
 gives how a release promotes its candidate, and
@@ -21,15 +22,6 @@ release, except the work in the next list.
 
 - [ADR 0095](docs/adr/0095-a-release-on-two-platforms-is-two-feeds.md) changes
   no code, so no release holds it.
-- [ADR 0114](docs/adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md)
-  is Accepted. The code of its four task packets is committed in
-  `stophammer` and `stophammer-crawler`, and no release holds it. Its
-  §10 item 1 gives a count after the first pass that reads the VTS list.
-- [ADR 0115](docs/adr/0115-a-song-gives-the-podcast-episodes-that-play-it.md)
-  is Accepted. The code of its three task packets is committed in
-  `stophammer`, and no release holds it. It gives no play until the node
-  holds the group `podcast`. After that deploy, measure the index on the
-  production data ([task 001](docs/tasks/adr-0115-task-001-podcast-play-query.md)).
 
 ### Open Checks
 
@@ -50,8 +42,14 @@ Each line gives the owner, the condition and the next action.
   Proposed. No code is written.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
-  4, 5 and 6 stay open. The deploy keeps
-  `NODE_MEDIUMS` unset, so the node holds `music` only.
+  4, 5 and 6 stay open.
+- [ADR 0114](docs/adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md):
+  release 0.25.0 holds it. Its §10 item 1 gives two counts after the first
+  `podcastindex` pass that reads the VTS list.
+- [ADR 0115](docs/adr/0115-a-song-gives-the-podcast-episodes-that-play-it.md):
+  release 0.25.0 holds it. Measure the index of its §5.1 on a backup of the
+  production database. Add the result to
+  [the index measurement](docs/reviews/adr-0115-index-measurement.md).
 - [ADR 0113](docs/adr/0113-a-block-can-apply-to-one-group.md): the primary
   holds the six rows of its §6. A change to the block rule changes
   `docs/API.md` and `docs/operations.md` in the commit of its code.

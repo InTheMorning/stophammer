@@ -1,8 +1,8 @@
 # ADR 0114: A Music Podcast Is Admitted By Its Known Songs
 
 ## Status
-Accepted on 2026-11-29 by the operator. The code is committed, and no
-release holds it. The acceptance also decides §4.1 and §5. §10 gives the
+Accepted on 2026-11-29 by the operator. Release 0.25.0 holds the
+code. The acceptance also decides §4.1 and §5. §10 gives the
 operator decisions and the one open measurement.
 
 On 2026-11-29 the orchestrator session asked the stophammer session to write

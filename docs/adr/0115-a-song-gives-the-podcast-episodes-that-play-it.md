@@ -1,8 +1,7 @@
 # ADR 0115: A Song Gives The Podcast Episodes That Play It
 
 ## Status
-Accepted on 2026-11-30 by the operator. The code of tasks 001 to 003 is
-committed. No release holds it.
+Accepted on 2026-11-30 by the operator. Release 0.25.0 holds the code.
 
 On 2026-11-30 the operator asked for two reads: how many times a podcast
 played a song, and which podcasts played it. The operator chose the play
