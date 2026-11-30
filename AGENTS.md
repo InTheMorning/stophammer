@@ -43,6 +43,9 @@ Each line gives the owner, the condition and the next action.
   until the check passes (ADR 0077 §2).
 - [ADR 0103](docs/adr/0103-a-marked-publisher-feed-is-a-person.md) is
   Proposed. No code is written.
+- [ADR 0115](docs/adr/0115-a-song-gives-the-podcast-episodes-that-play-it.md)
+  is Proposed. No code is written. It gives no play until the node holds the
+  group `podcast`.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
   4, 5 and 6 stay open. The deploy keeps

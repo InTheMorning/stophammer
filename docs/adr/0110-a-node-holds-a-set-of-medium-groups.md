@@ -120,6 +120,7 @@ Date: 2026-11-27
   - [ADR 0075](0075-the-primary-is-the-only-peer-bootstrap.md) for community
     nodes.
 - Changed by: [ADR 0113](0113-a-block-can-apply-to-one-group.md)
+- Changed by: [ADR 0115](0115-a-song-gives-the-podcast-episodes-that-play-it.md)
 
 ## Context
 
