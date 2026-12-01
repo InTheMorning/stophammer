@@ -57,6 +57,9 @@ pages with one full page.
   index. On the copy of 2026-11-30, with a warm page cache, `0x10002` ran in
   0.37 s and `0x10012` in 0.07 s. Each wrote 79 rows to `sqlite_stat1`. The
   full ANALYZE reads the 191 MiB of index pages.
+- Candidate 0.25.1-rc.2 started in production on 2026-12-01 at 13:28 UTC.
+  The open took 6,436 ms. The first optimize (`0x10012`) took 222 ms. The
+  statistics of the rc.1 run existed. `primary` and `gossip` were `Up`.
 - Candidate 0.25.1-rc.1 ran the first optimize in the open. The start of the
   primary then took longer than the health check allows. The open is now
   without the optimize, and the log gives the time of the open.
