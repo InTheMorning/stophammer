@@ -33,8 +33,6 @@ release, except the work in the next list.
 
 Each line gives the owner, the condition and the next action.
 
-- [ADR 0118](docs/adr/0118-import-runs-on-request.md): the operator removes
-  the schedule that starts `import` on the host.
 - ADR 0098 §2: count the feeds with a recipient of `type="lightning"` in the
   first backup after 2026-11-24. The ADR status gives the first count.
 - [ADR 0057 task 003](docs/tasks/adr-0057-task-003-a-block-skips-the-verifier-chain.md):
