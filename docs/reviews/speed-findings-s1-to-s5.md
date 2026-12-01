@@ -49,10 +49,14 @@ pages with one full page.
 
 - Each reader sets `cache_size=-16384` (16 MiB) and `mmap_size=268435456`
   (256 MiB). The writer keeps 64 MiB.
-- After the start, a task runs `PRAGMA optimize=0x10002` on the writer. It
-  ran in 0.37 s on the copy and wrote 79 rows to `sqlite_stat1`. Then the
-  task runs `PRAGMA optimize` each 6 hours. The log gives the time of each
-  run.
+- After the start, a task runs `PRAGMA optimize=0x10012` on the writer.
+  Then the task runs `PRAGMA optimize` each 6 hours. The log gives the time
+  of each run.
+- The bit `0x10` sets the analysis limit of SQLite. The first mask
+  `0x10002` did not have it, so the first run was a full ANALYZE of each
+  index. On the copy of 2026-11-30, with a warm page cache, `0x10002` ran in
+  0.37 s and `0x10012` in 0.07 s. Each wrote 79 rows to `sqlite_stat1`. The
+  full ANALYZE reads the 191 MiB of index pages.
 - Candidate 0.25.1-rc.1 ran the first optimize in the open. The start of the
   primary then took longer than the health check allows. The open is now
   without the optimize, and the log gives the time of the open.

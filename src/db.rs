@@ -933,18 +933,21 @@ pub fn try_open_db(path: impl AsRef<std::path::Path>) -> Result<Connection, DbEr
 ///
 /// The planner needs the statistics to select an expression index, such as
 /// the index of the recent feed order. When `first` is true, the call also
-/// examines each table that has no statistics yet (`0x10002`).
+/// examines each table that is not used yet on this connection (`0x10000`).
 ///
-/// The call reads pages of the whole file. It is not part of the open,
-/// because on a slow disk it can make the start longer than the health
-/// check allows.
+/// Each mask keeps the bit `0x10`. Without it, the analysis has no limit,
+/// and an ANALYZE of a table with no statistics reads each page of
+/// each index. The default mask `0xfffe` has the bit.
+///
+/// The call is not part of the open, so that a slow disk cannot make the
+/// start longer than the health check allows.
 ///
 /// # Errors
 ///
 /// Returns [`DbError`] if the statement fails.
 pub fn optimize(conn: &Connection, first: bool) -> Result<(), DbError> {
     if first {
-        conn.execute_batch("PRAGMA optimize = 0x10002;")?;
+        conn.execute_batch("PRAGMA optimize = 0x10012;")?;
     } else {
         conn.execute_batch("PRAGMA optimize;")?;
     }
