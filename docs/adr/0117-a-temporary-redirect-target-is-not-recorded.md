@@ -34,7 +34,7 @@ one.
 - The crawler follows each redirect itself. It sends the node three values.
   `source_url` is the URL that it requested. `canonical_url` is the URL at
   the end of the chain. `redirects` gives the status of each hop.
-- A Bandzoogle feed answers `302` with a presigned S3 URL. The S3 URL holds
+- A Bandzoogle feed answers `303` with a presigned S3 URL. The S3 URL holds
   a temporary AWS credential (`X-Amz-Security-Token`) and expires after
   some hours. Each fetch gives a new S3 URL.
 - ADR 0052 §2 makes a `302` or `307` hop delivery only, but only for a move
@@ -60,6 +60,9 @@ one.
 ## Decision
 
 ### 1. The node records the recorded URL of a delivery
+
+The rule covers each status that is not `301` or `308`, for example `302`,
+`303` and `307`.
 
 The recorded URL of a delivery is `canonical_url` when each hop is `301` or
 `308`, or when the list of hops is empty. Otherwise it is `source_url`.
@@ -129,9 +132,9 @@ The review agreed with sections 1 and 3. Each finding has a decision:
   node observes that URL as `source_url` when the crawler fetches it.
 - The rows and the events that exist do not change. A signed event cannot be
   removed.
-- The operator corrects the `feed_url` of feed
-  `c75ecbc8-b61c-42f9-a178-5cb4f3419171` with the admin patch (ADR 0058 §5).
-  The observation of its source URL gives the value.
+- On 2026-12-01, before the deploy, the operator corrected the `feed_url`
+  of feed `c75ecbc8-b61c-42f9-a178-5cb4f3419171` with the admin patch
+  (ADR 0058 §5). The observation of its source URL gave the value.
 - A fetch cache row that keeps a temporary target stays until the next `200`
   of that URL writes the row again.
 - The requested URL itself can hold a credential. This record does not
@@ -146,8 +149,9 @@ The review agreed with sections 1 and 3. Each finding has a decision:
 
 ## Guards
 
-- `tests/adr0117_recorded_url_tests.rs` checks section 1 with five cases.
-  Three cases send a new feed through a `302`, a `307` and a `301` hop.
+- `tests/adr0117_recorded_url_tests.rs` checks section 1 with six cases.
+  Four cases send a new feed through a `302`, a `303`, a `307` and a `301`
+  hop.
   One case sends the same body through a new signed target. One case sends
   a mirror through a `302` hop.
 - The crawler test `the_cache_keeps_the_source_url_after_a_temporary_hop`

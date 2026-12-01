@@ -314,7 +314,7 @@ empty when the crawler followed no redirect. An older crawler sends no
 0052 sections 1 and 2).
 
 The node records `canonical_url` when each hop is `301` or `308`. When one
-hop is `302` or `307`, the node records `source_url` (ADR 0117). The
+hop has a different status, such as `302`, `303` or `307`, the node records `source_url` (ADR 0117). The
 recorded URL is the `feed_url` of a new feed GUID, the URL observation, the
 copy row and the key of the content hash check.
 

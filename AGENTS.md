@@ -28,8 +28,6 @@ release, except the work in the next list.
   migration 0076.
 - [ADR 0117](docs/adr/0117-a-temporary-redirect-target-is-not-recorded.md):
   the node and the crawler record the source URL after a temporary redirect.
-  After the deploy, the operator corrects the `feed_url` of feed
-  `c75ecbc8-b61c-42f9-a178-5cb4f3419171` (ADR 0117 "Consequences").
 
 ### Open Checks
 

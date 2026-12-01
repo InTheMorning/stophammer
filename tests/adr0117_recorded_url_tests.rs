@@ -175,6 +175,29 @@ async fn a_new_feed_through_a_302_hop_records_only_the_source_url() {
     );
 }
 
+/// ADR 0117 §1: a `303` hop is temporary. Bandzoogle answers `303` to a
+/// signed S3 URL.
+#[tokio::test]
+async fn a_new_feed_through_a_303_hop_records_the_source_url() {
+    let token = "adr0117-new-303";
+    let db = common::test_db_arc();
+    let state = test_app_state(Arc::clone(&db), token);
+    let guid = "adr0117-new-303-guid";
+
+    ingest(
+        &state,
+        &payload(TMP1, SRC, token, "h1", &feed_data(guid, "T"), Some(303)),
+    )
+    .await;
+
+    assert_eq!(
+        stored_feed_url(&db, guid),
+        SRC,
+        "ADR 0117 §1: a 303 hop is temporary"
+    );
+    assert_eq!(observed_urls(&db, guid), vec![SRC.to_string()]);
+}
+
 /// ADR 0117 §1: a `307` hop is also temporary.
 #[tokio::test]
 async fn a_new_feed_through_a_307_hop_records_the_source_url() {
