@@ -1,8 +1,8 @@
 # ADR 0117: A Temporary Redirect Target Is Not Recorded
 
 ## Status
-Accepted on 2026-12-01 by the operator. No release holds the code.
-Candidate 0.25.1-rc.4 runs it in production. On 2026-12-01 a crawl of the
+Accepted on 2026-12-01 by the operator. Release 0.25.1 holds the code.
+On 2026-12-01, with candidate 0.25.1-rc.4 in production, a crawl of the
 Bandzoogle feed got a `200` through a new signed target. The node accepted
 it and added no URL observation.
 

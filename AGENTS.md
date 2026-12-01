@@ -6,10 +6,10 @@ the same change.
 
 ## Where The Work Stands
 
-Release 0.25.0 of 2026-11-30 is the latest release. It promotes the
-candidate `v0.25.0-rc.2`. The three repositories have the tag `v0.25.0`. On
-2026-11-30, `GET /node/info` gave the version 0.25.0 and the revision
-`71b52cd`, which is the commit of `v0.25.0` and of `v0.25.0-rc.2`. The node
+Release 0.25.1 of 2026-12-01 is the latest release. It promotes the
+candidate `v0.25.1-rc.4`. The three repositories have the tag `v0.25.1`. On
+2026-12-01, `GET /node/info` gave the version 0.25.1 and the revision
+`3e37a0b`, which is the commit of `v0.25.1` and of `v0.25.1-rc.4`. The node
 holds the groups `music` and `podcast`.
 
 `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
@@ -22,12 +22,6 @@ release, except the work in the next list.
 
 - [ADR 0095](docs/adr/0095-a-release-on-two-platforms-is-two-feeds.md) changes
   no code, so no release holds it.
-- The speed changes S1 to S3 of
-  [the speed findings](docs/reviews/speed-findings-s1-to-s5.md): the early
-  stop of `GET /v1/copies`, the reader cache settings, `PRAGMA optimize` and
-  migration 0076.
-- [ADR 0117](docs/adr/0117-a-temporary-redirect-target-is-not-recorded.md):
-  the node and the crawler record the source URL after a temporary redirect.
 
 ### Open Checks
 
