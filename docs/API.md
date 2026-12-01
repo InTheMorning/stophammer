@@ -313,6 +313,10 @@ empty when the crawler followed no redirect. An older crawler sends no
 `redirects` field. The node treats a missing field as an empty list (ADR
 0052 sections 1 and 2).
 
+A feed GUID that is new to the node stores `canonical_url` as its
+`feed_url` when each hop is `301` or `308`. When one hop is `302` or `307`,
+the new record stores `source_url` (ADR 0052 §2).
+
 `new_feed_url` is the channel `itunes:new-feed-url` value. `locked` and
 `locked_owner` come from `podcast:locked` and its `owner` attribute. The
 node stores `locked` and `locked_owner` as facts only. These two fields do
