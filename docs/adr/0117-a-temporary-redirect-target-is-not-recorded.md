@@ -2,6 +2,9 @@
 
 ## Status
 Accepted on 2026-12-01 by the operator. No release holds the code.
+Candidate 0.25.1-rc.4 runs it in production. On 2026-12-01 a crawl of the
+Bandzoogle feed got a `200` through a new signed target. The node accepted
+it and added no URL observation.
 
 On 2026-12-01 the orchestrator session reported that feed
 `c75ecbc8-b61c-42f9-a178-5cb4f3419171` stored a signed S3 URL as its
