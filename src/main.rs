@@ -138,8 +138,13 @@ async fn run() -> Result<(), StartupError> {
 
     // Issue-WAL-POOL — 2026-03-14: use DbPool (writer + reader pool) instead of
     // single Arc<Mutex<Connection>>.
+    let open_started = std::time::Instant::now();
     let pool = db_pool::DbPool::open(std::path::Path::new(&db_path))
         .map_err(|err| startup_error(format!("failed to open database pool: {err}")))?;
+    tracing::info!(
+        elapsed_ms = open_started.elapsed().as_millis(),
+        "opened the database and ran the migrations"
+    );
     spawn_optimize_task(pool.clone());
     let signer = signing::NodeSigner::load_or_create(&key_path)
         .map_err(|err| startup_error(format!("failed to load signing key: {err}")))?;
@@ -156,30 +161,33 @@ async fn run() -> Result<(), StartupError> {
 /// The interval between two runs of `PRAGMA optimize` on the writer.
 const OPTIMIZE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
 
-/// Runs `PRAGMA optimize` on the writer at each [`OPTIMIZE_INTERVAL`], so
-/// that the planner statistics follow the rows that the crawls add.
-/// `db::try_open_db` runs it once at open.
+/// Runs `PRAGMA optimize` on the writer after the start and then at each
+/// [`OPTIMIZE_INTERVAL`], so that the planner statistics follow the rows
+/// that the crawls add. The first run does not delay the start.
 fn spawn_optimize_task(pool: db_pool::DbPool) {
     drop(tokio::spawn(async move {
         let mut tick = tokio::time::interval(OPTIMIZE_INTERVAL);
-        // The first tick completes at once, and the open already ran it.
-        tick.tick().await;
+        let mut first = true;
         loop {
+            // The first tick completes at once.
             tick.tick().await;
             let pool = pool.clone();
+            let started = std::time::Instant::now();
             let result = tokio::task::spawn_blocking(move || {
                 let conn = pool
                     .writer()
                     .lock()
                     .map_err(|_poison| db::DbError::Poisoned)?;
-                db::optimize(&conn)
+                db::optimize(&conn, first)
             })
             .await;
+            let elapsed_ms = started.elapsed().as_millis();
             match result {
-                Ok(Ok(())) => {}
+                Ok(Ok(())) => tracing::info!(elapsed_ms, first, "PRAGMA optimize ran"),
                 Ok(Err(err)) => tracing::warn!(error = %err, "PRAGMA optimize failed"),
                 Err(err) => tracing::warn!(error = %err, "PRAGMA optimize task failed"),
             }
+            first = false;
         }
     }));
 }

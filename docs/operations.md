@@ -165,9 +165,9 @@ section 8). It starts `gossip` again only after `primary` is healthy, because
 runs with `set -euo pipefail`. If `primary` is unhealthy after its 12 retries, the
 script stops, and `gossip` can stay stopped.
 
-On 2026-11-07 a misread of
-`docker compose ps` suggested this. The full list showed `gossip` up on the new
-image, so the risk has not occurred.
+The risk occurred on 2026-12-01 with the candidate 0.25.1-rc.1. The primary
+started too slowly, and `gossip` stayed stopped. The log line "opened the
+database and ran the migrations" gives the time of the open.
 
 After each release deploy, run this on the host, in the Compose folder:
 

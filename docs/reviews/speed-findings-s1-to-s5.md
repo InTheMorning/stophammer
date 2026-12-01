@@ -49,9 +49,13 @@ pages with one full page.
 
 - Each reader sets `cache_size=-16384` (16 MiB) and `mmap_size=268435456`
   (256 MiB). The writer keeps 64 MiB.
-- The writer runs `PRAGMA optimize=0x10002` at open. It ran in 0.37 s on
-  the copy and wrote 79 rows to `sqlite_stat1`.
-- The writer runs `PRAGMA optimize` each 6 hours.
+- After the start, a task runs `PRAGMA optimize=0x10002` on the writer. It
+  ran in 0.37 s on the copy and wrote 79 rows to `sqlite_stat1`. Then the
+  task runs `PRAGMA optimize` each 6 hours. The log gives the time of each
+  run.
+- Candidate 0.25.1-rc.1 ran the first optimize in the open. The start of the
+  primary then took longer than the health check allows. The open is now
+  without the optimize, and the log gives the time of the open.
 
 ## S3: The Indexes
 

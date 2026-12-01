@@ -926,24 +926,28 @@ pub fn try_open_db(path: impl AsRef<std::path::Path>) -> Result<Connection, DbEr
     ensure_feed_title_sort_filled(&mut conn)?;
     ensure_track_title_sort_filled(&mut conn)?;
     ensure_feed_host_filled(&mut conn)?;
-    // The query planner needs table statistics to select an expression
-    // index, such as the index of the recent feed order. `0x10002` also
-    // examines a table that has no statistics yet. SQLite limits the
-    // analysis, so the call is short on a large file.
-    conn.execute_batch("PRAGMA optimize = 0x10002;")?;
     Ok(conn)
 }
 
 /// Updates the table statistics of the query planner when they are old.
 ///
-/// The writer calls this at intervals, because the rows change after each
-/// crawl.
+/// The planner needs the statistics to select an expression index, such as
+/// the index of the recent feed order. When `first` is true, the call also
+/// examines each table that has no statistics yet (`0x10002`).
+///
+/// The call reads pages of the whole file. It is not part of the open,
+/// because on a slow disk it can make the start longer than the health
+/// check allows.
 ///
 /// # Errors
 ///
 /// Returns [`DbError`] if the statement fails.
-pub fn optimize(conn: &Connection) -> Result<(), DbError> {
-    conn.execute_batch("PRAGMA optimize;")?;
+pub fn optimize(conn: &Connection, first: bool) -> Result<(), DbError> {
+    if first {
+        conn.execute_batch("PRAGMA optimize = 0x10002;")?;
+    } else {
+        conn.execute_batch("PRAGMA optimize;")?;
+    }
     Ok(())
 }
 
