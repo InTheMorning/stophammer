@@ -8,7 +8,7 @@ Next steps:
        systemctl enable --now stophammer-gossip.service
 
 Optional one-shot/timer units:
-  - stophammer-import.service / stophammer-import.timer
+  - stophammer-import.service (no timer, ADR 0118)
   - stophammer-podcastindex.service / stophammer-podcastindex.timer
   - stophammer-crawl.service / stophammer-crawl.timer
 

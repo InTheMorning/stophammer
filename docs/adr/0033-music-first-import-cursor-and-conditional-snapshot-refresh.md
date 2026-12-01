@@ -8,6 +8,9 @@ Amended on 2026-09-27: the section "A Refresh Keeps Its Disk" is added. It
 records item 12 of the remaining accepted work plan, and it reverses no
 decision.
 
+- Changed by: [ADR 0118](0118-import-runs-on-request.md). No timer starts
+  `import`. The operator starts each run.
+
 Date: 2026-04-08
 
 Builds on [ADR 0030: PodcastIndex Importer Durable Attempt Memory](0030-podcastindex-importer-durable-attempt-memory.md)

@@ -9,11 +9,13 @@ pass at an interval of 3 hours, not one time each day (§1). The file name
 keeps the word "daily" of the first title.
 
 - Changed by: [ADR 0104](0104-a-moved-feed-is-found-without-a-podping.md)
+- Changed by: [ADR 0118](0118-import-runs-on-request.md). The measurement of
+  §10 is complete, and the operator stopped the schedule of `import`.
 
 Release 0.17.0 of 2026-10-31 holds the mode.
 [The measurement record](../reviews/adr-0081-first-pass-measurement.md) gives
 the first passes in production.
-[Task 011](../tasks/adr-0081-task-011-import-gap-decision.md) gives the
+[The gap record](../reviews/adr-0081-import-gap-measurement.md) gives the
 measurement of §10.
 
 ## Date

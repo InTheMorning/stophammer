@@ -1,7 +1,6 @@
 @CRAWLER_RELEASE@/stophammer-crawler|bin/stophammer-crawler
 @ROOT@/packaging/systemd/stophammer-gossip.service|systemd/stophammer-gossip.service
 @ROOT@/packaging/systemd/stophammer-import.service|systemd/stophammer-import.service
-@ROOT@/packaging/systemd/stophammer-import.timer|systemd/stophammer-import.timer
 @ROOT@/packaging/systemd/stophammer-podcastindex.service|systemd/stophammer-podcastindex.service
 @ROOT@/packaging/systemd/stophammer-podcastindex.timer|systemd/stophammer-podcastindex.timer
 @ROOT@/packaging/systemd/stophammer-crawl.service|systemd/stophammer-crawl.service

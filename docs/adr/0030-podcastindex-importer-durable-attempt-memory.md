@@ -4,6 +4,9 @@
 Accepted. Amended on 2026-10-02 with the section "A failure that repeats
 waits 7 days".
 
+- Changed by: [ADR 0118](0118-import-runs-on-request.md). No timer starts
+  `import`. The operator starts each run.
+
 Date: 2026-03-25
 
 Supersedes [ADR 0013: PodcastIndex Bulk Importer](archive/0013-bulk-importer.md)

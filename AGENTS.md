@@ -33,9 +33,8 @@ release, except the work in the next list.
 
 Each line gives the owner, the condition and the next action.
 
-- ADR 0081 §10: on 2026-11-28, the 28-day result decides the schedule of
-  `import`. [Task 011](docs/tasks/adr-0081-task-011-import-gap-decision.md)
-  gives the steps.
+- [ADR 0118](docs/adr/0118-import-runs-on-request.md): the operator removes
+  the schedule that starts `import` on the host.
 - ADR 0098 §2: count the feeds with a recipient of `type="lightning"` in the
   first backup after 2026-11-24. The ADR status gives the first count.
 - [ADR 0057 task 003](docs/tasks/adr-0057-task-003-a-block-skips-the-verifier-chain.md):
@@ -84,8 +83,9 @@ Each line gives the owner, the condition and the next action.
 - After each release deploy, check that `gossip` is up on the new image.
   [The operations guide](docs/operations.md), "Deploy a release with
   Compose", gives the check.
-- A timer starts the `podcastindex` pass each 3 hours (ADR 0081 §1). A timer
-  starts `refresh` on Sunday at 03:00 local time (ADR 0104 §1). The three
+- A timer starts the `podcastindex` pass each 3 hours (ADR 0081 §1). No
+  timer starts `import` (ADR 0118). A timer starts `refresh` on Sunday at
+  03:00 local time (ADR 0104 §1). The three
   crawler services use the image variable of the gossip crawler, and a release
   deploy pins that variable in `.env`.
 - When `url_differences` is not the count that the ADR 0104 status gives,

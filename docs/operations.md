@@ -349,13 +349,15 @@ Shipped long-running units:
 
 Shipped example one-shot units:
 
-- `stophammer-import.service` + `stophammer-import.timer`
+- `stophammer-import.service`, with no timer (ADR 0118)
 - `stophammer-podcastindex.service` + `stophammer-podcastindex.timer`
 - `stophammer-crawl.service` + `stophammer-crawl.timer`
 - `stophammer-refresh.service` + `stophammer-refresh.timer`
 
-The Docker Compose stack also includes a one-shot `import` service. Edit
-`crawler-import.compose.env`, then run:
+The Docker Compose stack also includes a one-shot `import` service. No timer
+starts `import` ([ADR 0118](adr/0118-import-runs-on-request.md)). Run it
+when you must fetch the full corpus again, for example after a loss of node
+data. Edit `crawler-import.compose.env`, then run:
 
 ```bash
 docker compose run --rm import
@@ -390,8 +392,9 @@ one-shot service. Follow these steps:
    §1 gives the interval of 3 hours. A pass must not start while `import`
    runs, because the two modes write `import_state.db`.
 
-`import` keeps its schedule until the measurement of ADR 0081 §10 is
-complete.
+The pass counts each feed that a manual `import` run accepted and that the
+music list does not hold (ADR 0081 §10). The report line gives the count as
+`import_gap`.
 
 The pass also reports each URL difference of ADR 0104 §2. A URL difference is
 a list row with the GUID of a node feed and a URL on another host. The report
