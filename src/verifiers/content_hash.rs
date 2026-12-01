@@ -44,7 +44,7 @@ impl Verifier for ContentHashVerifier {
             .db
             .query_row(
                 "SELECT content_hash FROM feed_crawl_cache WHERE feed_url = ?1",
-                [&ctx.request.canonical_url],
+                [ctx.request.recorded_url()],
                 |row| row.get(0),
             )
             .ok();

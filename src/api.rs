@@ -2643,24 +2643,6 @@ fn move_target(
     }
 }
 
-/// The `feed_url` of a GUID that is new to this node.
-///
-/// The record takes `canonical_url` when each redirect hop is `301` or
-/// `308`. A `302` or `307` hop is delivery only (ADR 0052 §2), and its target
-/// can be a URL that expires, such as a signed storage URL. Then the record
-/// takes `source_url`.
-fn new_record_feed_url(req: &ingest::IngestFeedRequest) -> &str {
-    if req
-        .redirects
-        .iter()
-        .all(|hop| hop.status == 301 || hop.status == 308)
-    {
-        &req.canonical_url
-    } else {
-        &req.source_url
-    }
-}
-
 /// ADR 0052 section 1 and ADR 0083 section 6: the permanent redirect trigger
 /// for the record `record_guid`.
 ///
@@ -3438,7 +3420,7 @@ async fn handle_ingest_feed(
 
                     let url_observation_rows = record_feed_url_observations_for_ingest(
                         &mut conn,
-                        &req.canonical_url,
+                        req.recorded_url(),
                         &req.source_url,
                         &feed_data.feed_guid,
                         now,
@@ -3453,12 +3435,12 @@ async fn handle_ingest_feed(
                         copy_rows = record_feed_copy_for_ingest(
                             &mut conn,
                             &feed_data.feed_guid,
-                            &req.canonical_url,
+                            req.recorded_url(),
                             feed_data,
                             now,
                             &state2.signer,
                         )?;
-                        if &req.source_url != source_url && req.source_url != req.canonical_url {
+                        if &req.source_url != source_url && req.source_url != req.recorded_url() {
                             copy_rows.extend(record_feed_copy_for_ingest(
                                 &mut conn,
                                 &feed_data.feed_guid,
@@ -3677,7 +3659,7 @@ async fn handle_ingest_feed(
                     let now = db::unix_now();
                     let url_observation_rows = record_feed_url_observations_for_ingest(
                         &mut conn,
-                        &req.canonical_url,
+                        req.recorded_url(),
                         &req.source_url,
                         &feed_data.feed_guid,
                         now,
@@ -3690,12 +3672,12 @@ async fn handle_ingest_feed(
                     let mut copy_rows = record_feed_copy_for_ingest(
                         &mut conn,
                         &feed_data.feed_guid,
-                        &req.canonical_url,
+                        req.recorded_url(),
                         feed_data,
                         now,
                         &state2.signer,
                     )?;
-                    if req.source_url != source_url && req.source_url != req.canonical_url {
+                    if req.source_url != source_url && req.source_url != req.recorded_url() {
                         copy_rows.extend(record_feed_copy_for_ingest(
                             &mut conn,
                             &feed_data.feed_guid,
@@ -3937,17 +3919,15 @@ async fn handle_ingest_feed(
 
         // 7b. ADR 0052 sections 1 and 2: a move takes the new URL. ADR 0049
         // Section 1 otherwise applies: a known GUID keeps its stored
-        // feed_url. A GUID new to this node takes the URL it arrived
-        // through only after permanent hops. A `302` or `307` hop is
-        // delivery only (ADR 0052 §2), so the new record takes the source
-        // URL.
+        // feed_url. A GUID new to this node takes the recorded URL of the
+        // delivery (ADR 0117 §1).
         // ADR 0106 §6: a GUID change with no move keeps the stored source URL
         // of the record, which is stored under the old GUID.
         let feed_url = if let Some((_, new_feed_url, _)) = &record_move {
             new_feed_url.clone()
         } else {
             db::get_feed(&conn, stored_guid)?.map_or_else(
-                || new_record_feed_url(&req).to_string(),
+                || req.recorded_url().to_string(),
                 |existing_feed| existing_feed.feed_url,
             )
         };
@@ -4582,7 +4562,7 @@ async fn handle_ingest_feed(
         // 11c. ADR 0049 Section 1: record which URL gave this podcast:guid.
         let url_observation_rows = record_feed_url_observations_for_ingest(
             &mut conn,
-            &req.canonical_url,
+            req.recorded_url(),
             &req.source_url,
             &ingested_feed.feed_guid,
             now,
@@ -4595,7 +4575,7 @@ async fn handle_ingest_feed(
         );
 
         // 13. Update crawl cache
-        db::upsert_feed_crawl_cache(&conn, &req.canonical_url, &req.content_hash, now)?;
+        db::upsert_feed_crawl_cache(&conn, req.recorded_url(), &req.content_hash, now)?;
 
         // 14. Reconstruct events with assigned seqs + signatures for fan-out
         // Issue-SEQ-INTEGRITY — 2026-03-14: signatures come from ingest_transaction.

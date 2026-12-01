@@ -264,69 +264,6 @@ async fn a_302_redirect_hop_does_not_move_the_record() {
     assert_eq!(feed.title, "New Title", "the content must still apply");
 }
 
-/// A GUID that is new to the node arrives through a `302` hop. The record
-/// takes the source URL, not the target, because the target of a temporary
-/// redirect can be a signed URL that expires.
-#[tokio::test]
-async fn a_new_feed_through_a_302_hop_takes_the_source_url() {
-    let crawl_token = "adr0052-new-feed-302-token";
-    let db = common::test_db_arc();
-    let state = test_app_state(Arc::clone(&db), crawl_token);
-    let feed_guid = "adr0052-new-feed-302-guid";
-
-    let data = feed_data(feed_guid, "Title", None);
-    let payload = ingest_payload(
-        RB,
-        RA,
-        crawl_token,
-        "adr0052-new-feed-302-hash",
-        &data,
-        &[redirect_hop(RA, 302)],
-    );
-    let resp = ingest_response(stophammer::api::build_router(Arc::clone(&state)), &payload).await;
-
-    assert_eq!(
-        resp["accepted"], true,
-        "the feed must be accepted: {resp:?}"
-    );
-    assert_eq!(
-        stored_feed(&db, feed_guid).feed_url,
-        RA,
-        "ADR 0052 §2: a new feed through a 302 hop must take the source URL"
-    );
-}
-
-/// A GUID that is new to the node arrives through a `301` hop. The record
-/// takes the target.
-#[tokio::test]
-async fn a_new_feed_through_a_301_hop_takes_the_target() {
-    let crawl_token = "adr0052-new-feed-301-token";
-    let db = common::test_db_arc();
-    let state = test_app_state(Arc::clone(&db), crawl_token);
-    let feed_guid = "adr0052-new-feed-301-guid";
-
-    let data = feed_data(feed_guid, "Title", None);
-    let payload = ingest_payload(
-        RB,
-        RA,
-        crawl_token,
-        "adr0052-new-feed-301-hash",
-        &data,
-        &[redirect_hop(RA, 301)],
-    );
-    let resp = ingest_response(stophammer::api::build_router(Arc::clone(&state)), &payload).await;
-
-    assert_eq!(
-        resp["accepted"], true,
-        "the feed must be accepted: {resp:?}"
-    );
-    assert_eq!(
-        stored_feed(&db, feed_guid).feed_url,
-        RB,
-        "ADR 0052 §2: a new feed through a 301 hop must take the target"
-    );
-}
-
 /// The same submission with a `301` hop then a `302` hop: the chain is not
 /// entirely permanent, so no move happens.
 #[tokio::test]

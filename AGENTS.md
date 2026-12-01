@@ -26,6 +26,10 @@ release, except the work in the next list.
   [the speed findings](docs/reviews/speed-findings-s1-to-s5.md): the early
   stop of `GET /v1/copies`, the reader cache settings, `PRAGMA optimize` and
   migration 0076.
+- [ADR 0117](docs/adr/0117-a-temporary-redirect-target-is-not-recorded.md):
+  the node and the crawler record the source URL after a temporary redirect.
+  After the deploy, the operator corrects the `feed_url` of feed
+  `c75ecbc8-b61c-42f9-a178-5cb4f3419171` (ADR 0117 "Consequences").
 
 ### Open Checks
 

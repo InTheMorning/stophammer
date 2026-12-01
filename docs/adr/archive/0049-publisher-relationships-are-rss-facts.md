@@ -10,6 +10,8 @@ Accepted
   for §2 steps 2 and 3. Accepted on 2026-11-16.
 - Changed by: [ADR 0102](../0102-a-publisher-view-shows-its-playlists.md) §1
   and §2, for §3 and §4. Accepted on 2026-11-17.
+- Changed by: [ADR 0117](../0117-a-temporary-redirect-target-is-not-recorded.md)
+  §1, for §1. Accepted on 2026-12-01.
 
 On 2026-09-27 [ADR 0061](../0061-a-publisher-read-counts-its-listed-artists.md)
 §5 made a rule of the present behavior of §4. The `publisher` view of an album

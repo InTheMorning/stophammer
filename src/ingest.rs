@@ -38,6 +38,28 @@ pub struct IngestFeedRequest {
     pub redirects: Vec<RedirectHop>,
 }
 
+impl IngestFeedRequest {
+    /// The URL that the node records for this delivery (ADR 0117 §1).
+    ///
+    /// Gives `canonical_url` when each hop of [`Self::redirects`] is `301`
+    /// or `308`, or when the list is empty. Gives `source_url` when one hop
+    /// is `302`, `307` or another status. The target of a temporary redirect
+    /// is delivery only (ADR 0052 §2), and it can be a signed URL that
+    /// expires.
+    #[must_use]
+    pub fn recorded_url(&self) -> &str {
+        if self
+            .redirects
+            .iter()
+            .all(|hop| hop.status == 301 || hop.status == 308)
+        {
+            &self.canonical_url
+        } else {
+            &self.source_url
+        }
+    }
+}
+
 /// One redirect hop the crawler followed while fetching a feed (ADR 0052
 /// section 2).
 ///
