@@ -312,6 +312,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0074_track_hidden.sql"),
     // Migration 75 indexes remote item GUIDs for podcast play reads (ADR 0115 §5.1).
     include_str!("../migrations/0075_vts_remote_item_index.sql"),
+    // Migration 76 indexes the recent feed order and the remote feed URL.
+    include_str!("../migrations/0076_recent_feed_and_remote_url_indexes.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -924,7 +926,25 @@ pub fn try_open_db(path: impl AsRef<std::path::Path>) -> Result<Connection, DbEr
     ensure_feed_title_sort_filled(&mut conn)?;
     ensure_track_title_sort_filled(&mut conn)?;
     ensure_feed_host_filled(&mut conn)?;
+    // The query planner needs table statistics to select an expression
+    // index, such as the index of the recent feed order. `0x10002` also
+    // examines a table that has no statistics yet. SQLite limits the
+    // analysis, so the call is short on a large file.
+    conn.execute_batch("PRAGMA optimize = 0x10002;")?;
     Ok(conn)
+}
+
+/// Updates the table statistics of the query planner when they are old.
+///
+/// The writer calls this at intervals, because the rows change after each
+/// crawl.
+///
+/// # Errors
+///
+/// Returns [`DbError`] if the statement fails.
+pub fn optimize(conn: &Connection) -> Result<(), DbError> {
+    conn.execute_batch("PRAGMA optimize;")?;
+    Ok(())
 }
 
 /// Replaces the old `search_index` table and fills the new table from the
@@ -6018,16 +6038,24 @@ pub fn open_copy_summary(
 }
 
 /// Returns every distinct `feed_guid` that has at least one `feed_copies`
-/// row, in no particular order.
+/// row, with the newest `first_seen` of its rows.
+///
+/// The rows come in descending order of `(newest first_seen, feed_guid)`.
+/// The newest `first_seen` of all rows is the upper limit of the newest
+/// `first_seen` of an open copy, so a caller can stop the costly comparison
+/// of [`open_copy_summary`] early.
 ///
 /// ADR 0058 Section 3.
 ///
 /// # Errors
 ///
 /// Returns [`DbError`] if the query fails.
-pub fn list_feed_copy_guids(conn: &Connection) -> Result<Vec<String>, DbError> {
-    let mut stmt = conn.prepare("SELECT DISTINCT feed_guid FROM feed_copies")?;
-    let rows = stmt.query_map([], |row| row.get(0))?;
+pub fn list_feed_copy_guids_by_newest(conn: &Connection) -> Result<Vec<(String, i64)>, DbError> {
+    let mut stmt = conn.prepare(
+        "SELECT feed_guid, MAX(first_seen) AS newest FROM feed_copies \
+         GROUP BY feed_guid ORDER BY newest DESC, feed_guid DESC",
+    )?;
+    let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
     rows.collect::<Result<_, _>>().map_err(DbError::from)
 }
 

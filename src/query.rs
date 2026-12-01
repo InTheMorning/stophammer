@@ -4698,6 +4698,24 @@ fn copy_record_sort_key(record: &CopyRecordResponse) -> (i64, &str) {
     )
 }
 
+/// Decodes a cursor of `GET /v1/copies` into its sort key.
+fn decode_copy_cursor(cursor: &str) -> Result<(i64, String), api::ApiError> {
+    let decoded = decode_cursor(cursor)?;
+    let Some((ts, guid)) = decoded.split_once('\0') else {
+        return Err(api::ApiError {
+            status: StatusCode::BAD_REQUEST,
+            message: "invalid cursor format".into(),
+            www_authenticate: None,
+        });
+    };
+    let ts: i64 = ts.parse().map_err(|_err| api::ApiError {
+        status: StatusCode::BAD_REQUEST,
+        message: "invalid cursor timestamp".into(),
+        www_authenticate: None,
+    })?;
+    Ok((ts, guid.to_string()))
+}
+
 async fn handle_list_copy_records(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
@@ -4711,13 +4729,27 @@ async fn handle_list_copy_records(
             www_authenticate: None,
         })?;
         let limit = params.capped_limit().min(SEARCH_LIMIT_MAX);
+        let limit_usize = usize::try_from(limit).unwrap_or(usize::MAX);
+        let cursor = params
+            .cursor
+            .as_deref()
+            .map(decode_copy_cursor)
+            .transpose()?;
 
-        let mut records = Vec::new();
-        for feed_guid in db::list_feed_copy_guids(&conn)? {
-            let (copy_count, newest_first_seen) = db::open_copy_summary(&conn, &feed_guid)?;
-            let copies_over_limit = db::get_copy_overflow(&conn, &feed_guid)?;
-            if copy_count == 0 && copies_over_limit == 0 {
-                continue;
+        // The comparison of `open_copy_summary` is the costly step, so the
+        // loop stops when no later feed can come into the page. Each feed
+        // comes in descending order of the newest `first_seen` of all its
+        // rows. That value is the upper limit of its sort key, so when
+        // `limit + 1` records already sort above the limit of a feed, the
+        // page and `has_more` are complete.
+        let wanted = limit_usize.saturating_add(1);
+        let mut records: Vec<CopyRecordResponse> = Vec::new();
+        for (feed_guid, newest_row_seen) in db::list_feed_copy_guids_by_newest(&conn)? {
+            if records.len() >= wanted
+                && copy_record_sort_key(&records[wanted - 1])
+                    > (newest_row_seen, feed_guid.as_str())
+            {
+                break;
             }
             let Some(feed) = db::get_feed_by_guid(&conn, &feed_guid)? else {
                 continue;
@@ -4727,7 +4759,12 @@ async fn handle_list_copy_records(
             if !db::feed_in_group(&conn, group, &feed_guid)? {
                 continue;
             }
-            records.push(CopyRecordResponse {
+            let copies_over_limit = db::get_copy_overflow(&conn, &feed_guid)?;
+            let (copy_count, newest_first_seen) = db::open_copy_summary(&conn, &feed_guid)?;
+            if copy_count == 0 && copies_over_limit == 0 {
+                continue;
+            }
+            let record = CopyRecordResponse {
                 feed_guid,
                 feed_url: feed.feed_url,
                 title: feed.title,
@@ -4735,39 +4772,19 @@ async fn handle_list_copy_records(
                 copy_count,
                 copies_over_limit,
                 newest_first_seen,
-            });
+            };
+            if let Some((cursor_ts, cursor_guid)) = &cursor
+                && copy_record_sort_key(&record) >= (*cursor_ts, cursor_guid.as_str())
+            {
+                continue;
+            }
+            records.push(record);
+            records.sort_by(|a, b| copy_record_sort_key(b).cmp(&copy_record_sort_key(a)));
         }
 
-        records.sort_by(|a, b| copy_record_sort_key(b).cmp(&copy_record_sort_key(a)));
-
-        let start = if let Some(ref cursor_str) = params.cursor {
-            let decoded = decode_cursor(cursor_str)?;
-            let parts: Vec<&str> = decoded.splitn(2, '\0').collect();
-            if parts.len() != 2 {
-                return Err(api::ApiError {
-                    status: StatusCode::BAD_REQUEST,
-                    message: "invalid cursor format".into(),
-                    www_authenticate: None,
-                });
-            }
-            let cursor_ts: i64 = parts[0].parse().map_err(|_err| api::ApiError {
-                status: StatusCode::BAD_REQUEST,
-                message: "invalid cursor timestamp".into(),
-                www_authenticate: None,
-            })?;
-            let cursor_guid = parts[1];
-            records
-                .iter()
-                .position(|r| copy_record_sort_key(r) < (cursor_ts, cursor_guid))
-                .unwrap_or(records.len())
-        } else {
-            0
-        };
-
-        let limit_usize = usize::try_from(limit).unwrap_or(usize::MAX);
-        let remaining = &records[start.min(records.len())..];
-        let has_more = remaining.len() > limit_usize;
-        let page: Vec<CopyRecordResponse> = remaining.iter().take(limit_usize).cloned().collect();
+        let has_more = records.len() > limit_usize;
+        records.truncate(limit_usize);
+        let page = records;
 
         let next_cursor = if has_more {
             page.last().map(|r| {

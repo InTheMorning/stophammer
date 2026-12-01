@@ -82,6 +82,7 @@ disagree.
 | [0026](0026-signed-peer-registration.md) | Signed peer registration | Accepted |
 | [0027](0027-authenticate-sync-read-endpoints.md) | Authenticate sync read endpoints. The `X-Admin-Token` fallback is superseded by ADR 0028 | Accepted in part |
 | [0036](0036-sign-event-sequence-numbers.md) | Sign event sequence numbers | Accepted |
+| [0116](0116-a-replace-event-with-no-change-is-not-written.md) | The primary does not write a `*_replaced` event of a source layer when the payload, without `observed_at`, is equal to the current rows. The events in the log do not change | Proposed |
 | [0052](0052-a-source-moves-its-own-feed.md) | A feed moves by a permanent redirect, `itunes:new-feed-url` or its self link at its source URL, or by the operator. ADR 0083 amends it. ADR 0106 supersedes §4 and §5 | Accepted |
 | [0106](0106-a-feed-changes-its-guid-in-place.md) | A GUID change at the source URL applies at the first admitted submission, with no operator step, as in Podcast Index. The record keeps its row and changes its GUID in place. The old GUID gives `404` with `superseded_by`. Supersedes ADR 0052 §4 and §5 | Accepted |
 | [0083](0083-a-feed-move-refuses-a-loop.md) | A move to a new URL goes on. A return to a URL that the record left needs a tag at each end, and it has a growing cooldown. A chain moves one hop in each pass. Amends ADR 0052 | Accepted. §5 amended on 2026-11-12 by ADR 0096: server variables set the cooldown, and by ADR 0097: shorter defaults |

@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS feeds (
 ) STRICT;
 
 CREATE INDEX IF NOT EXISTS idx_feeds_newest ON feeds(newest_item_at DESC);
+CREATE INDEX IF NOT EXISTS idx_feeds_recent ON feeds(COALESCE(newest_item_at, -1) DESC, feed_guid DESC);
 CREATE INDEX IF NOT EXISTS idx_feeds_title  ON feeds(title_lower);
 CREATE INDEX IF NOT EXISTS idx_feeds_title_guid ON feeds(title_lower, feed_guid);
 CREATE INDEX IF NOT EXISTS idx_feeds_title_sort_guid ON feeds(title_sort, feed_guid);
@@ -215,6 +216,7 @@ CREATE TABLE IF NOT EXISTS feed_remote_items_raw (
 
 CREATE INDEX IF NOT EXISTS idx_feed_remote_items_feed ON feed_remote_items_raw(feed_guid);
 CREATE INDEX IF NOT EXISTS idx_feed_remote_items_guid ON feed_remote_items_raw(remote_feed_guid);
+CREATE INDEX IF NOT EXISTS idx_feed_remote_items_url ON feed_remote_items_raw(remote_feed_url);
 
 CREATE TABLE IF NOT EXISTS feed_podroll_items (
     id               INTEGER PRIMARY KEY,

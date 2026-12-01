@@ -743,3 +743,115 @@ async fn a_replica_gives_the_same_copy_routes_answer_except_last_seen_and_overfl
     assert_eq!(item_a["copy_count"], item_b["copy_count"]);
     assert_eq!(item_a["newest_first_seen"], item_b["newest_first_seen"]);
 }
+
+// ---------------------------------------------------------------------------
+// 9. The pages of `/v1/copies` give the same records in the same order as one
+//    full page. The newest `first_seen` of all rows of a feed only limits the
+//    sort key, so a feed whose newest row is closed must not move up.
+// ---------------------------------------------------------------------------
+
+/// Gives the feed GUIDs of `/v1/copies` page by page at `limit`, and the
+/// `has_more` value of each page.
+async fn walk_copy_pages(app: &axum::Router, limit: usize) -> (Vec<String>, Vec<bool>) {
+    let mut guids = Vec::new();
+    let mut has_more = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let uri = match &cursor {
+            Some(cursor) => format!("/v1/copies?limit={limit}&cursor={cursor}"),
+            None => format!("/v1/copies?limit={limit}"),
+        };
+        let (status, body) = send(app.clone(), "GET", &uri, None).await;
+        assert_eq!(status, http::StatusCode::OK, "{body:?}");
+        let items = body["data"].as_array().expect("data array");
+        assert!(items.len() <= limit, "{body:?}");
+        guids.extend(
+            items
+                .iter()
+                .map(|item| item["feed_guid"].as_str().expect("feed_guid").to_string()),
+        );
+        has_more.push(body["pagination"]["has_more"].as_bool().expect("has_more"));
+        match body["pagination"]["cursor"].as_str() {
+            Some(next) => cursor = Some(next.to_string()),
+            None => break,
+        }
+    }
+    (guids, has_more)
+}
+
+/// A mirror of a test feed: its name, whether it is an open copy, and its
+/// `first_seen`.
+type Mirror = (&'static str, bool, i64);
+
+#[tokio::test]
+async fn the_pages_of_the_copy_list_agree_with_one_full_page() {
+    let crawl_token = "adr0058-routes-pages-token";
+    let db = common::test_db_arc();
+    let state = test_app_state(Arc::clone(&db), crawl_token);
+    let app = stophammer::api::build_router(state);
+
+    // Each feed: (GUID, [(mirror name, open copy, first_seen)]).
+    let feeds: [(&str, &[Mirror]); 4] = [
+        ("adr0058-pages-f1", &[("open", true, 100)]),
+        ("adr0058-pages-f2", &[("open", true, 300)]),
+        ("adr0058-pages-f3", &[("alias", false, 500)]),
+        (
+            "adr0058-pages-f4",
+            &[("open", true, 200), ("alias", false, 400)],
+        ),
+    ];
+    for (feed_guid, mirrors) in feeds {
+        let source = feed_data_with_recipient(
+            feed_guid,
+            "Source",
+            "track-a",
+            "source@ln.example",
+            None,
+            None,
+        );
+        let source_url = format!("https://example.com/{feed_guid}/source.xml");
+        accept_source(app.clone(), &source_url, crawl_token, "hash-s", &source).await;
+        for (name, open, first_seen) in mirrors {
+            let address = if *open {
+                "other@ln.example"
+            } else {
+                "source@ln.example"
+            };
+            let mirror =
+                feed_data_with_recipient(feed_guid, "Mirror", "track-a", address, None, None);
+            let url = format!("https://example.com/{feed_guid}/{name}.xml");
+            submit_mirror(
+                app.clone(),
+                &url,
+                crawl_token,
+                &format!("hash-{name}"),
+                &mirror,
+            )
+            .await;
+            let conn = db.lock().expect("lock db");
+            conn.execute(
+                "UPDATE feed_copies SET first_seen = ?1 WHERE feed_guid = ?2 AND url = ?3",
+                rusqlite::params![first_seen, feed_guid, url],
+            )
+            .expect("set first_seen");
+        }
+    }
+
+    let expected = vec![
+        "adr0058-pages-f2".to_string(),
+        "adr0058-pages-f4".to_string(),
+        "adr0058-pages-f1".to_string(),
+    ];
+    let (full, full_more) = walk_copy_pages(&app, 100).await;
+    assert_eq!(full, expected);
+    assert_eq!(full_more, vec![false]);
+    for limit in [1, 2] {
+        let (paged, more) = walk_copy_pages(&app, limit).await;
+        assert_eq!(paged, expected, "limit {limit}");
+        assert_eq!(more.last(), Some(&false), "limit {limit}: {more:?}");
+        assert!(
+            more[..more.len() - 1].iter().all(|m| *m),
+            "limit {limit}: {more:?}"
+        );
+    }
+}

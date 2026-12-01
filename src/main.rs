@@ -140,6 +140,7 @@ async fn run() -> Result<(), StartupError> {
     // single Arc<Mutex<Connection>>.
     let pool = db_pool::DbPool::open(std::path::Path::new(&db_path))
         .map_err(|err| startup_error(format!("failed to open database pool: {err}")))?;
+    spawn_optimize_task(pool.clone());
     let signer = signing::NodeSigner::load_or_create(&key_path)
         .map_err(|err| startup_error(format!("failed to load signing key: {err}")))?;
     let pubkey = signer.pubkey_hex().to_string();
@@ -151,6 +152,37 @@ async fn run() -> Result<(), StartupError> {
 }
 
 // ── Primary mode ─────────────────────────────────────────────────────────────
+
+/// The interval between two runs of `PRAGMA optimize` on the writer.
+const OPTIMIZE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
+
+/// Runs `PRAGMA optimize` on the writer at each [`OPTIMIZE_INTERVAL`], so
+/// that the planner statistics follow the rows that the crawls add.
+/// `db::try_open_db` runs it once at open.
+fn spawn_optimize_task(pool: db_pool::DbPool) {
+    drop(tokio::spawn(async move {
+        let mut tick = tokio::time::interval(OPTIMIZE_INTERVAL);
+        // The first tick completes at once, and the open already ran it.
+        tick.tick().await;
+        loop {
+            tick.tick().await;
+            let pool = pool.clone();
+            let result = tokio::task::spawn_blocking(move || {
+                let conn = pool
+                    .writer()
+                    .lock()
+                    .map_err(|_poison| db::DbError::Poisoned)?;
+                db::optimize(&conn)
+            })
+            .await;
+            match result {
+                Ok(Ok(())) => {}
+                Ok(Err(err)) => tracing::warn!(error = %err, "PRAGMA optimize failed"),
+                Err(err) => tracing::warn!(error = %err, "PRAGMA optimize task failed"),
+            }
+        }
+    }));
+}
 
 async fn run_primary(
     db: db_pool::DbPool,

@@ -87,7 +87,9 @@ impl DbPool {
                 "PRAGMA journal_mode=WAL;\
                      PRAGMA synchronous=NORMAL;\
                      PRAGMA foreign_keys=ON;\
-                     PRAGMA query_only=ON;",
+                     PRAGMA query_only=ON;\
+                     PRAGMA cache_size=-16384;\
+                     PRAGMA mmap_size=268435456;",
             )?;
             Ok(())
         });
