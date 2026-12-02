@@ -7,6 +7,10 @@ holds tasks 001 to 011. Section 12 gives the open points.
 [The `/v1` comparison](../reviews/adr-0110-v1-comparison.md) gives the
 result of §7.9 before the deploy.
 
+- Changed by: [ADR 0121](0121-a-source-that-gives-no-feed-retires-its-feed.md),
+  Proposed on 2026-12-02: §10.2 also counts a report of a body that does not
+  parse. The change applies when ADR 0121 is Accepted.
+
 Our deployment is one stophammer node. That node keeps music and podcasts in
 one database, and it serves each medium on its own read path. We do not
 operate a second node for podcasts. `NODE_MEDIUMS` lets each operator select

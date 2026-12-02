@@ -45,6 +45,8 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0116](docs/adr/0116-a-replace-event-with-no-change-is-not-written.md)
   is Proposed. No code is written. Its "Open Points For The Operator" give
   the two decisions.
+- [ADR 0121](docs/adr/0121-a-source-that-gives-no-feed-retires-its-feed.md)
+  is Proposed. No code is written. The operator accepts the scope of its §1.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
   4, 5 and 6 stay open.
