@@ -63,7 +63,10 @@ Each line gives the owner, the condition and the next action.
   memory grew until the memory guard restarted it (n0-computer/iroh#4390).
   Six hours or more after that deploy, examine the memory and the restart
   count of `podping-listener`. The check passes with `RestartCount` 0 and a
-  stable memory.
+  stable memory. Operator choice 2026-12-02: after the check passes, update
+  iroh-gossip from 0.101.0 to 0.103.0 in a separate commit. The listener then
+  imports `Event`, `Gossip` and `TopicId` from the crate root, and the match
+  on `Event` gets a `_` arm.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.
