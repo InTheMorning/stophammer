@@ -4,7 +4,7 @@
 
 Open - 2026-09-25. Updated on 2026-10-21: requests 1 to 15, 19 and 20 are
 closed. Updated on 2026-10-25: release 0.16.0 deployed requests 17 and 18 (ADR
-0059 §6 and §7). Updated on 2026-11-06: requests 21 and 22 are open. Updated on 2026-11-07: Stophammer answers request 21, release 0.19.0 gives it, and requests 23 to 25 are open. Requests 26 and 27 are open. Updated on 2026-11-08: Stophammer answers requests 27 to 30. On 2026-11-08 the live node gives request 30, and request 30 is closed. Stophammer answers request 22. Updated on 2026-11-10: Stophammer answers requests 23, 24 and 26, and request 24 is closed. Updated on 2026-11-11: release 0.19.0 gives requests 21, 22, 23 and 25 to 30. Updated on 2026-11-16: request 31 is open, and Stophammer answers it with ADR 0102. Updated on 2026-11-17: request 32 is open, and Stophammer answers it with ADR 0102 §5a. Release 0.21.0 of 2026-11-17 gives requests 31 and 32. Updated on 2026-11-26: request 33 is open. This document consolidates each open request from the
+0059 §6 and §7). Updated on 2026-11-06: requests 21 and 22 are open. Updated on 2026-11-07: Stophammer answers request 21, release 0.19.0 gives it, and requests 23 to 25 are open. Requests 26 and 27 are open. Updated on 2026-11-08: Stophammer answers requests 27 to 30. On 2026-11-08 the live node gives request 30, and request 30 is closed. Stophammer answers request 22. Updated on 2026-11-10: Stophammer answers requests 23, 24 and 26, and request 24 is closed. Updated on 2026-11-11: release 0.19.0 gives requests 21, 22, 23 and 25 to 30. Updated on 2026-11-16: request 31 is open, and Stophammer answers it with ADR 0102. Updated on 2026-11-17: request 32 is open, and Stophammer answers it with ADR 0102 §5a. Release 0.21.0 of 2026-11-17 gives requests 31 and 32. Updated on 2026-11-26: request 33 is open. Updated on 2026-12-02: requests 34 and 35 are open. This document consolidates each open request from the
 musicindex.org web client: the search site (`search.html`) and the API console
 (`api.html`).
 
@@ -65,6 +65,8 @@ names the requests that the two clients share.
 | 31 | Playlist links in the publisher view | API field and route addition | Live in release 0.21.0 on 2026-11-17 (ADR 0102) |
 | 32 | The unconfirmed publisher of a playlist row | API field addition | Live in release 0.21.0 on 2026-11-17 (ADR 0102 §5a) |
 | 33 | The image of each feed in `co_credited_feeds` | API field addition | Open - 2026-11-26 |
+| 34 | A faster read of the playlist publishers | Performance | Open - 2026-12-02 |
+| 35 | The artist name cache before the first read | Performance | Open - 2026-12-02 |
 
 ### 1. Summary Fields On Each `remote_items` Entry
 
@@ -897,6 +899,30 @@ confirmed releases) is a case with more than one track count.
 **Request.** Add `image_url` to each entry of `co_credited_feeds`: the channel image URL of that publisher feed, or null when the feed states none or the node holds no feed for it. This is the rule of ADR 0059 §1: an entry that names a feed gives the title and the image of that feed. The change only adds to `v1`.
 
 **Status.** Open - 2026-11-26.
+
+### 34. A Faster Read Of The Playlist Publishers
+
+**What happens.** On 2026-12-02, the first read of `GET /v1/feeds/playlist-publishers?limit=200` (ADR 0102 §6) took 2.3 to 2.9 s on the live node. The next reads took 0.15 to 0.4 s. The reply had 4463 bytes. In a Chromium record of a cold load of the Playlists browse, this read took 2292 ms of the 2836 ms before the rows showed.
+
+**Cause, from the source.** `handle_playlist_publishers` in `src/query.rs` (Stophammer commit `ee0a77d`) reads all candidate feeds with `playlist_publisher_candidates`. For each candidate, it runs `load_publisher` and `newest_playlist_at`. Then it sorts the rows in memory. Each request does all this work again, also with a cursor.
+
+This document infers that the time increases with the number of candidate feeds. No query plan was examined.
+
+**What it costs.** Before 2026-12-02, the Playlists browse and each playlist page of the site waited for this read. From 2026-12-02, the site shows the rows first. The role label of each group and the dot of the Curator row change when the read ends.
+
+**Request.** Give the same rows from one SQL query, or from a memory copy that the node makes again after an import. A first read takes 0.3 s or less on the live node. The contract does not change.
+
+**Status.** Open - 2026-12-02.
+
+### 35. The Artist Name Cache Before The First Read
+
+**What happens.** `GET /v1/feeds/by-name?artist_key=KEY` reads `artist_name_cache.get_or_build` (`artist_key_only_guids` in `src/query.rs`, Stophammer commit `ee0a77d`). When the cache is not valid, the read of a client makes the full artist name list again. On 2026-12-02, the first read for `artist_key=øys` took 713 ms in Chromium and 350 ms with curl. Then reads for four other keys took 0.09 to 0.15 s each, also on their first read. The name page of the site waits for this read (musicindex ADR 0067 item 101).
+
+**Cause, from the source.** This document infers that the read for `øys` made the cache. No log was examined. This document did not examine when the cache becomes not valid.
+
+**Request.** Make the cache again in the background after the write that makes it not valid. Then no read of a client waits for the cache. The contract does not change.
+
+**Status.** Open - 2026-12-02.
 
 ## Stophammer Answers - 2026-09-25
 
