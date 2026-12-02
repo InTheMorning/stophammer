@@ -1716,10 +1716,11 @@ sections 3 and 4 own this route.
 - **Cursor and direction:** a cursor of a reversed page works only with
   `reverse=true`. A cursor of the usual direction works only without it.
   Each other case gives `400`. ADR 0084 section 9.
-- **Freshness:** The node keeps the full list in memory (ADR 0070 section
-  4a). A write to the event log can make the copy stale. The node rebuilds
-  the copy at most one time in each 30 seconds. A read of this route can
-  lag the newest write by 30 seconds at most.
+- **Freshness:** The node keeps the full list in memory (ADR 0119). A write
+  to the event log makes the copy stale. A task of the node builds the copy
+  again at most one time in each 30 seconds, and a read does not wait for
+  it. A read of this route can lag the newest write by 30 seconds, plus one
+  second and the time of one build.
 
 Each row gives:
 

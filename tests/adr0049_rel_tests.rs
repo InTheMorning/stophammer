@@ -53,7 +53,7 @@ fn test_app_state_with_crawl_token(
             &settings,
             crawl_token,
         )),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     })
 }
 

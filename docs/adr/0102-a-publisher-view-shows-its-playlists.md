@@ -17,6 +17,9 @@ Accepted on 2026-11-17. Release 0.21.0 of 2026-11-17 holds it with §5a.
 - Changed by: [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) §7.10, for §2. Accepted on
   2026-11-28. The back-link check reads the target feed of each item, not its
   attribute.
+- Changed by: [ADR 0119](0119-a-list-in-memory-is-built-in-the-background.md),
+  for §6. Accepted on 2026-12-02. The node keeps the rows of the route in
+  memory, and a task builds them again after a change.
 - Uses: ADR 0049 §6 and §6a for the role and the confirmed link.
 - Uses: ADR 0069 §1a for the publisher reference, and ADR 0044 §4 for a `v1`
   addition.

@@ -192,6 +192,41 @@ fn spawn_optimize_task(pool: db_pool::DbPool) {
     }));
 }
 
+/// The interval at which the list copy task reads the highest `seq` of the
+/// event log (ADR 0119 §3).
+const LIST_COPY_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Starts the task of ADR 0119 §3. At the start it builds each list copy of
+/// each held group. Then, each second, it builds each stale copy again, so
+/// that no client read waits for a build.
+fn spawn_list_copy_task(state: std::sync::Arc<api::AppState>) {
+    drop(tokio::spawn(async move {
+        let mut tick = tokio::time::interval(LIST_COPY_POLL_INTERVAL);
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            // The first tick completes at once.
+            tick.tick().await;
+            let state = std::sync::Arc::clone(&state);
+            let result = tokio::task::spawn_blocking(move || {
+                let conn = state.db.reader().map_err(|err| err.to_string())?;
+                for group in state.groups.held_groups() {
+                    state
+                        .list_copies
+                        .refresh_stale(&conn, group)
+                        .map_err(|err| err.message)?;
+                }
+                Ok::<(), String>(())
+            })
+            .await;
+            match result {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => tracing::warn!(error, "list copy build failed"),
+                Err(err) => tracing::warn!(error = %err, "list copy task failed"),
+            }
+        }
+    }));
+}
+
 async fn run_primary(
     db: db_pool::DbPool,
     signer: signing::NodeSigner,
@@ -281,7 +316,7 @@ async fn run_primary(
         push_queue: std::sync::Arc::new(api::PushQueue::default()),
         sse_registry: std::sync::Arc::new(api::SseRegistry::new()),
         source_gone_hosts: source_gone_hosts_from_env(),
-        artist_name_cache: query::ArtistNameCache::default(),
+        list_copies: query::ListCopies::default(),
         #[cfg(feature = "test-util")]
         skip_ssrf_validation: false,
         groups: std::sync::Arc::new(node_mediums::NodeGroups::from_settings(
@@ -290,6 +325,7 @@ async fn run_primary(
         )),
     });
 
+    spawn_list_copy_task(std::sync::Arc::clone(&state));
     let router = api::build_router(state);
     serve_with_optional_tls(router, &bind_addr).await
 }
@@ -442,12 +478,13 @@ async fn run_community(
         // A community node never serves POST /ingest/feed, so this list is
         // never read.
         source_gone_hosts: Vec::new(),
-        artist_name_cache: query::ArtistNameCache::default(),
+        list_copies: query::ListCopies::default(),
         #[cfg(feature = "test-util")]
         skip_ssrf_validation: false,
         groups: std::sync::Arc::new(node_mediums::NodeGroups::from_stored(&primary_mediums)),
     });
 
+    spawn_list_copy_task(std::sync::Arc::clone(&readonly_state));
     let router = api::build_readonly_router(readonly_state)
         .merge(community::build_community_push_router(community_state));
 

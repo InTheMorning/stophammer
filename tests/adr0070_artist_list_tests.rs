@@ -45,12 +45,12 @@ fn state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::AppState>
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: common::test_groups_with_publisher_chain(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     })
 }
 
 /// Builds the same state as [`state`], but with a cache that rebuilds
-/// again at most once in `min_rebuild_interval`. ADR 0070 §4a: a test gives
+/// again at most once in `min_rebuild_interval`. ADR 0119 §3: a test gives
 /// a short interval here, so it does not wait 30 seconds.
 fn state_with_cache_interval(
     db: Arc<Mutex<rusqlite::Connection>>,
@@ -74,7 +74,7 @@ fn state_with_cache_interval(
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: common::test_groups_with_publisher_chain(),
-        artist_name_cache: stophammer::query::ArtistNameCache::new(min_rebuild_interval),
+        list_copies: stophammer::query::ListCopies::new(min_rebuild_interval),
     })
 }
 
@@ -604,7 +604,18 @@ async fn adr0044_guards_pass_for_artist_names() {
     }
 }
 
-// ── ADR 0070 §4a: the in-memory cache ───────────────────────────────────────
+// ── ADR 0119: the copy in memory ────────────────────────────────────────────
+
+/// Runs the build of ADR 0119 §3 one time, as the task of the node does.
+fn refresh_stale(
+    st: &Arc<stophammer::api::AppState>,
+    db: &Arc<Mutex<rusqlite::Connection>>,
+) -> usize {
+    let conn = db.lock().expect("lock");
+    st.list_copies
+        .refresh_stale(&conn, stophammer_parser::medium_group::MediumGroup::Music)
+        .expect("refresh the list copies")
+}
 
 #[tokio::test]
 async fn two_requests_with_no_change_between_them_build_the_list_one_time() {
@@ -623,7 +634,7 @@ async fn two_requests_with_no_change_between_them_build_the_list_one_time() {
     let first = artist_names(&st, "").await;
     assert!(
         find_row(&rows_of(&first), "publisher", "cache-pub-1").is_some(),
-        "the first request must see the publisher feed: {first:?}"
+        "ADR 0119 §2: the first read with no copy must build the copy: {first:?}"
     );
 
     // Change the row directly, bypassing the event log, so `events.seq`
@@ -644,12 +655,49 @@ async fn two_requests_with_no_change_between_them_build_the_list_one_time() {
     assert_eq!(
         row["name"],
         json!("Cache Publisher One"),
-        "ADR 0070 §4a: with no change to events.seq, the second request reuses the first build: {second:?}"
+        "ADR 0119 §1: with no change to events.seq, the second request reuses the first build: {second:?}"
     );
 }
 
 #[tokio::test]
-async fn a_request_before_the_interval_ends_gives_the_old_copy() {
+async fn a_read_of_a_stale_copy_gives_the_old_copy_and_builds_nothing() {
+    let db = common::test_db_arc();
+    let st = state_with_cache_interval(Arc::clone(&db), std::time::Duration::ZERO);
+    ingest_titled(
+        &st,
+        "cache-pub-stale",
+        "Cache Publisher Stale",
+        "publisher",
+        "Some Label",
+        json!([]),
+    )
+    .await;
+    let first = artist_names(&st, "").await;
+    assert!(
+        find_row(&rows_of(&first), "publisher", "cache-pub-stale").is_some(),
+        "the first request must build the list: {first:?}"
+    );
+
+    ingest_titled(
+        &st,
+        "cache-pub-unseen",
+        "Cache Publisher Unseen",
+        "publisher",
+        "Some Label",
+        json!([]),
+    )
+    .await;
+
+    let second = artist_names(&st, "").await;
+    assert!(
+        find_row(&rows_of(&second), "publisher", "cache-pub-unseen").is_none(),
+        "ADR 0119 §2: a read of a stale copy gives the old copy and builds nothing, \
+         also when the interval is over: {second:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_build_before_the_interval_ends_keeps_the_old_copy() {
     let db = common::test_db_arc();
     let st = state_with_cache_interval(Arc::clone(&db), std::time::Duration::from_secs(3));
     ingest_titled(
@@ -666,6 +714,8 @@ async fn a_request_before_the_interval_ends_gives_the_old_copy() {
         find_row(&rows_of(&first), "publisher", "cache-pub-before").is_some(),
         "the first request must build the list: {first:?}"
     );
+    // The task also builds the playlist publisher copy, which no read made.
+    refresh_stale(&st, &db);
 
     ingest_titled(
         &st,
@@ -677,16 +727,21 @@ async fn a_request_before_the_interval_ends_gives_the_old_copy() {
     )
     .await;
 
+    assert_eq!(
+        refresh_stale(&st, &db),
+        0,
+        "ADR 0119 §3: the last build is inside the interval, so the task builds nothing"
+    );
     let second = artist_names(&st, "").await;
     assert!(
         find_row(&rows_of(&second), "publisher", "cache-pub-after").is_none(),
-        "ADR 0070 §4a: events.seq changed, but the last build is well inside the interval, \
+        "ADR 0119 §3: events.seq changed, but the last build is well inside the interval, \
          so the new feed must not show yet: {second:?}"
     );
 }
 
 #[tokio::test]
-async fn a_request_after_the_interval_gives_the_change() {
+async fn a_build_after_the_interval_replaces_the_copy() {
     let db = common::test_db_arc();
     let st = state_with_cache_interval(Arc::clone(&db), std::time::Duration::from_millis(30));
     ingest_titled(
@@ -716,10 +771,14 @@ async fn a_request_after_the_interval_gives_the_change() {
 
     tokio::time::sleep(std::time::Duration::from_millis(150)).await;
 
+    assert!(
+        refresh_stale(&st, &db) >= 1,
+        "ADR 0119 §3: events.seq changed and the last build is older than the interval, \
+         so the task builds the copy again"
+    );
     let second = artist_names(&st, "").await;
     assert!(
         find_row(&rows_of(&second), "publisher", "cache-pub-new").is_some(),
-        "ADR 0070 §4a: events.seq changed, and the last build is older than the interval, \
-         so a request now must rebuild: {second:?}"
+        "ADR 0119 §3: a read after the build gives the change: {second:?}"
     );
 }

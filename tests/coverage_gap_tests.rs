@@ -214,7 +214,7 @@ fn test_search_app_state() -> Arc<stophammer::api::AppState> {
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: common::test_groups_with_publisher_chain(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     })
 }
 

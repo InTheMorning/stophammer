@@ -40,7 +40,7 @@ fn state(db: Arc<std::sync::Mutex<rusqlite::Connection>>) -> Arc<stophammer::api
         groups: Arc::new(stophammer::node_mediums::NodeGroups::from_settings(
             &settings, TOKEN,
         )),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     })
 }
 

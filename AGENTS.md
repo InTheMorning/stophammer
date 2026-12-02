@@ -22,6 +22,8 @@ release, except the work in the next list.
 
 - [ADR 0095](docs/adr/0095-a-release-on-two-platforms-is-two-feeds.md) changes
   no code, so no release holds it.
+- [ADR 0119](docs/adr/0119-a-list-in-memory-is-built-in-the-background.md)
+  answers musicindex.org requests 34 and 35. No release holds it.
 
 ### Open Checks
 

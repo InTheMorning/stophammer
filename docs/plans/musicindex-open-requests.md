@@ -912,7 +912,7 @@ This document infers that the time increases with the number of candidate feeds.
 
 **Request.** Give the same rows from one SQL query, or from a memory copy that the node makes again after an import. A first read takes 0.3 s or less on the live node. The contract does not change.
 
-**Status.** Open - 2026-12-02.
+**Status.** Accepted - 2026-12-02. [ADR 0119](../adr/0119-a-list-in-memory-is-built-in-the-background.md) keeps the rows in memory, and a task of the node builds them again after a change. One SQL query is rejected: it gives a second version of the link rule. No release holds the change.
 
 ### 35. The Artist Name Cache Before The First Read
 
@@ -922,7 +922,7 @@ This document infers that the time increases with the number of candidate feeds.
 
 **Request.** Make the cache again in the background after the write that makes it not valid. Then no read of a client waits for the cache. The contract does not change.
 
-**Status.** Open - 2026-12-02.
+**Status.** Accepted - 2026-12-02. [ADR 0119](../adr/0119-a-list-in-memory-is-built-in-the-background.md): a task of the node reads the event log each second and builds a stale copy again, at most one time in 30 seconds. A read does not wait, except the first read after a start of the node. No release holds the change.
 
 ## Stophammer Answers - 2026-09-25
 

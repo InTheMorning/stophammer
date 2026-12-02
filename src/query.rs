@@ -674,7 +674,7 @@ pub const TRACK_LIST_INCLUDES: &[&str] = &["podcast_plays"];
 
 // ── Serializable types ──────────────────────────────────────────────────────
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct FeedResponse {
     feed_guid: String,
     feed_url: String,
@@ -928,7 +928,7 @@ fn playlist_publishers_for_feed(
 }
 
 /// One row of `FeedResponse.live_items` (ADR 0064 section 6).
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each bool is a named ADR 0064 fact of the row (confirming_relay, in_now_view, in_upcoming_view, link_scheme_added), not a state machine"
@@ -965,7 +965,7 @@ struct LiveItemResponse {
 }
 
 /// The retained `pending_guid_change` field is always null (ADR 0106 §4).
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct PendingGuidChangeResponse {
     new_guid: String,
     first_seen: i64,
@@ -1163,7 +1163,7 @@ struct CopyRecordResponse {
     newest_first_seen: Option<i64>,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct TrackSummary {
     track_guid: String,
     title: String,
@@ -1180,7 +1180,7 @@ struct TrackSummary {
     podcast_count: Option<i64>,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct RouteResponse {
     recipient_name: Option<String>,
     route_type: String,
@@ -1192,7 +1192,7 @@ struct RouteResponse {
 }
 
 /// One `podcast:value` block of a feed or of a track (ADR 0098 §4).
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct ValueBlockResponse {
     block_index: Option<i64>,
     value_type: Option<String>,
@@ -1694,7 +1694,7 @@ struct PeerResponse {
     last_push_at: Option<i64>,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct SourceContributorClaimResponse {
     entity_type: String,
     entity_id: String,
@@ -1715,7 +1715,7 @@ struct SourceContributorClaimResponse {
     observed_at: i64,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct SourceEntityIdResponse {
     entity_type: String,
     entity_id: String,
@@ -1727,7 +1727,7 @@ struct SourceEntityIdResponse {
     observed_at: i64,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct SourceEntityLinkResponse {
     entity_type: String,
     entity_id: String,
@@ -1750,7 +1750,7 @@ struct SourceEntityLinkResponse {
     observed_at: i64,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct SourceReleaseClaimResponse {
     entity_type: String,
     entity_id: String,
@@ -1762,7 +1762,7 @@ struct SourceReleaseClaimResponse {
     observed_at: i64,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct SourcePlatformClaimResponse {
     platform_key: String,
     /// Null when the raw source value's scheme is not `http` or `https`
@@ -1808,7 +1808,7 @@ struct SourceItemEnclosureResponse {
     observed_at: i64,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct FeedRemoteItemResponse {
     position: i64,
     medium: Option<String>,
@@ -1854,7 +1854,7 @@ struct FeedRemoteItemResponse {
 
 /// One entry of the channel podroll, with the summary of the named feed
 /// (ADR 0107 §4, ADR 0059 §1).
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct FeedPodrollItemResponse {
     position: i64,
     medium: Option<String>,
@@ -1895,7 +1895,7 @@ struct TrackRemoteItemResponse {
 /// One entry of `named_feeds` (ADR 0071 §3): a feed that a release names
 /// inside `<podcast:publisher>`. Each value is the value of the
 /// `music_to_publisher` row of the `publisher` view for the same link.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct NamedFeedEntry {
     /// The GUID that the item names.
     publisher_feed_guid: String,
@@ -1938,7 +1938,7 @@ impl NamedFeedEntry {
 
 /// One entry of `co_credited_feeds` (ADR 0069 §4): a publisher feed that
 /// shares one or more confirmed albums with the feed that the client reads.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct CoCreditedFeedResponse {
     feed_guid: String,
     /// The title of that publisher feed, or null when the node holds no feed
@@ -1951,7 +1951,7 @@ struct CoCreditedFeedResponse {
     album_count: i64,
 }
 
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each bool is a named RSS fact in the wire contract (ADR 0049 §4), not a state machine"
@@ -2245,7 +2245,7 @@ fn feed_row_from_sql(row: &rusqlite::Row<'_>) -> rusqlite::Result<FeedRow> {
 }
 
 /// A publisher feed with confirmed playlists, as ADR 0102 §6 defines it.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 struct PlaylistPublisherRow {
     #[serde(flatten)]
     feed: FeedResponse,
@@ -5341,7 +5341,7 @@ fn artist_key_only_guids(
             www_authenticate: None,
         });
     }
-    let list = state.artist_name_cache.get_or_build(conn, scope.group)?;
+    let list = state.list_copies.artist_names.get(conn, scope.group)?;
     let guids = list.name_releases.get(key).cloned().unwrap_or_default();
     serde_json::to_string(&guids).map_err(|e| api::ApiError {
         status: StatusCode::INTERNAL_SERVER_ERROR,
@@ -5845,7 +5845,45 @@ fn parse_playlist_publisher_cursor(
         .transpose()
 }
 
-/// Handles the playlist publisher list in ADR 0102 §6.
+/// Builds the full sorted row set of the playlist publisher list (ADR 0102
+/// §6): the copy in memory of ADR 0119 §1.
+fn build_playlist_publisher_rows(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+) -> Result<Vec<PlaylistPublisherRow>, api::ApiError> {
+    // ADR 0110 §6.4: the list reads `musicL` feeds, so a path of another
+    // group gives an empty list.
+    if group != MediumGroup::Music {
+        return Ok(Vec::new());
+    }
+    let mut rows = Vec::new();
+    for candidate in playlist_publisher_candidates(conn)? {
+        let publisher_rows = load_publisher(conn, group, &candidate.feed_guid)?;
+        let confirmed: Vec<_> = publisher_rows
+            .iter()
+            .filter(|row| row.direction == "publisher_to_playlist" && is_confirmed_link(row))
+            .collect();
+        if confirmed.is_empty() {
+            continue;
+        }
+        let newest = newest_playlist_at(conn, &confirmed)?;
+        let mut feed = feed_list_row_to_response(conn, group, candidate, true, false)?;
+        feed.two_way_playlist_link_count = Some(i64::try_from(confirmed.len()).unwrap_or(i64::MAX));
+        rows.push(PlaylistPublisherRow {
+            feed,
+            newest_playlist_at: newest,
+        });
+    }
+    rows.sort_by(|a, b| {
+        b.newest_playlist_at
+            .cmp(&a.newest_playlist_at)
+            .then_with(|| b.feed.feed_guid.cmp(&a.feed.feed_guid))
+    });
+    Ok(rows)
+}
+
+/// Handles the playlist publisher list in ADR 0102 §6. The page comes from
+/// the copy in memory (ADR 0119 §2).
 async fn handle_playlist_publishers(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
@@ -5853,52 +5891,33 @@ async fn handle_playlist_publishers(
 ) -> Result<impl IntoResponse, api::ApiError> {
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
-        let conn = state2.db.reader().map_err(|e| api::ApiError {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: format!("database reader pool error: {e}"),
-            www_authenticate: None,
-        })?;
-        let limit = params.capped_limit();
+        let limit = usize::try_from(params.capped_limit()).unwrap_or(usize::MAX);
         let after = parse_playlist_publisher_cursor(params.cursor.as_deref())?;
-        // ADR 0110 §6.4: the list reads `musicL` feeds, so a path of another
-        // group gives an empty list.
-        let candidates = if group == MediumGroup::Music {
-            playlist_publisher_candidates(&conn)?
+        // ADR 0119 §2: a read of a copy that exists takes no database reader.
+        let copies = &state2.list_copies.playlist_publishers;
+        let all_rows = if let Some(rows) = copies.current(group)? {
+            rows
         } else {
-            Vec::new()
+            let conn = state2.db.reader().map_err(|e| api::ApiError {
+                status: StatusCode::INTERNAL_SERVER_ERROR,
+                message: format!("database reader pool error: {e}"),
+                www_authenticate: None,
+            })?;
+            copies.get(&conn, group)?
         };
-        let mut rows = Vec::new();
-        for candidate in candidates {
-            let publisher_rows = load_publisher(&conn, group, &candidate.feed_guid)?;
-            let confirmed: Vec<_> = publisher_rows
-                .iter()
-                .filter(|row| row.direction == "publisher_to_playlist" && is_confirmed_link(row))
-                .collect();
-            if confirmed.is_empty() {
-                continue;
-            }
-            let newest = newest_playlist_at(&conn, &confirmed)?;
-            if let Some((date, guid)) = &after {
-                let key = newest.unwrap_or(i64::MIN);
-                if key > *date || (key == *date && candidate.feed_guid >= *guid) {
-                    continue;
-                }
-            }
-            let mut feed = feed_list_row_to_response(&conn, group, candidate, true, false)?;
-            feed.two_way_playlist_link_count =
-                Some(i64::try_from(confirmed.len()).unwrap_or(i64::MAX));
-            rows.push(PlaylistPublisherRow {
-                feed,
-                newest_playlist_at: newest,
-            });
-        }
-        rows.sort_by(|a, b| {
-            b.newest_playlist_at
-                .cmp(&a.newest_playlist_at)
-                .then_with(|| b.feed.feed_guid.cmp(&a.feed.feed_guid))
-        });
-        let has_more = rows.len() > usize::try_from(limit).unwrap_or(usize::MAX);
-        rows.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
+        let mut rows: Vec<PlaylistPublisherRow> = all_rows
+            .iter()
+            .filter(|row| {
+                after.as_ref().is_none_or(|(date, guid)| {
+                    let key = row.newest_playlist_at.unwrap_or(i64::MIN);
+                    key < *date || (key == *date && row.feed.feed_guid < *guid)
+                })
+            })
+            .take(limit.saturating_add(1))
+            .cloned()
+            .collect();
+        let has_more = rows.len() > limit;
+        rows.truncate(limit);
         let cursor = if has_more {
             rows.last().map(|row| {
                 encode_cursor_for(
@@ -6635,12 +6654,11 @@ fn release_dates_of(
     Ok(dates)
 }
 
-/// ADR 0070 §4a: the node builds the artist list again at most one time in
-/// each 30 seconds.
-const ARTIST_NAME_CACHE_MIN_REBUILD_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(30);
+/// ADR 0119 §3: the node builds a stale copy again at most one time in each
+/// 30 seconds.
+const LIST_COPY_MIN_REBUILD_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// Reads the highest `events.seq`: the change marker of ADR 0070 §4a. Zero
+/// Reads the highest `events.seq`: the change marker of ADR 0119 §1. Zero
 /// when the event log is empty.
 fn current_event_seq(conn: &rusqlite::Connection) -> Result<i64, api::ApiError> {
     Ok(
@@ -6650,86 +6668,215 @@ fn current_event_seq(conn: &rusqlite::Connection) -> Result<i64, api::ApiError> 
     )
 }
 
-/// One built copy of the artist list, with the event-log position and the
-/// time of its build. ADR 0070 §4a.
-#[derive(Debug, Clone)]
-struct ArtistNameCacheEntry {
-    list: Arc<ArtistNameList>,
+fn list_copy_lock_error() -> api::ApiError {
+    api::ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: "list copy lock poisoned".into(),
+        www_authenticate: None,
+    }
+}
+
+/// One built copy of a list, with the event-log position at the start of its
+/// build and the time of its build. ADR 0119 §1.
+#[derive(Debug)]
+struct ListCopyEntry<T> {
+    value: Arc<T>,
     seq_at_build: i64,
     built_at: std::time::Instant,
 }
 
-/// The in-memory copy of `GET /v1/artist-names` (ADR 0070 §4a).
+/// Builds one list for one group from the database.
+type ListBuild<T> = fn(&rusqlite::Connection, MediumGroup) -> Result<T, api::ApiError>;
+
+/// The copies in memory of one list, one for each group (ADR 0119).
 ///
-/// `AppState` holds one instance, with one copy for each group. A request
-/// compares the highest
-/// `events.seq` with the `seq` of the last build:
-///
-/// - The same `seq`: the request uses the copy.
-/// - A different `seq`, and the last build is `min_rebuild_interval` old or
-///   more: the request builds the list again.
-/// - A different `seq`, and the last build is newer than
-///   `min_rebuild_interval`: the request uses the old copy.
-///
-/// One lock lets only one build run. A request that arrives during a build
-/// waits for it. The lock never crosses an `.await`: [`ArtistNameCache::get_or_build`]
-/// is a plain blocking call, and the handler runs it inside
-/// `spawn_blocking`.
+/// `entries` holds the current copies. A read locks it only to take an
+/// `Arc`, so a read never waits for a build of a copy that exists.
+/// `build_lock` lets only one build of this list run at a time.
 #[derive(Debug)]
-pub struct ArtistNameCache {
-    inner: std::sync::Mutex<HashMap<MediumGroup, ArtistNameCacheEntry>>,
-    min_rebuild_interval: std::time::Duration,
+struct ListCopy<T> {
+    name: &'static str,
+    build: ListBuild<T>,
+    entries: std::sync::Mutex<HashMap<MediumGroup, ListCopyEntry<T>>>,
+    build_lock: std::sync::Mutex<()>,
 }
 
-impl Default for ArtistNameCache {
-    fn default() -> Self {
-        Self::new(ARTIST_NAME_CACHE_MIN_REBUILD_INTERVAL)
+impl<T> ListCopy<T> {
+    fn new(name: &'static str, build: ListBuild<T>) -> Self {
+        Self {
+            name,
+            build,
+            entries: std::sync::Mutex::new(HashMap::new()),
+            build_lock: std::sync::Mutex::new(()),
+        }
+    }
+
+    /// The current copy of `group`, stale or not, if one exists.
+    fn current(&self, group: MediumGroup) -> Result<Option<Arc<T>>, api::ApiError> {
+        let entries = self
+            .entries
+            .lock()
+            .map_err(|_poison| list_copy_lock_error())?;
+        Ok(entries.get(&group).map(|entry| Arc::clone(&entry.value)))
+    }
+
+    /// ADR 0119 §2: gives the current copy, also when it is stale. Builds the
+    /// copy only when none exists. Blocking: the caller runs this inside
+    /// `spawn_blocking`.
+    fn get(
+        &self,
+        conn: &rusqlite::Connection,
+        group: MediumGroup,
+    ) -> Result<Arc<T>, api::ApiError> {
+        if let Some(value) = self.current(group)? {
+            return Ok(value);
+        }
+        let _build = self
+            .build_lock
+            .lock()
+            .map_err(|_poison| list_copy_lock_error())?;
+        // A build that ended while this read waited gives the copy.
+        if let Some(value) = self.current(group)? {
+            return Ok(value);
+        }
+        Ok(self.build_and_store(conn, group)?.0)
+    }
+
+    /// ADR 0119 §3: builds the copy of `group` again when it is stale and
+    /// its last build is `min_rebuild_interval` old or more, or when no copy
+    /// exists. Gives the build time when a build ran.
+    fn refresh(
+        &self,
+        conn: &rusqlite::Connection,
+        group: MediumGroup,
+        min_rebuild_interval: std::time::Duration,
+    ) -> Result<Option<std::time::Duration>, api::ApiError> {
+        let _build = self
+            .build_lock
+            .lock()
+            .map_err(|_poison| list_copy_lock_error())?;
+        let current_seq = current_event_seq(conn)?;
+        {
+            let entries = self
+                .entries
+                .lock()
+                .map_err(|_poison| list_copy_lock_error())?;
+            if let Some(entry) = entries.get(&group) {
+                let same_seq = entry.seq_at_build == current_seq;
+                let recent_build = entry.built_at.elapsed() < min_rebuild_interval;
+                if same_seq || recent_build {
+                    return Ok(None);
+                }
+            }
+        }
+        Ok(Some(self.build_and_store(conn, group)?.1))
+    }
+
+    /// Builds the copy of `group` and replaces the old copy. The caller holds
+    /// `build_lock`. The `seq` is read before the build, so a write during the
+    /// build leaves the new copy stale.
+    fn build_and_store(
+        &self,
+        conn: &rusqlite::Connection,
+        group: MediumGroup,
+    ) -> Result<(Arc<T>, std::time::Duration), api::ApiError> {
+        let started = std::time::Instant::now();
+        let seq_at_build = current_event_seq(conn)?;
+        let value = Arc::new((self.build)(conn, group)?);
+        let elapsed = started.elapsed();
+        let first = self
+            .entries
+            .lock()
+            .map_err(|_poison| list_copy_lock_error())?
+            .insert(
+                group,
+                ListCopyEntry {
+                    value: Arc::clone(&value),
+                    seq_at_build,
+                    built_at: std::time::Instant::now(),
+                },
+            )
+            .is_none();
+        let elapsed_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
+        if first {
+            tracing::info!(
+                list = self.name,
+                group = group.name(),
+                seq = seq_at_build,
+                elapsed_ms,
+                "list copy built"
+            );
+        } else {
+            tracing::debug!(
+                list = self.name,
+                group = group.name(),
+                seq = seq_at_build,
+                elapsed_ms,
+                "list copy built again"
+            );
+        }
+        Ok((value, elapsed))
     }
 }
 
-impl ArtistNameCache {
-    /// Creates an empty cache with the given minimum time between two
-    /// builds. Production code uses [`ArtistNameCache::default`]. A test
+/// The lists that the node keeps in memory (ADR 0119 §1): the artist list of
+/// `GET /v1/artist-names` and the rows of
+/// `GET /v1/feeds/playlist-publishers`.
+///
+/// `AppState` holds one instance. A read uses the current copy and builds a
+/// copy only when none exists (ADR 0119 §2). The task of the node calls
+/// [`ListCopies::refresh_stale`] each second to build a stale copy again
+/// (ADR 0119 §3). A lock never crosses an `.await`: each method is a plain
+/// blocking call.
+#[derive(Debug)]
+pub struct ListCopies {
+    artist_names: ListCopy<ArtistNameList>,
+    playlist_publishers: ListCopy<Vec<PlaylistPublisherRow>>,
+    min_rebuild_interval: std::time::Duration,
+}
+
+impl Default for ListCopies {
+    fn default() -> Self {
+        Self::new(LIST_COPY_MIN_REBUILD_INTERVAL)
+    }
+}
+
+impl ListCopies {
+    /// Creates empty copies with the given minimum time between two builds
+    /// of one copy. Production code uses [`ListCopies::default`]. A test
     /// passes a short interval here, so it does not wait 30 seconds.
     #[must_use]
     pub fn new(min_rebuild_interval: std::time::Duration) -> Self {
         Self {
-            inner: std::sync::Mutex::new(HashMap::new()),
+            artist_names: ListCopy::new("artist_names", build_artist_name_list),
+            playlist_publishers: ListCopy::new(
+                "playlist_publishers",
+                build_playlist_publisher_rows,
+            ),
             min_rebuild_interval,
         }
     }
 
-    /// Gives the current copy of the artist list, building it again when
-    /// ADR 0070 §4a calls for it. Blocking: the caller runs this inside
-    /// `spawn_blocking`.
-    fn get_or_build(
+    /// Builds each copy of `group` that is missing, or stale and at least
+    /// the minimum interval old (ADR 0119 §3). Gives the number of builds.
+    /// Blocking: the caller runs this inside `spawn_blocking`.
+    ///
+    /// # Errors
+    ///
+    /// Gives the error of a database read or of a build. A failed build
+    /// keeps the old copy.
+    pub fn refresh_stale(
         &self,
         conn: &rusqlite::Connection,
         group: MediumGroup,
-    ) -> Result<Arc<ArtistNameList>, api::ApiError> {
-        let mut guard = self.inner.lock().map_err(|_poison| api::ApiError {
-            status: StatusCode::INTERNAL_SERVER_ERROR,
-            message: "artist name cache lock poisoned".into(),
-            www_authenticate: None,
-        })?;
-        let current_seq = current_event_seq(conn)?;
-        if let Some(entry) = guard.get(&group) {
-            let same_seq = entry.seq_at_build == current_seq;
-            let recent_build = entry.built_at.elapsed() < self.min_rebuild_interval;
-            if same_seq || recent_build {
-                return Ok(Arc::clone(&entry.list));
-            }
-        }
-        let list = Arc::new(build_artist_name_list(conn, group)?);
-        guard.insert(
-            group,
-            ArtistNameCacheEntry {
-                list: Arc::clone(&list),
-                seq_at_build: current_seq,
-                built_at: std::time::Instant::now(),
-            },
-        );
-        Ok(list)
+    ) -> Result<usize, api::ApiError> {
+        let artist = self
+            .artist_names
+            .refresh(conn, group, self.min_rebuild_interval)?;
+        let playlist = self
+            .playlist_publishers
+            .refresh(conn, group, self.min_rebuild_interval)?;
+        Ok(usize::from(artist.is_some()) + usize::from(playlist.is_some()))
     }
 }
 
@@ -6837,7 +6984,7 @@ async fn handle_get_artist_names(
         // link facts match, as on `GET /v1/feeds/recent?medium=publisher`.
         let filter = LinkFactFilter::from_params(&params, "publisher")?;
         let keeps = |row: &&ArtistNameRow| filter.as_ref().is_none_or(|f| f.keeps_row(row));
-        let list = state2.artist_name_cache.get_or_build(&conn, group)?;
+        let list = state2.list_copies.artist_names.get(&conn, group)?;
         let all_rows = &list.rows;
         let limit_usize = usize::try_from(limit).unwrap_or(usize::MAX);
 

@@ -40,7 +40,7 @@ fn state(db: Db) -> Arc<stophammer::api::AppState> {
         source_gone_hosts: vec![GONE_HOST.to_string()],
         skip_ssrf_validation: true,
         groups: common::test_groups_with_publisher_chain(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     })
 }
 

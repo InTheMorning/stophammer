@@ -85,7 +85,7 @@ async fn health_endpoint_not_rate_limited_in_router() {
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: Arc::default(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     });
 
     let app = stophammer::api::build_router(state);

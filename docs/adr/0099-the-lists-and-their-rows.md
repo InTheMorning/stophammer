@@ -47,6 +47,10 @@ Accepted
   rank. ADR 0044 §4 for a `v1` addition.
 - Changed by: [ADR 0102](0102-a-publisher-view-shows-its-playlists.md) §3
   and §7, for items 14 and 51. Accepted on 2026-11-17.
+- Changed by: [ADR 0119](0119-a-list-in-memory-is-built-in-the-background.md),
+  for item 36 and the invariant of the age of the artist list. Accepted on
+  2026-12-02. A read does not build a copy that exists, and a task of the
+  node builds a stale copy again.
 
 ## Date
 2026-11-14

@@ -232,7 +232,7 @@ async fn ingest_search_quality_atomic_with_ingest_transaction() {
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: Arc::default(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     });
     let app = stophammer::api::build_router(state);
 

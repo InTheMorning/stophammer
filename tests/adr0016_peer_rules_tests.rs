@@ -41,7 +41,7 @@ fn test_app_state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: Arc::default(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     })
 }
 
@@ -314,7 +314,7 @@ async fn an_accepted_ingest_pushes_its_events_to_each_registered_peer() {
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: Arc::default(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     });
     let app = stophammer::api::build_router(state);
 

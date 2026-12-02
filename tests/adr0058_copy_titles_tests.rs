@@ -44,7 +44,7 @@ fn test_app_state(
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: Arc::default(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     })
 }
 

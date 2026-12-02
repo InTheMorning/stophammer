@@ -267,7 +267,7 @@ async fn ingest_feed_derives_title_sort_for_insert_and_update() {
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: Arc::default(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     });
 
     for (hash, title, expected) in [
@@ -342,7 +342,7 @@ fn list_state(db: Arc<std::sync::Mutex<Connection>>) -> Arc<stophammer::api::App
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: Arc::default(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::default(),
     })
 }
 

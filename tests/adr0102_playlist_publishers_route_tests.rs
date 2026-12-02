@@ -14,6 +14,15 @@ use tower::ServiceExt;
 const TOKEN: &str = "adr0102-playlist-publishers-token";
 
 fn state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::AppState> {
+    state_with_interval(db, std::time::Duration::from_secs(30))
+}
+
+/// The state of [`state`], with a copy that the task builds again at most
+/// once in `min_rebuild_interval` (ADR 0119 §3).
+fn state_with_interval(
+    db: Arc<Mutex<rusqlite::Connection>>,
+    min_rebuild_interval: std::time::Duration,
+) -> Arc<stophammer::api::AppState> {
     let signer = Arc::new(common::temp_signer(
         "test-adr0102-playlist-publishers-signer",
     ));
@@ -36,7 +45,7 @@ fn state(db: Arc<Mutex<rusqlite::Connection>>) -> Arc<stophammer::api::AppState>
         source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: common::test_groups_with_publisher_chain(),
-        artist_name_cache: stophammer::query::ArtistNameCache::default(),
+        list_copies: stophammer::query::ListCopies::new(min_rebuild_interval),
     })
 }
 
@@ -188,5 +197,40 @@ async fn route_sorts_confirmed_playlists_and_paginates_rows() {
             .unwrap()
             .iter()
             .all(|row| row["feed_guid"] != "publisher-one-way")
+    );
+}
+
+#[tokio::test]
+async fn a_read_gives_the_copy_and_the_task_builds_the_change() {
+    let db = common::test_db_arc();
+    let st = state_with_interval(Arc::clone(&db), std::time::Duration::ZERO);
+    add_publisher(&st, "publisher-first", "playlist-first", true).await;
+    let first = send(&st, "/v1/feeds/playlist-publishers", None).await;
+    assert_eq!(
+        first["data"].as_array().unwrap().len(),
+        1,
+        "ADR 0119 §2: the first read with no copy builds the copy: {first:?}"
+    );
+
+    add_publisher(&st, "publisher-second", "playlist-second", true).await;
+    let stale = send(&st, "/v1/feeds/playlist-publishers", None).await;
+    assert_eq!(
+        stale["data"].as_array().unwrap().len(),
+        1,
+        "ADR 0119 §2: a read of a stale copy gives the old copy and builds nothing: {stale:?}"
+    );
+
+    let builds = {
+        let conn = db.lock().expect("lock test database");
+        st.list_copies
+            .refresh_stale(&conn, stophammer_parser::medium_group::MediumGroup::Music)
+            .expect("refresh the list copies")
+    };
+    assert!(builds >= 1, "ADR 0119 §3: the task builds the stale copy");
+    let fresh = send(&st, "/v1/feeds/playlist-publishers", None).await;
+    assert_eq!(
+        fresh["data"].as_array().unwrap().len(),
+        2,
+        "ADR 0119 §3: a read after the build gives the change: {fresh:?}"
     );
 }
