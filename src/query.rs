@@ -29,8 +29,8 @@ use stophammer_parser::medium_group::MediumGroup;
 use utoipa::ToSchema;
 
 use crate::model::{
-    Feed, LiveEvent, RouteRecipient, ValueTimeSplit, ValueTimeSplitForm, guid_origin_matches,
-    order_key, sort_key, web_link_for_read, web_url_or_none,
+    Feed, LiveEvent, RouteRecipient, SourceItemEnclosure, ValueTimeSplit, ValueTimeSplitForm,
+    guid_origin_matches, order_key, sort_key, web_link_for_read, web_url_or_none,
 };
 use crate::podcast_plays::{self, PlayCursor, PlayRow};
 use crate::{api, db, event, live, medium, node_mediums::NodeGroups};
@@ -962,6 +962,64 @@ struct LiveItemResponse {
     /// `true` only when the node added the `https` scheme to `link` (ADR
     /// 0054 section 4a).
     link_scheme_added: bool,
+    /// The URL of the RSS `<enclosure>` of the live item: its stream (ADR
+    /// 0120 section 1). Null when the item gives no enclosure, or when the
+    /// URL is not a web URL (ADR 0054 section 4).
+    enclosure_url: Option<String>,
+    /// The `type` of the RSS `<enclosure>` (ADR 0120 section 1).
+    enclosure_type: Option<String>,
+    /// Each `podcast:alternateEnclosure` of the live item, in feed order
+    /// (ADR 0120 section 2).
+    alternate_enclosures: Vec<LiveItemAlternateEnclosureResponse>,
+}
+
+/// One `podcast:alternateEnclosure` of a live item row (ADR 0120 section 2).
+/// The same shape as an alternate enclosure of a track ingest.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+struct LiveItemAlternateEnclosureResponse {
+    position: i64,
+    /// A web URL (ADR 0054 section 4). The read leaves out an entry whose
+    /// stored URL is not a web URL.
+    url: String,
+    mime_type: Option<String>,
+    bytes: Option<i64>,
+    rel: Option<String>,
+    title: Option<String>,
+    extraction_path: String,
+}
+
+/// The stream fields of one live item row (ADR 0120).
+struct LiveItemStream {
+    enclosure_url: Option<String>,
+    enclosure_type: Option<String>,
+    alternate_enclosures: Vec<LiveItemAlternateEnclosureResponse>,
+}
+
+/// Builds the stream fields of one live item from its stored enclosure rows
+/// (ADR 0120). `enclosures` are the `source_item_enclosures` rows of the
+/// live item, in the order of `position`.
+fn live_item_stream(enclosures: &[SourceItemEnclosure]) -> LiveItemStream {
+    let primary = enclosures.iter().find(|enclosure| enclosure.is_primary);
+    let alternate_enclosures = enclosures
+        .iter()
+        .filter(|enclosure| !enclosure.is_primary)
+        .filter_map(|enclosure| {
+            Some(LiveItemAlternateEnclosureResponse {
+                position: enclosure.position,
+                url: web_url_or_none(Some(&enclosure.url))?,
+                mime_type: enclosure.mime_type.clone(),
+                bytes: enclosure.bytes,
+                rel: enclosure.rel.clone(),
+                title: enclosure.title.clone(),
+                extraction_path: enclosure.extraction_path.clone(),
+            })
+        })
+        .collect();
+    LiveItemStream {
+        enclosure_url: primary.and_then(|enclosure| web_url_or_none(Some(&enclosure.url))),
+        enclosure_type: primary.and_then(|enclosure| enclosure.mime_type.clone()),
+        alternate_enclosures,
+    }
 }
 
 /// The retained `pending_guid_change` field is always null (ADR 0106 §4).
@@ -2637,11 +2695,23 @@ fn build_live_items_response(
     events.sort_by(|a, b| a.live_item_guid.cmp(&b.live_item_guid));
     let hosts = live::confirming_relay_hosts();
     let links = live_item_links_for_feed(conn, feed_guid)?;
+    let mut enclosures: HashMap<String, Vec<SourceItemEnclosure>> = HashMap::new();
+    for enclosure in db::get_source_item_enclosures_for_feed(conn, feed_guid)? {
+        if enclosure.entity_type == "live_item" {
+            enclosures
+                .entry(enclosure.entity_id.clone())
+                .or_default()
+                .push(enclosure);
+        }
+    }
     Ok(events
         .iter()
         .map(|event| {
             let link = links.get(&event.live_item_guid).map(String::as_str);
-            live_item_response(event, hosts, now, link)
+            let item_enclosures = enclosures
+                .get(&event.live_item_guid)
+                .map_or(&[][..], Vec::as_slice);
+            live_item_response(event, hosts, now, link, item_enclosures)
         })
         .collect())
 }
@@ -2696,18 +2766,21 @@ fn live_item_link_for_feed_item(
 /// section 6). `now` is the clock reading the caller took once, for
 /// `in_now_view` and `in_upcoming_view`. `link` is the stored raw RSS
 /// `<link>` of the live item, when the caller found one (ADR 0064 task
-/// 006).
+/// 006). `enclosures` are the stored enclosure rows of the live item, in
+/// the order of `position` (ADR 0120).
 fn live_item_response(
     event: &LiveEvent,
     hosts: &[String],
     now: i64,
     link: Option<&str>,
+    enclosures: &[SourceItemEnclosure],
 ) -> LiveItemResponse {
     let confirming_relay = live::is_confirming_relay(event.live_value_uri.as_deref(), hosts);
     let (link, link_scheme_added) = match link {
         Some(raw) => web_link_for_read(raw),
         None => (None, false),
     };
+    let stream = live_item_stream(enclosures);
     LiveItemResponse {
         live_item_guid: event.live_item_guid.clone(),
         title: event.title.clone(),
@@ -2724,6 +2797,9 @@ fn live_item_response(
         in_upcoming_view: live::in_upcoming_view(event, now),
         link,
         link_scheme_added,
+        enclosure_url: stream.enclosure_url,
+        enclosure_type: stream.enclosure_type,
+        alternate_enclosures: stream.alternate_enclosures,
     }
 }
 
@@ -5016,6 +5092,15 @@ pub struct LiveItemListResponse {
     /// `true` only when the node added the `https` scheme to `link` (ADR
     /// 0054 section 4a).
     link_scheme_added: bool,
+    /// The stream of the live item. The same rule as
+    /// `LiveItemResponse.enclosure_url` (ADR 0120 section 1).
+    enclosure_url: Option<String>,
+    /// The same rule as `LiveItemResponse.enclosure_type` (ADR 0120
+    /// section 1).
+    enclosure_type: Option<String>,
+    /// The same rule as `LiveItemResponse.alternate_enclosures` (ADR 0120
+    /// section 2).
+    alternate_enclosures: Vec<LiveItemAlternateEnclosureResponse>,
 }
 
 /// Builds one row of `GET /v1/live-items` from a stored [`LiveEvent`].
@@ -5024,7 +5109,8 @@ pub struct LiveItemListResponse {
 /// and adds `feed_guid` (ADR 0064 section 6). `now` is the `now` the list
 /// route already uses for the view, so the flags and the view agree in one
 /// read. Reads `link` with one query, through
-/// [`live_item_link_for_feed_item`] (ADR 0064 task 006).
+/// [`live_item_link_for_feed_item`] (ADR 0064 task 006), and the stream
+/// fields with one query (ADR 0120).
 fn live_item_list_response(
     conn: &rusqlite::Connection,
     group: MediumGroup,
@@ -5033,7 +5119,13 @@ fn live_item_list_response(
     now: i64,
 ) -> Result<LiveItemListResponse, api::ApiError> {
     let link = live_item_link_for_feed_item(conn, &event.feed_guid, &event.live_item_guid)?;
-    let row = live_item_response(event, hosts, now, link.as_deref());
+    let enclosures = db::get_source_item_enclosures_for_feed_entity(
+        conn,
+        &event.feed_guid,
+        "live_item",
+        &event.live_item_guid,
+    )?;
+    let row = live_item_response(event, hosts, now, link.as_deref(), &enclosures);
     let feed = named_feed_summary(conn, group, Some(&event.feed_guid))?;
     Ok(LiveItemListResponse {
         feed_guid: event.feed_guid.clone(),
@@ -5052,6 +5144,9 @@ fn live_item_list_response(
         in_upcoming_view: row.in_upcoming_view,
         link: row.link,
         link_scheme_added: row.link_scheme_added,
+        enclosure_url: row.enclosure_url,
+        enclosure_type: row.enclosure_type,
+        alternate_enclosures: row.alternate_enclosures,
     })
 }
 
@@ -8788,6 +8883,7 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<FeedUrlMatchKind>(&mut schemas);
     register_schema::<LiveItemResponse>(&mut schemas);
     register_schema::<LiveItemListResponse>(&mut schemas);
+    register_schema::<LiveItemAlternateEnclosureResponse>(&mut schemas);
     register_schema::<ArtistNameRow>(&mut schemas);
     schemas
 }

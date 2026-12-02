@@ -1148,7 +1148,20 @@ about a publisher feed follows it:
         "in_now_view": true,
         "in_upcoming_view": false,
         "link": "https://example.com/listening-party",
-        "link_scheme_added": false
+        "link_scheme_added": false,
+        "enclosure_url": "https://stream.example.com/live.mp3",
+        "enclosure_type": "audio/mpeg",
+        "alternate_enclosures": [
+          {
+            "position": 1,
+            "url": "https://stream.example.com/live.m3u8",
+            "mime_type": "application/x-mpegURL",
+            "bytes": null,
+            "rel": null,
+            "title": "HLS",
+            "extraction_path": "live_item.podcast:alternateEnclosure[0]"
+          }
+        ]
       }
     ]
   },
@@ -1237,6 +1250,15 @@ element of the live item. It is a page for a person, for example a web player
 or a chat room. It is null when the live item has no content link. The
 enclosure of a live item is its stream, and it is not given in `content_link`.
 ADR 0093 owns this field.
+
+`enclosure_url` and `enclosure_type` give the RSS `<enclosure>` of the live
+item: its stream. `alternate_enclosures` gives each
+`podcast:alternateEnclosure` of the live item, in feed order. An entry has
+the same fields as an alternate enclosure of a track ingest. `enclosure_url`
+is null when the live item has no enclosure, or when the URL is not an
+`http` or `https` URL. The read leaves out an alternate enclosure with such
+a URL. `alternate_enclosures` is empty when the live item gives none. ADR
+0120 owns these fields.
 
 `confirming_relay` is `true` when `live_value_uri` is an `https` URL on a
 host of `CONFIRMING_RELAY_HOSTS`. A `live_value_uri` with no scheme is a bare
@@ -2084,7 +2106,10 @@ Gives the live-event rows of every public feed. Each row also names its
       "in_now_view": true,
       "in_upcoming_view": false,
       "link": "https://example.com/listening-party",
-      "link_scheme_added": false
+      "link_scheme_added": false,
+      "enclosure_url": "https://stream.example.com/live.mp3",
+      "enclosure_type": "audio/mpeg",
+      "alternate_enclosures": []
     }
   ],
   "pagination": { "cursor": null, "has_more": false },
@@ -2109,6 +2134,8 @@ host of `CONFIRMING_RELAY_HOSTS` (ADR 0064 section 3). `in_now_view` and `in_upc
 view of the same name gives this row at the time of the read. `status` stays
 the value the feed gives. `link` is the RSS `<link>` of the live item, with
 `link_scheme_added` set by the same rule as the single-feed read.
+`enclosure_url`, `enclosure_type` and `alternate_enclosures` give the stream
+of the live item by the same rule as the single-feed read (ADR 0120).
 
 A client can ask the relay about a row with `confirming_relay: true`. It
 sends `GET /v1/liveitems/{event_id}/metadata` to the relay. A `404` from the

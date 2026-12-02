@@ -6,6 +6,8 @@ Accepted on 2026-11-09, for the research request of 2026-11-09. Release
 
 - Changes: ADR 0064 §4 and §6: the source of `content_link`.
 - Changes: ADR 0082 §2: it adds the link type `content_link` to the label rule.
+- Changed by: [ADR 0120](0120-a-live-item-row-gives-its-stream.md), on
+  2026-12-02: §3. The live item reads give the stream fields.
 
 ## Date
 2026-11-09

@@ -21,6 +21,9 @@ Supersedes [ADR 0021](archive/0021-live-events.md).
 - Changed by: [ADR 0093](0093-a-live-item-gives-its-content-link-not-its-stream.md),
   on 2026-11-09: `content_link` of §4 and §6 is the `href` of the first
   `podcast:contentLink` child element, and never the enclosure.
+- Changed by: [ADR 0120](0120-a-live-item-row-gives-its-stream.md), on
+  2026-12-02: each row of §6 also gives `enclosure_url`, `enclosure_type`
+  and `alternate_enclosures`.
 
 ## Date
 2026-09-26

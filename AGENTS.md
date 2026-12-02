@@ -24,6 +24,9 @@ release, except the work in the next list.
   no code, so no release holds it.
 - [ADR 0119](docs/adr/0119-a-list-in-memory-is-built-in-the-background.md)
   answers musicindex.org requests 34 and 35. No release holds it.
+- [ADR 0120](docs/adr/0120-a-live-item-row-gives-its-stream.md) gives the
+  stream of a live item on each live item row, for the Rainbrook request of
+  2026-12-02. No release holds it.
 
 ### Open Checks
 

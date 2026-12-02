@@ -306,10 +306,24 @@
       "blocks"
     ]
   },
+  "LiveItemAlternateEnclosureResponse": {
+    "properties": [
+      "bytes",
+      "extraction_path",
+      "mime_type",
+      "position",
+      "rel",
+      "title",
+      "url"
+    ]
+  },
   "LiveItemListResponse": {
     "properties": [
+      "alternate_enclosures",
       "confirming_relay",
       "content_link",
+      "enclosure_type",
+      "enclosure_url",
       "feed_guid",
       "feed_image_url",
       "feed_title",
@@ -328,8 +342,11 @@
   },
   "LiveItemResponse": {
     "properties": [
+      "alternate_enclosures",
       "confirming_relay",
       "content_link",
+      "enclosure_type",
+      "enclosure_url",
       "in_now_view",
       "in_upcoming_view",
       "link",
