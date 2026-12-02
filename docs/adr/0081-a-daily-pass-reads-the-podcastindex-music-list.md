@@ -11,6 +11,8 @@ keeps the word "daily" of the first title.
 - Changed by: [ADR 0104](0104-a-moved-feed-is-found-without-a-podping.md)
 - Changed by: [ADR 0118](0118-import-runs-on-request.md). The measurement of
   §10 is complete, and the operator stopped the schedule of `import`.
+- Revised: 2026-12-02. §9 gives the probe of 2026-12-02 as evidence. The
+  rule does not change.
 
 Release 0.17.0 of 2026-10-31 holds the mode.
 [The measurement record](../reviews/adr-0081-first-pass-measurement.md) gives
@@ -202,6 +204,11 @@ At the end of a pass, the log gives these numbers:
   source.
 - **Publisher feeds and `musicL` feeds.** The API gives no list for these
   mediums. The follow waves stay the way to find them.
+  A probe on 2026-12-02 gave the same result for `medium=musicL`, although
+  the API holds feeds with that medium. No row of `recent/newfeeds` gives a
+  medium, so a reader of that list must fetch each new feed of each medium.
+  The capture is in `musicindex-research`, at
+  `sources/captures/2026-12-02-pi-musicl-probe/`.
 - **Changes to held feeds.** The comparison sees only feeds that the node does
   not hold. `refresh` (ADR 0047) gets the changes of held feeds that send no
   podping.
