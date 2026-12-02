@@ -4,7 +4,7 @@
 
 Open - 2026-09-25. Updated on 2026-10-21: requests 1 to 15, 19 and 20 are
 closed. Updated on 2026-10-25: release 0.16.0 deployed requests 17 and 18 (ADR
-0059 §6 and §7). Updated on 2026-11-06: requests 21 and 22 are open. Updated on 2026-11-07: Stophammer answers request 21, release 0.19.0 gives it, and requests 23 to 25 are open. Requests 26 and 27 are open. Updated on 2026-11-08: Stophammer answers requests 27 to 30. On 2026-11-08 the live node gives request 30, and request 30 is closed. Stophammer answers request 22. Updated on 2026-11-10: Stophammer answers requests 23, 24 and 26, and request 24 is closed. Updated on 2026-11-11: release 0.19.0 gives requests 21, 22, 23 and 25 to 30. Updated on 2026-11-16: request 31 is open, and Stophammer answers it with ADR 0102. Updated on 2026-11-17: request 32 is open, and Stophammer answers it with ADR 0102 §5a. Release 0.21.0 of 2026-11-17 gives requests 31 and 32. Updated on 2026-11-26: request 33 is open. Updated on 2026-12-02: requests 34 and 35 are open. This document consolidates each open request from the
+0059 §6 and §7). Updated on 2026-11-06: requests 21 and 22 are open. Updated on 2026-11-07: Stophammer answers request 21, release 0.19.0 gives it, and requests 23 to 25 are open. Requests 26 and 27 are open. Updated on 2026-11-08: Stophammer answers requests 27 to 30. On 2026-11-08 the live node gives request 30, and request 30 is closed. Stophammer answers request 22. Updated on 2026-11-10: Stophammer answers requests 23, 24 and 26, and request 24 is closed. Updated on 2026-11-11: release 0.19.0 gives requests 21, 22, 23 and 25 to 30. Updated on 2026-11-16: request 31 is open, and Stophammer answers it with ADR 0102. Updated on 2026-11-17: request 32 is open, and Stophammer answers it with ADR 0102 §5a. Release 0.21.0 of 2026-11-17 gives requests 31 and 32. Updated on 2026-11-26: request 33 is open. Updated on 2026-12-02: requests 34 and 35 are open. Stophammer accepts them with ADR 0119 on the same date. This document consolidates each open request from the
 musicindex.org web client: the search site (`search.html`) and the API console
 (`api.html`).
 
@@ -65,8 +65,8 @@ names the requests that the two clients share.
 | 31 | Playlist links in the publisher view | API field and route addition | Live in release 0.21.0 on 2026-11-17 (ADR 0102) |
 | 32 | The unconfirmed publisher of a playlist row | API field addition | Live in release 0.21.0 on 2026-11-17 (ADR 0102 §5a) |
 | 33 | The image of each feed in `co_credited_feeds` | API field addition | Open - 2026-11-26 |
-| 34 | A faster read of the playlist publishers | Performance | Open - 2026-12-02 |
-| 35 | The artist name cache before the first read | Performance | Open - 2026-12-02 |
+| 34 | A faster read of the playlist publishers | Performance | Accepted on 2026-12-02 (ADR 0119). No release holds it |
+| 35 | The artist name cache before the first read | Performance | Accepted on 2026-12-02 (ADR 0119). No release holds it |
 
 ### 1. Summary Fields On Each `remote_items` Entry
 
