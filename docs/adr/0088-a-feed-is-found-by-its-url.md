@@ -63,8 +63,11 @@ a host with no `www.` are two hosts. §1a gives the only rule for one host.
 ### 1a. The short Wavlake form
 Wavlake gives the short form `https://wavlake.com/feed/<uuid>` for the feed
 `https://wavlake.com/feed/music/<uuid>`. The node observed the short form for
-only 18% of the Wavlake music feeds on 2026-11-07 (see Context). So the short
-form of the other 82% gave `404`.
+only 18% of the Wavlake music feeds on 2026-11-07 (see Context). Without this
+rule, a lookup of the short form of the other 82% gives `404`. On 2026-12-02,
+Wavlake gave `200` and the body of the music form for the short form of each of
+100 sampled albums (musicindex-research commit `4d55727`). The short form gave
+`404` for an artist ID and for a show ID.
 
 When the host of form 2 is `wavlake.com` and its path is `/feed/<uuid>`, the node
 compares one more form after each form of §1. That form is
