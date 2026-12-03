@@ -75,16 +75,13 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0055](docs/adr/0055-the-primary-fetches-what-it-signs.md) stays
   Proposed until a crawler or a nominator runs outside the host of the
   primary, or a leak of `CRAWL_TOKEN` is suspected.
-- The podping listener runs iroh 1.5.0 since 2026-12-02
-  (podping-gossipwatcher 8393851, stophammer eea9991). Before iroh 1.4.0 its
-  memory grew until the memory guard restarted it (n0-computer/iroh#4390).
-  Six hours or more after that deploy, examine the memory and the restart
-  count of `podping-listener`. The check passes with `RestartCount` 0 and a
-  stable memory.
-- Operator choice 2026-12-02: after the listener memory check passes, update
-  iroh-gossip from 0.101.0 to 0.103.0 in its own commit. The listener then
-  imports `Event`, `Gossip` and `TopicId` from the crate root, and the match
-  on `Event` gets a `_` arm.
+- Operator choice 2026-12-02: update iroh-gossip of the podping listener
+  from 0.101.0 to 0.103.0 in its own commit of podping-gossipwatcher. The
+  listener then imports `Event`, `Gossip` and `TopicId` from the crate root,
+  and the match on `Event` gets a `_` arm. The memory check of iroh 1.5.0
+  passed on 2026-12-03: `RestartCount` 0, and 200.9 MiB then 200.7 MiB. The
+  orchestrator routes the update to the session of podping-gossipwatcher.
+  After that release, pin the new listener image by digest in `.env`.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.
