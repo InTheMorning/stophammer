@@ -52,6 +52,13 @@ Each line gives the owner, the condition and the next action.
   of 2026-12-06. A `feed` crawl of the two URLs gave the first counted
   report of each on 2026-12-03 at 02:01 UTC. The check passes when each
   gives `404`.
+- ADR 0122: the MSP test feed `c3f1618f-92c4-4994-bf25-5c986daa7e0c`
+  retires with `source_gone` at the `refresh` of 2026-12-06. A `feed` crawl
+  on rc.3 gave its first answer, `source_gone_observed`, on 2026-12-03.
+  Examine `GET /v1/feeds/c3f1618f-92c4-4994-bf25-5c986daa7e0c` after that
+  `refresh`. The check passes when it gives `404`. After the same `refresh`,
+  count the `ADR 0067` lines of the primary log, to see how many feeds the
+  first pass under ADR 0122 counted.
 - ADR 0098 §2: count the feeds with a recipient of `type="lightning"` in the
   first backup after 2026-11-24. The ADR status gives the first count.
 - [ADR 0057 task 003](docs/tasks/adr-0057-task-003-a-block-skips-the-verifier-chain.md):
