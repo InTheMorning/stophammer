@@ -474,12 +474,28 @@ accepted body or a `no_change` answer deletes the time of the first refusal.
 The section "A held feed gets a counted refusal" of `docs/operations.md`
 gives the full table.
 
+**A source that gives no feed retires its feed (ADR 0121):**
+
+A crawler that gets a `2xx` answer with a body that the parser refuses sends
+an ingest submission with that status, no `feed_data` and `parse_error`, the
+text of the parser error. A redirect before the answer does not stop the
+report. The node counts the report as a refusal of ADR 0110 §10 when the
+request URL is the stored source URL of a held record. A refusal and a report
+add to the same count. The retire writes a hold and no block.
+
+| Value | Meaning | The crawler should |
+|-------|---------|---------------------|
+| `source_not_a_feed` with `retire_pending: true` | The node counted the report. No retire occurred | Send the report again at each fetch |
+| `source_not_a_feed` with no `retire_pending` | A second counted answer, 24 hours or more after the first. The record is retired | Stop crawling this URL |
+| `source_not_a_feed_ignored` | The URL is not the stored source URL of a held record | Nothing to do |
+
 **Feed retirement reasons:**
 
 | `FeedRetired` reason | Meaning |
 |---|---|
 | `podcast_block` | The source body blocks this index |
 | `source_gone` | The source URL returned two accepted gone reports a minimum of 24 hours apart |
+| `source_not_a_feed` | Two counted answers from the source URL came a minimum of 24 hours apart, and the last answer was a body that does not parse |
 | `source_refused` | Two counted refusals of the held source body came a minimum of 24 hours apart |
 | `admin retired via API` | An operator retired the feed without a block |
 

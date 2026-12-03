@@ -27,6 +27,9 @@ pub struct IngestFeedRequest {
     pub http_status: u16,
     pub content_hash: String,
     pub feed_data: Option<IngestFeedData>,
+    /// Parser error for a successful response whose body does not parse (ADR 0121 §1).
+    #[serde(default)]
+    pub parse_error: Option<String>,
     /// When true, skip the content-hash dedup check and re-ingest unconditionally.
     #[serde(default)]
     pub force_reingest: bool,

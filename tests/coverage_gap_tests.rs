@@ -390,6 +390,7 @@ fn content_hash_verifier_pass_new_hash() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: "https://example.com/feed.xml".into(),
         source_url: String::new(),
@@ -422,6 +423,7 @@ fn content_hash_verifier_fail_unchanged() {
     .unwrap();
 
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: "https://example.com/cached.xml".into(),
         source_url: String::new(),
@@ -452,6 +454,7 @@ fn medium_music_verifier_pass() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -498,6 +501,7 @@ fn medium_music_verifier_fail_podcast() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -544,6 +548,7 @@ fn medium_music_verifier_fail_absent() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -594,6 +599,7 @@ fn feed_guid_verifier_pass() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -640,6 +646,7 @@ fn feed_guid_verifier_fail_bad_guid() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -686,6 +693,7 @@ fn feed_guid_verifier_fail_invalid_uuid() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -737,6 +745,7 @@ fn v4v_payment_verifier_pass() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -795,6 +804,7 @@ fn v4v_payment_verifier_fail_no_routes() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -845,6 +855,7 @@ fn enclosure_type_verifier_pass_audio() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -914,6 +925,7 @@ fn enclosure_type_verifier_warn_video() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -988,6 +1000,7 @@ fn payment_route_sum_verifier_pass() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -1085,6 +1098,7 @@ fn payment_route_sum_verifier_fail_not_100() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -1416,6 +1430,7 @@ fn medium_music_verifier_refuses_publisher_feed() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -1475,6 +1490,7 @@ fn medium_music_verifier_refuses_publisher_without_children() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -1540,6 +1556,7 @@ fn medium_music_verifier_accepts_musicl() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),
@@ -1586,6 +1603,7 @@ fn v4v_payment_verifier_pass_musicl_no_routes() {
 
     let conn = common::test_db();
     let req = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: String::new(),
         source_url: String::new(),

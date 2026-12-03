@@ -15,6 +15,7 @@ use stophammer::verify::{IngestContext, Verifier, VerifierChain, VerifyResult};
 
 fn sample_request() -> IngestFeedRequest {
     IngestFeedRequest {
+        parse_error: None,
         crawl_token: String::new(),
         canonical_url: "https://example.com/feed.xml".into(),
         source_url: "https://example.com/feed.xml".into(),

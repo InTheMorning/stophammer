@@ -1100,6 +1100,8 @@ block.
 | A body that the node accepts, or a `no_change` answer | yes | The timer is deleted. A later refusal starts a new timer |
 | A refusal for a limit, an incorrect crawl token, `retired_source_conflict` or a node error | any | Not counted |
 | No body (a gone report) | any | The gone rules of ADR 0067 apply, not this count |
+| No body, a `2xx` status and `parse_error` (a report of ADR 0121) | no | `source_not_a_feed_ignored`. Not counted |
+| The same | yes | Counted as a refusal, with the reason `source_not_a_feed`. A second counted answer, 24 hours or more after the first, retires the feed with `source_not_a_feed`. The primary writes a hold |
 
 Examples:
 

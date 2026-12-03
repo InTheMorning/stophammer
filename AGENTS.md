@@ -27,11 +27,19 @@ release, except the work in the next list.
 - [ADR 0120](docs/adr/0120-a-live-item-row-gives-its-stream.md) gives the
   stream of a live item on each live item row, for the Rainbrook request of
   2026-12-02. No release holds it.
+- [ADR 0121](docs/adr/0121-a-source-that-gives-no-feed-retires-its-feed.md)
+  retires a held feed when its source gives no feed. The node and the crawler
+  must ship in the same release (ADR 0121 §5). No release holds it.
 
 ### Open Checks
 
 Each line gives the owner, the condition and the next action.
 
+- ADR 0121: after the deploy, the two rssblue.com feeds of its "Context"
+  retire with `source_not_a_feed` after two crawls 24 hours or more apart.
+  Examine `GET /v1/feeds/d4f26705-9d15-5b03-ac39-83da0c3bba59` and
+  `GET /v1/feeds/fd8afd2e-16e3-5509-b867-b94dcc65baa3` 8 days after the
+  deploy. The check passes when each gives `404`.
 - ADR 0098 §2: count the feeds with a recipient of `type="lightning"` in the
   first backup after 2026-11-24. The ADR status gives the first count.
 - [ADR 0057 task 003](docs/tasks/adr-0057-task-003-a-block-skips-the-verifier-chain.md):
@@ -45,8 +53,6 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0116](docs/adr/0116-a-replace-event-with-no-change-is-not-written.md)
   is Proposed. No code is written. Its "Open Points For The Operator" give
   the two decisions.
-- [ADR 0121](docs/adr/0121-a-source-that-gives-no-feed-retires-its-feed.md)
-  is Proposed. No code is written. The operator accepts the scope of its §1.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
   4, 5 and 6 stay open.

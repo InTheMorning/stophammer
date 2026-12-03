@@ -308,6 +308,7 @@ fn test_app_state() -> Arc<stophammer::api::AppState> {
 
 fn dummy_ingest_request() -> stophammer::ingest::IngestFeedRequest {
     stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         canonical_url: "https://example.com/feed.xml".into(),
         source_url: "https://example.com/feed.xml".into(),
         crawl_token: "test-token".into(),

@@ -547,6 +547,7 @@ mod tests {
         let chain = VerifierChain::new("test-token".into(), vec![Box::new(AlwaysFail)]);
         let conn = rusqlite::Connection::open_in_memory().expect("open db");
         let req = crate::ingest::IngestFeedRequest {
+            parse_error: None,
             crawl_token: String::new(),
             canonical_url: String::new(),
             source_url: String::new(),
@@ -572,6 +573,7 @@ mod tests {
         let chain = VerifierChain::new("test-token".into(), vec![Box::new(AlwaysPass)]);
         let conn = rusqlite::Connection::open_in_memory().expect("open db");
         let req = crate::ingest::IngestFeedRequest {
+            parse_error: None,
             crawl_token: String::new(),
             canonical_url: String::new(),
             source_url: String::new(),
@@ -689,6 +691,7 @@ mod tests {
         let chain = VerifierChain::new("right-token".to_string(), vec![]);
 
         let good_req = crate::ingest::IngestFeedRequest {
+            parse_error: None,
             crawl_token: "right-token".to_string(),
             canonical_url: String::new(),
             source_url: String::new(),
@@ -703,6 +706,7 @@ mod tests {
             .expect("a matching token must authenticate");
 
         let bad_req = crate::ingest::IngestFeedRequest {
+            parse_error: None,
             crawl_token: "wrong-token".to_string(),
             canonical_url: String::new(),
             source_url: String::new(),

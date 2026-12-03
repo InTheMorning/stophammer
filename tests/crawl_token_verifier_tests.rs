@@ -61,6 +61,7 @@ fn token_matches_compares_exactly() {
 
 fn make_req(token: &str) -> stophammer::ingest::IngestFeedRequest {
     stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         canonical_url: "https://example.com/feed.xml".into(),
         source_url: "https://example.com/feed.xml".into(),
         crawl_token: token.into(),

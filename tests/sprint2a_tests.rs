@@ -168,6 +168,7 @@ fn content_hash_skip_returns_no_change_when_cached_hash_matches() {
 
     // Build a request with the same hash — should trigger skip.
     let request = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         canonical_url: feed_url.to_string(),
         source_url: feed_url.to_string(),
         crawl_token: String::new(),
@@ -213,6 +214,7 @@ fn content_hash_passes_for_publisher_feed_when_cached_hash_matches() {
     .expect("insert crawl cache");
 
     let request = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         canonical_url: feed_url.to_string(),
         source_url: feed_url.to_string(),
         crawl_token: String::new(),
@@ -290,6 +292,7 @@ fn content_hash_passes_when_hash_differs() {
 
     // Build a request with a different hash — should NOT skip.
     let request = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         canonical_url: feed_url.to_string(),
         source_url: feed_url.to_string(),
         crawl_token: String::new(),
@@ -323,6 +326,7 @@ fn content_hash_passes_on_first_crawl() {
 
     // No crawl cache entry — first time crawling this feed.
     let request = stophammer::ingest::IngestFeedRequest {
+        parse_error: None,
         canonical_url: "https://example.com/new-feed.xml".to_string(),
         source_url: "https://example.com/new-feed.xml".to_string(),
         crawl_token: String::new(),

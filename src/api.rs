@@ -1796,6 +1796,7 @@ async fn handle_put_admission(
         http_status: 200,
         content_hash: String::new(),
         feed_data: None,
+        parse_error: None,
         force_reingest: false,
         redirects: Vec::new(),
     };
@@ -2425,6 +2426,74 @@ fn handle_source_gone_report(
         "ADR 0067 section 2: gone source answer recorded"
     );
     Ok(source_gone_response("source_gone_observed", vec![], vec![]))
+}
+
+/// Handles a successful fetch whose body the parser refused (ADR 0121 §2).
+fn handle_source_not_a_feed_report(
+    state: &AppState,
+    req: &ingest::IngestFeedRequest,
+) -> Result<IngestBlockingOutput, ApiError> {
+    let mut conn = state.db.writer().lock().map_err(|_poison| ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: "database mutex poisoned".into(),
+        www_authenticate: None,
+    })?;
+
+    if let Some(block) =
+        db::find_feed_block(&conn, None, &[&req.source_url, &req.canonical_url], None)?
+    {
+        tracing::info!(
+            source_url = req.source_url.as_str(),
+            block_id = block.block_id.as_str(),
+            "ADR 0053 section 1: parser refusal report rejected, feed is blocked"
+        );
+        return Ok(source_gone_response("blocked", vec![], vec![]));
+    }
+
+    let Some(feed_guid) = db::feed_guid_for_source_url(&conn, &req.source_url)? else {
+        tracing::debug!(
+            source_url = req.source_url.as_str(),
+            http_status = req.http_status,
+            reason = "source_not_a_feed_ignored",
+            "ADR 0121: parser refusal report ignored"
+        );
+        return Ok(source_gone_response(
+            "source_not_a_feed_ignored",
+            vec![],
+            vec![],
+        ));
+    };
+
+    let now = db::unix_now();
+    let existing = db::get_source_gone_answer(&conn, &feed_guid)?;
+    if existing.as_ref().is_some_and(|row| {
+        row.kind == "refused" && now - row.first_gone_at >= SOURCE_ANSWER_RETIRE_AFTER_SECS
+    }) {
+        let events = retire_without_block(&mut conn, state, &feed_guid, now, "source_not_a_feed")?;
+        let ids = events.iter().map(|event| event.event_id.clone()).collect();
+        tracing::info!(
+            feed_guid,
+            source_url = req.source_url.as_str(),
+            http_status = req.http_status,
+            parse_error = req.parse_error.as_deref().unwrap_or_default(),
+            reason = "source_not_a_feed",
+            "ADR 0121: feed retired after parser refusal"
+        );
+        return Ok(source_gone_response("source_not_a_feed", ids, events));
+    }
+
+    db::record_source_refusal(&conn, &feed_guid, &req.source_url, now)?;
+    let mut output = source_gone_response("source_not_a_feed", vec![], vec![]);
+    output.0.retire_pending = Some(true);
+    tracing::info!(
+        feed_guid,
+        source_url = req.source_url.as_str(),
+        http_status = req.http_status,
+        parse_error = req.parse_error.as_deref().unwrap_or_default(),
+        reason = "source_not_a_feed",
+        "ADR 0121: parser refusal report counted"
+    );
+    Ok(output)
 }
 
 /// Builds the unaccepted [`IngestBlockingOutput`] a gone-report outcome
@@ -3092,6 +3161,12 @@ async fn handle_ingest_feed(
         // crawl-token check and before the verifier chain. Each other
         // request, including one with no `feed_data` and another status,
         // keeps its present behavior below.
+        if req.feed_data.is_none()
+            && req.parse_error.is_some()
+            && (200..=299).contains(&req.http_status)
+        {
+            return handle_source_not_a_feed_report(&state2, &req);
+        }
         if req.feed_data.is_none() && matches!(req.http_status, 404 | 410) {
             return handle_source_gone_report(&state2, &req);
         }

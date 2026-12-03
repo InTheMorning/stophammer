@@ -493,6 +493,7 @@ fn payment_route_sum_groups_routes_by_block_index() {
             });
         }
         let request = IngestFeedRequest {
+            parse_error: None,
             crawl_token: String::new(),
             canonical_url: String::new(),
             source_url: String::new(),

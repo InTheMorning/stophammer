@@ -1,8 +1,10 @@
 # ADR 0121: A Source That Gives No Feed Retires Its Feed
 
 ## Status
-Proposed on 2026-12-02. The operator asked for this record on 2026-12-02:
-the node must be stricter about the feeds that it keeps.
+Accepted on 2026-12-02 by the operator. The operator asked for this record
+on 2026-12-02: the node must be stricter about the feeds that it keeps. The
+operator selected the scope of §1: each body that the parser refuses counts,
+with or without a redirect.
 
 - Bar: crosses modules and repositories. The crawler sends a new report and
   the node counts it. Without this record, an agent can keep the present
@@ -43,20 +45,23 @@ the node must be stricter about the feeds that it keeps.
 
 ### 1. The crawler reports a body that does not parse
 
-The `feed`, `refresh` and `gossip` modes send a report when the final answer
-of a fetch is `2xx` and the parser refuses its body. The report is an ingest
-request with these values:
+The `feed`, `refresh` and `gossip` modes send a report when the last answer
+of a fetch is `200` and the parser refuses its body. The crawler parses a
+body only after a `200`. The report is an ingest request with these values:
 
-- `http_status` is the status of the final answer.
+- `http_status` is the status of the last answer. The node counts each
+  `2xx` status.
 - `feed_data` is absent.
 - `redirects` gives each hop, as for a body.
 - `parse_error` is the text of the parser error. This field is new. Its
   presence makes the request a report of this section.
 
-The `import` and `podcastindex` modes send no report, because they fetch
-feeds that the node does not hold. A fetch error, a `3xx` with no end, a
-`4xx` or a `5xx` sends no report of this section. ADR 0067 keeps the `404`
-and the `410`.
+The `import` and `ndjson` modes send no report, because they fetch feeds
+that the node does not hold. The `podcastindex` pass fetches through the
+pipeline of the `feed` mode, so it sends the report as it sends the gone
+report of ADR 0067. The node ignores a report for a URL that it does not
+hold (§2). A fetch error, a `3xx` with no end, a `4xx` or a `5xx` sends no
+report of this section. ADR 0067 keeps the `404` and the `410`.
 
 ### 2. The node counts the report as a refusal
 
@@ -89,8 +94,10 @@ for a URL that is not the source URL of a held record changes nothing.
 ### 4. The crawler sends the report again
 
 While the node answer for a URL is `retire_pending`, the crawler sends the
-report at each fetch, also after a `304` or a body with no change. This is
-the rule of ADR 0110 §10.5 for a report with no body.
+report at each fetch, also after a `304` or a body with no change. No skip
+of the crawler applies to the URL in that time. This is the rule of ADR 0110
+§10.5 for a report with no body. When a report gets no valid answer, the
+crawler also sends it again at the next fetch.
 
 At its first start with this release, the crawler clears each cached answer
 `parse_error`. Thus a held feed that gave no feed before the deploy also gets
