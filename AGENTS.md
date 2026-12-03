@@ -79,9 +79,11 @@ Each line gives the owner, the condition and the next action.
   from 0.101.0 to 0.103.0 in its own commit of podping-gossipwatcher. The
   listener then imports `Event`, `Gossip` and `TopicId` from the crate root,
   and the match on `Event` gets a `_` arm. The memory check of iroh 1.5.0
-  passed on 2026-12-03: `RestartCount` 0, and 200.9 MiB then 200.7 MiB. The
-  orchestrator routes the update to the session of podping-gossipwatcher.
-  After that release, pin the new listener image by digest in `.env`.
+  passed on 2026-12-03: `RestartCount` 0, and 200.9 MiB then 200.7 MiB. No
+  suite session owns podping-gossipwatcher, so the operator starts an agent
+  in that repository for the update. That agent or the operator sends the
+  commit hash and the image tag. Then pin the new listener image by digest
+  in `.env`.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.
