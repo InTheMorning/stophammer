@@ -57,22 +57,6 @@ fn confirming_relay_hosts_from_env() -> Vec<String> {
         .collect()
 }
 
-/// Reads `SOURCE_GONE_HOSTS` for ADR 0067 section 2.
-///
-/// Splits the value on commas, trims each part, drops an empty part, and
-/// lowercases what remains. Gives an empty list when the variable is not
-/// set, so a `404` gone-source report counts nowhere until the operator
-/// names a host.
-fn source_gone_hosts_from_env() -> Vec<String> {
-    std::env::var("SOURCE_GONE_HOSTS")
-        .unwrap_or_default()
-        .split(',')
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_lowercase)
-        .collect()
-}
-
 /// Reads the return cooldown of ADR 0096 from three server variables.
 ///
 /// Each variable gives a count of seconds. A variable that is not set keeps
@@ -315,7 +299,6 @@ async fn run_primary(
         push_subscribers,
         push_queue: std::sync::Arc::new(api::PushQueue::default()),
         sse_registry: std::sync::Arc::new(api::SseRegistry::new()),
-        source_gone_hosts: source_gone_hosts_from_env(),
         list_copies: query::ListCopies::default(),
         #[cfg(feature = "test-util")]
         skip_ssrf_validation: false,
@@ -477,7 +460,6 @@ async fn run_community(
         sse_registry: shared_sse_registry,
         // A community node never serves POST /ingest/feed, so this list is
         // never read.
-        source_gone_hosts: Vec::new(),
         list_copies: query::ListCopies::default(),
         #[cfg(feature = "test-util")]
         skip_ssrf_validation: false,

@@ -5,6 +5,9 @@ Accepted on 2026-09-27.
 
 - Changed by: ADR 0079, on 2026-10-23: §4. The feed comes back only through
   its last source URL, or after an operator release.
+- Changed by: ADR 0122, on 2026-12-03: §2, §5 and the invariant about
+  `SOURCE_GONE_HOSTS`. A `404` counts from each host, and the node does not
+  read `SOURCE_GONE_HOSTS`.
 
 ## Date
 2026-09-27

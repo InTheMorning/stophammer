@@ -705,12 +705,6 @@ pub struct AppState {
     /// FG-02 SSE artist follow — 2026-03-13
     /// Registry for SSE per-artist broadcast channels and replay buffers.
     pub sse_registry: Arc<SseRegistry>,
-    /// Lowercased host names from `SOURCE_GONE_HOSTS`. A `404` gone-source
-    /// report (ADR 0067 section 2) counts only when the host of its URL is
-    /// in this list; a `410` counts from any host. Read once at start, from
-    /// the same env var on the primary; empty on a community node, which
-    /// never serves `POST /ingest/feed`.
-    pub source_gone_hosts: Vec<String>,
     /// ADR 0119: the lists that the node keeps in memory.
     pub list_copies: query::ListCopies,
     /// When true, skip SSRF validation of a peer's `node_url` during
@@ -2285,24 +2279,14 @@ fn is_no_change_reason(reason: &str) -> bool {
 /// Ingest uses [`db::unix_now`], so tests can set `first_gone_at` directly.
 const SOURCE_ANSWER_RETIRE_AFTER_SECS: i64 = 24 * 60 * 60;
 
-/// Returns the lowercased host of `url`, or `None` when `url` does not parse.
-fn source_gone_url_host(url: &str) -> Option<String> {
-    let parsed = reqwest::Url::parse(url).ok()?;
-    parsed.host_str().map(str::to_ascii_lowercase)
-}
-
 /// Reports whether a gone-source report counts toward retirement (ADR 0067
-/// section 2, invariant 1): the source URL and the canonical URL are equal,
-/// no redirect carried it, and the status is a `410` (any host) or a `404`
-/// from a host in `hosts`.
-fn source_gone_report_counts(req: &ingest::IngestFeedRequest, hosts: &[String]) -> bool {
+/// section 2, ADR 0122 section 1): the source URL and the canonical URL are
+/// equal, no redirect carried it, and the status is `404` or `410` from any
+/// host.
+fn source_gone_report_counts(req: &ingest::IngestFeedRequest) -> bool {
     req.source_url == req.canonical_url
         && req.redirects.is_empty()
-        && match req.http_status {
-            410 => true,
-            404 => source_gone_url_host(&req.source_url).is_some_and(|host| hosts.contains(&host)),
-            _ => false,
-        }
+        && matches!(req.http_status, 404 | 410)
 }
 
 /// Retires `feed_guid` with `reason` and no block row (ADR 0057 task 003).
@@ -2370,7 +2354,7 @@ fn handle_source_gone_report(
         return Ok(source_gone_response("blocked", vec![], vec![]));
     }
 
-    let feed_guid = if source_gone_report_counts(req, &state.source_gone_hosts) {
+    let feed_guid = if source_gone_report_counts(req) {
         db::feed_guid_for_source_url(&conn, &req.source_url)?
     } else {
         None

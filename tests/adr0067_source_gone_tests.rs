@@ -1,7 +1,7 @@
 // ADR 0067: a gone source retires its feed.
 //
 // The node counts a gone answer (`http_status` 404 or 410, no `feed_data`)
-// from the stored source URL of a record. A second counted answer 24 hours
+// from the stored source URL of a record, at any host (ADR 0122). A second counted answer 24 hours
 // or more after the first retires the record with the reason `source_gone`.
 //
 // This mirrors the fixture style of tests/adr0057_podcast_block_tests.rs: a
@@ -24,7 +24,6 @@ const ONE_DAY_SECS: i64 = 24 * 60 * 60;
 fn test_app_state(
     db: Arc<Mutex<rusqlite::Connection>>,
     crawl_token: &str,
-    source_gone_hosts: &[&str],
 ) -> Arc<stophammer::api::AppState> {
     let signer = Arc::new(common::temp_signer("test-adr0067-source-gone-signer"));
     let pubkey = signer.pubkey_hex().to_string();
@@ -45,7 +44,6 @@ fn test_app_state(
         push_subscribers: Arc::new(RwLock::new(HashMap::new())),
         push_queue: Arc::new(stophammer::api::PushQueue::default()),
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
-        source_gone_hosts: source_gone_hosts.iter().map(|h| (*h).to_string()).collect(),
         skip_ssrf_validation: true,
         groups: Arc::default(),
         list_copies: stophammer::query::ListCopies::default(),
@@ -207,15 +205,15 @@ async fn seed_feed(app: axum::Router, url: &str, crawl_token: &str, feed_guid: &
     );
 }
 
-/// A `404` for a stored source URL at a listed host, then a second one 24
-/// hours later, retires the record. The second response has the reason
+/// ADR 0122 section 1: a `404` for a stored source URL at any host, then a
+/// second one 24 hours later, retires the record. The second response has the reason
 /// `source_gone` and one event. The event log has a `FeedRetired` event with
 /// `source_gone`.
 #[tokio::test]
-async fn listed_host_404_then_24h_later_retires() {
+async fn any_host_404_then_24h_later_retires() {
     let crawl_token = "adr0067-token-listed-404-retires";
     let db = common::test_db_arc();
-    let state = test_app_state(Arc::clone(&db), crawl_token, &["gone-listed.example.com"]);
+    let state = test_app_state(Arc::clone(&db), crawl_token);
     let app = stophammer::api::build_router(state);
 
     let feed_guid = "adr0067-feed-listed-404-retires";
@@ -259,7 +257,7 @@ async fn listed_host_404_then_24h_later_retires() {
 async fn second_404_23h_after_first_does_not_retire() {
     let crawl_token = "adr0067-token-23h-no-retire";
     let db = common::test_db_arc();
-    let state = test_app_state(Arc::clone(&db), crawl_token, &["gone-23h.example.com"]);
+    let state = test_app_state(Arc::clone(&db), crawl_token);
     let app = stophammer::api::build_router(state);
 
     let feed_guid = "adr0067-feed-23h-no-retire";
@@ -292,7 +290,7 @@ async fn second_404_23h_after_first_does_not_retire() {
 async fn body_ingest_between_two_gone_answers_resets_the_count() {
     let crawl_token = "adr0067-token-body-resets";
     let db = common::test_db_arc();
-    let state = test_app_state(Arc::clone(&db), crawl_token, &["gone-reset.example.com"]);
+    let state = test_app_state(Arc::clone(&db), crawl_token);
     let app = stophammer::api::build_router(state);
 
     let feed_guid = "adr0067-feed-body-resets";
@@ -334,36 +332,12 @@ async fn body_ingest_between_two_gone_answers_resets_the_count() {
     );
 }
 
-/// A `404` from a host that is not listed gets `source_gone_ignored`, and no
-/// row.
+/// A `410` counts, and the second one retires.
 #[tokio::test]
-async fn unlisted_host_404_is_ignored() {
-    let crawl_token = "adr0067-token-unlisted-404";
-    let db = common::test_db_arc();
-    // No host is listed.
-    let state = test_app_state(Arc::clone(&db), crawl_token, &[]);
-    let app = stophammer::api::build_router(state);
-
-    let feed_guid = "adr0067-feed-unlisted-404";
-    let url = "https://not-listed.example.com/feed.xml";
-    seed_feed(app.clone(), url, crawl_token, feed_guid).await;
-
-    let report = gone_report_payload(url, url, crawl_token, 404, &[]);
-    let (status, body) = ingest(app, &report).await;
-    assert_eq!(status, 200);
-    assert_eq!(body["reason"], "source_gone_ignored", "{body:?}");
-    assert_eq!(source_gone_answers_row_count(&db, feed_guid), 0);
-    assert_eq!(feeds_row_count(&db, feed_guid), 1);
-}
-
-/// A `410` from a host that is not listed counts, and the second one
-/// retires.
-#[tokio::test]
-async fn unlisted_host_410_counts_and_retires() {
+async fn a_410_counts_and_retires() {
     let crawl_token = "adr0067-token-410-any-host";
     let db = common::test_db_arc();
-    // No host is listed: a 410 must count regardless.
-    let state = test_app_state(Arc::clone(&db), crawl_token, &[]);
+    let state = test_app_state(Arc::clone(&db), crawl_token);
     let app = stophammer::api::build_router(state);
 
     let feed_guid = "adr0067-feed-410-any-host";
@@ -389,7 +363,7 @@ async fn unlisted_host_410_counts_and_retires() {
 async fn unknown_url_is_ignored() {
     let crawl_token = "adr0067-token-unknown-url";
     let db = common::test_db_arc();
-    let state = test_app_state(Arc::clone(&db), crawl_token, &["gone-unknown.example.com"]);
+    let state = test_app_state(Arc::clone(&db), crawl_token);
     let app = stophammer::api::build_router(state);
 
     let url = "https://gone-unknown.example.com/never-ingested.xml";
@@ -404,7 +378,7 @@ async fn unknown_url_is_ignored() {
 async fn report_with_a_redirect_is_ignored() {
     let crawl_token = "adr0067-token-redirect-ignored";
     let db = common::test_db_arc();
-    let state = test_app_state(Arc::clone(&db), crawl_token, &["gone-redirect.example.com"]);
+    let state = test_app_state(Arc::clone(&db), crawl_token);
     let app = stophammer::api::build_router(state);
 
     let feed_guid = "adr0067-feed-redirect-ignored";
@@ -425,7 +399,7 @@ async fn report_with_a_redirect_is_ignored() {
 async fn no_feed_data_status_500_keeps_present_response() {
     let crawl_token = "adr0067-token-500-unchanged";
     let db = common::test_db_arc();
-    let state = test_app_state(Arc::clone(&db), crawl_token, &["gone-500.example.com"]);
+    let state = test_app_state(Arc::clone(&db), crawl_token);
     let app = stophammer::api::build_router(state);
 
     let url = "https://gone-500.example.com/feed.xml";

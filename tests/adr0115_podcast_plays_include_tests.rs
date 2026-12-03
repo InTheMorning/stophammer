@@ -217,7 +217,6 @@ async fn community_music_only_node_omits_play_include() {
             push_subscribers: Arc::new(RwLock::new(HashMap::new())),
             push_queue: Arc::new(api::PushQueue::default()),
             sse_registry: Arc::new(api::SseRegistry::new()),
-            source_gone_hosts: vec![],
             list_copies: stophammer::query::ListCopies::default(),
             skip_ssrf_validation: true,
         })

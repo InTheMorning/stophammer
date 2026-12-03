@@ -76,7 +76,6 @@ fn test_app_state_inner(
         push_subscribers: Arc::new(RwLock::new(HashMap::new())),
         push_queue: Arc::new(stophammer::api::PushQueue::default()),
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
-        source_gone_hosts: Vec::new(),
         skip_ssrf_validation: skip_ssrf,
         groups: Arc::default(),
         list_copies: stophammer::query::ListCopies::default(),

@@ -12,10 +12,11 @@ candidate `v0.25.1-rc.4`. The three repositories have the tag `v0.25.1`. On
 `3e37a0b`, which is the commit of `v0.25.1` and of `v0.25.1-rc.4`. The node
 holds the groups `music` and `podcast`.
 
-The candidate `v0.26.0-rc.1` runs on the primary. On 2026-12-02,
-`GET /node/info` gave the version 0.26.0 and the revision `89ed77c`, and
-the agent checks of rc.1 passed. It holds ADR 0119 and ADR 0120. The next
-candidate, `v0.26.0-rc.2`, adds ADR 0121.
+The candidate `v0.26.0-rc.2` runs on the primary. On 2026-12-03,
+`GET /node/info` gave the version 0.26.0 and the revision `8f4c4d1`. It
+holds ADR 0119, ADR 0120 and ADR 0121. The agent checks of rc.1 passed, and
+the first ADR 0121 reports of rc.2 were counted. The next candidate,
+`v0.26.0-rc.3`, adds ADR 0122.
 
 `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
 gives how a release promotes its candidate, and
@@ -28,14 +29,18 @@ release, except the work in the next list.
 - [ADR 0095](docs/adr/0095-a-release-on-two-platforms-is-two-feeds.md) changes
   no code, so no release holds it.
 - [ADR 0119](docs/adr/0119-a-list-in-memory-is-built-in-the-background.md)
-  answers musicindex.org requests 34 and 35. Only the candidate
-  `v0.26.0-rc.1` holds it.
+  answers musicindex.org requests 34 and 35. Only the candidates of 0.26.0
+  hold it.
 - [ADR 0120](docs/adr/0120-a-live-item-row-gives-its-stream.md) gives the
   stream of a live item on each live item row, for the Rainbrook request of
-  2026-12-02. Only the candidate `v0.26.0-rc.1` holds it.
+  2026-12-02. Only the candidates of 0.26.0 hold it.
 - [ADR 0121](docs/adr/0121-a-source-that-gives-no-feed-retires-its-feed.md)
   retires a held feed when its source gives no feed. The node and the crawler
-  must ship in the same release (ADR 0121 §5). No release holds it.
+  must ship in the same release (ADR 0121 §5). Only the candidate
+  `v0.26.0-rc.2` holds it.
+- [ADR 0122](docs/adr/0122-a-404-from-any-host-is-a-gone-answer.md) counts a
+  `404` from each host as a gone answer. Only the node changes. No release
+  holds it.
 
 ### Open Checks
 
@@ -110,7 +115,6 @@ Each line gives the owner, the condition and the next action.
   deploy pins that variable in `.env`.
 - When `url_differences` is not the count that the ADR 0104 status gives,
   read the table (ADR 0104 §5).
-- The primary sets `SOURCE_GONE_HOSTS=wavlake.com` (ADR 0067).
 - The operations guide gives the rate limit, the published ports, the dropped
   Linux capabilities and the read-only root file systems.
 - `.env` on the host pins the podping listener image by digest. CI pins each

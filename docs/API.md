@@ -440,15 +440,9 @@ names no service. These are the tags for each wish of a publisher:
 A crawler that gets `404` or `410` from a URL, with no redirect before it,
 sends an ingest submission with that status and no `feed_data`. The node
 accepts the submission only when the URL is the stored source URL of a
-record, and:
-
-- the status is `410`. This status counts from each host.
-- the status is `404`, and the host of the URL is in `SOURCE_GONE_HOSTS`.
-
-`SOURCE_GONE_HOSTS` is empty by default. So a `404` retires nothing until the
-operator names a host. The node keeps the time of the first accepted
-submission of a record. A second accepted submission, 24 hours or more after
-the first, retires the record.
+record. A `404` and a `410` count from each host (ADR 0122). The node keeps
+the time of the first accepted submission of a record. A second accepted
+submission, 24 hours or more after the first, retires the record.
 
 The node signs `FeedRetired` with `reason` set to `source_gone`. It writes no
 row to `feed_blocks`. An ingest of a body for the record clears the count. So

@@ -225,7 +225,6 @@ async fn criterion_7_community_route_uses_stored_groups_after_restart() {
             push_subscribers: Arc::new(RwLock::new(HashMap::new())),
             push_queue: Arc::new(api::PushQueue::default()),
             sse_registry: Arc::new(api::SseRegistry::new()),
-            source_gone_hosts: vec![],
             list_copies: stophammer::query::ListCopies::default(),
             skip_ssrf_validation: true,
         })
@@ -257,7 +256,6 @@ async fn criterion_7_community_route_uses_stored_groups_after_restart() {
             push_subscribers: Arc::new(RwLock::new(HashMap::new())),
             push_queue: Arc::new(api::PushQueue::default()),
             sse_registry: Arc::new(api::SseRegistry::new()),
-            source_gone_hosts: vec![],
             list_copies: stophammer::query::ListCopies::default(),
             skip_ssrf_validation: true,
         })

@@ -38,7 +38,6 @@ fn state(
         push_subscribers: Arc::new(RwLock::new(HashMap::new())),
         push_queue: Arc::new(stophammer::api::PushQueue::default()),
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
-        source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: common::test_groups_with_publisher_chain(),
         list_copies: stophammer::query::ListCopies::default(),

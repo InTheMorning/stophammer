@@ -82,7 +82,6 @@ async fn health_endpoint_not_rate_limited_in_router() {
         push_subscribers: Arc::new(RwLock::new(HashMap::new())),
         push_queue: Arc::new(stophammer::api::PushQueue::default()),
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
-        source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: Arc::default(),
         list_copies: stophammer::query::ListCopies::default(),

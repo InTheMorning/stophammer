@@ -35,7 +35,6 @@ fn state(db: Arc<std::sync::Mutex<rusqlite::Connection>>) -> Arc<stophammer::api
         push_subscribers: Arc::new(RwLock::new(HashMap::new())),
         push_queue: Arc::new(stophammer::api::PushQueue::default()),
         sse_registry: Arc::new(stophammer::api::SseRegistry::new()),
-        source_gone_hosts: Vec::new(),
         skip_ssrf_validation: true,
         groups: Arc::new(stophammer::node_mediums::NodeGroups::from_settings(
             &settings, TOKEN,
