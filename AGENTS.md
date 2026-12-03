@@ -45,8 +45,9 @@ Each line gives the owner, the condition and the next action.
   retire with `source_not_a_feed` after two crawls 24 hours or more apart.
   Examine `GET /v1/feeds/d4f26705-9d15-5b03-ac39-83da0c3bba59` and
   `GET /v1/feeds/fd8afd2e-16e3-5509-b867-b94dcc65baa3` after the `refresh`
-  of 2026-12-13. The `refresh` of 2026-12-06 gives the first counted report.
-  The check passes when each gives `404`.
+  of 2026-12-06. A `feed` crawl of the two URLs gave the first counted
+  report of each on 2026-12-03 at 02:01 UTC. The check passes when each
+  gives `404`.
 - ADR 0098 §2: count the feeds with a recipient of `type="lightning"` in the
   first backup after 2026-11-24. The ADR status gives the first count.
 - [ADR 0057 task 003](docs/tasks/adr-0057-task-003-a-block-skips-the-verifier-chain.md):
