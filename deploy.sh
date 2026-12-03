@@ -356,27 +356,11 @@ if [[ -z "${RELEASE}" && "${DEPLOY_INDEXER}" == "1" ]] && [[ -d /tmp/stophammer-
     rm -rf /tmp/stophammer-deploy
 fi
 
-# deploy-podping-listener.sh builds the gossip watcher on this host and pins the
-# resulting tag in .env. That tag exists nowhere but here, so pulling it fails
-# with "pull access denied" and takes the whole deploy down before anything is
-# restarted. Only pull when the service is still on its registry default.
-podping_image=""
-if [[ -f .env ]]; then
-    podping_image="$(sed -n 's/^STOPHAMMER_PODPING_IMAGE=//p' .env | tail -n1)"
-fi
-
-if [[ -n "${podping_image}" ]]; then
-    echo "Skipping podping pull: pinned to locally built ${podping_image}"
-    if ! docker image inspect "${podping_image}" >/dev/null 2>&1; then
-        echo >&2 "error: ${podping_image} is pinned in .env but is not present on this host"
-        echo >&2 "       rebuild it with ./deploy-podping-listener.sh, or remove the"
-        echo >&2 "       STOPHAMMER_PODPING_IMAGE line from .env to use the registry image"
-        exit 1
-    fi
-else
-    echo "Pulling latest podping image..."
-    docker compose pull podping-listener
-fi
+# The listener runs a GHCR image pinned by digest: the default in
+# docker-compose.yml, or STOPHAMMER_PODPING_IMAGE in .env, which
+# deploy-podping-listener.sh writes.
+echo "Pulling the podping image..."
+docker compose pull podping-listener
 
 # live-relay is built locally by deploy-live-relay.sh and never published to a
 # registry. The blanket `docker compose up -d` below would otherwise try to pull

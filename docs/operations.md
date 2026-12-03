@@ -122,6 +122,18 @@ to check `/node/info`. `deploy-live-relay.sh` uses `NODE_URL` for its health
 check, and skips the check when no address is set. `GHCR_PREFIX` is optional. Its
 default comes from the owner of the `origin` remote.
 
+`deploy-podping-listener.sh` deploys the GHCR image of one commit of
+podping-gossipwatcher. Push the commit to `main` of that repository first.
+The script waits for the tag `sha-<commit>`, reads its digest and asks before
+it changes the VPS. Then it writes the image, pinned by digest, to
+`STOPHAMMER_PODPING_IMAGE` in `.env` and starts `podping-listener` and `gossip`
+again. The script fails when the listener stopped or restarted in the first
+15 seconds.
+
+The default commit is `HEAD` of `../podping-gossipwatcher`. `--commit SHA`
+gives a different commit. After the deploy, commit the same image as the
+default in `docker-compose.yml`.
+
 ### Make a release
 
 `scripts/create-release.sh VERSION` makes a candidate or a release of the three
