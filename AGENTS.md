@@ -88,13 +88,6 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0055](docs/adr/0055-the-primary-fetches-what-it-signs.md) stays
   Proposed until a crawler or a nominator runs outside the host of the
   primary, or a leak of `CRAWL_TOKEN` is suspected.
-- Operator choice 2026-12-02: the podping listener uses iroh-gossip 0.103.0
-  (podping-gossipwatcher commit `1c0c872`). Since 2026-12-03 01:35 UTC the
-  VPS runs the image `sha-1c0c872`, and `docker-compose.yml` gives it as the
-  default. The memory check of iroh 1.5.0 gave 200.9 MiB then 200.7 MiB.
-  Do the same check again 6 hours or more after the start. The check passes
-  when `RestartCount` is 0 and the memory stays near the earlier values.
-  `deploy-podping-listener.sh` deploys a listener commit.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.
@@ -123,6 +116,9 @@ Each line gives the owner, the condition and the next action.
   read the table (ADR 0104 §5).
 - The operations guide gives the rate limit, the published ports, the dropped
   Linux capabilities and the read-only root file systems.
+- The podping listener runs podping-gossipwatcher `sha-1c0c872`, with
+  iroh-gossip 0.103.0. `deploy-podping-listener.sh` deploys a listener
+  commit from its GHCR image.
 - `.env` on the host pins the podping listener image by digest. CI pins each
   GitHub Action by commit SHA and runs `cargo deny check advisories`.
   `deny.toml` gives the reason for each ignore.
