@@ -22,6 +22,10 @@ Accepted
 - Changed by: [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) §5.4, §6.5 and §8, for
   items 8 and 27. Accepted on 2026-11-28. The index holds the rows of each
   medium group of the node, and each group path gives its capabilities.
+- Changed by: [ADR 0123](0123-a-search-can-hold-only-exclusions.md) §1, for
+  items 9, 21, 22 and 27. Accepted on 2026-12-03. A request with an
+  exclusion and no positive term runs, and the capabilities give
+  `search_exclusion_only` and `host_list`.
 - Restates: the change of ADR 0078 to ADR 0022, in items 1 and 2.
 - Restates: the changes of ADR 0071 §5 and ADR 0094 to ADR 0038 Decision B,
   in items 7 to 9.

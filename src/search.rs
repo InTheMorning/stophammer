@@ -719,6 +719,37 @@ fn group_condition(group: MediumGroup, values: &mut Vec<Value>) -> String {
     )
 }
 
+/// ADR 0123 §2: each host of the feeds that a search of `group` reads, with
+/// the number of those feeds, in the byte order of the host.
+///
+/// A feed counts when it has a `feed`, `playlist` or `publisher` row in the
+/// index of the group. A feed with no host does not count.
+///
+/// # Errors
+///
+/// Returns [`DbError`] if the query fails.
+pub fn feed_host_counts(
+    conn: &Connection,
+    group: MediumGroup,
+) -> Result<Vec<(String, i64)>, DbError> {
+    let mut values = Vec::new();
+    let condition = group_condition(group, &mut values);
+    let sql = format!(
+        "SELECT f.feed_host, COUNT(DISTINCT f.feed_guid) FROM search_entities e \
+         JOIN feeds f ON f.feed_guid = e.entity_id \
+         WHERE e.entity_type IN ('feed', 'playlist', 'publisher') \
+         AND f.feed_host IS NOT NULL AND f.feed_host != '' AND {condition} \
+         GROUP BY f.feed_host ORDER BY f.feed_host"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(values), |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
 /// The feed row types that a `medium` parameter selects, in one group.
 ///
 /// `main` selects the rows of the first medium of the group, as `feed` rows.

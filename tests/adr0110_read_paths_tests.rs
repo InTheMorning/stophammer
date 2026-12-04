@@ -344,6 +344,12 @@ fn list_calls(own: &[&Fixture], own_artist_key: &str) -> Vec<Call> {
     let owner = SHARED_OWNER.replace(' ', "%20");
     let artist = SHARED_ARTIST.replace(' ', "%20");
     let own_guid = own_main.guid;
+    let own_host = own_main
+        .url
+        .trim_start_matches("https://")
+        .split('/')
+        .next()
+        .expect("own main feed URL has a host");
     vec![
         Call::found("/feeds/recent", "/feeds/recent?medium=all", &[own_guid]),
         Call::found(
@@ -374,6 +380,8 @@ fn list_calls(own: &[&Fixture], own_artist_key: &str) -> Vec<Call> {
             &[],
         ),
         Call::found("/artist-names", "/artist-names", &[]),
+        // ADR 0123 §2: the host list of a path gives the host of its own feed.
+        Call::found("/hosts", "/hosts", &[own_host]),
         Call::found("/tracks", &format!("/tracks?artist={artist}"), &[own_item]),
         Call::found("/search", "/search?q=Crossname", &[own_guid, own_item]),
         Call::found("/search", "/search?q=Crossname&type=track", &[own_item]),

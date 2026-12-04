@@ -251,7 +251,6 @@ async fn medium_is_not_a_positive_term() {
     for path in [
         "/v1/search?type=feed&medium=musicL",
         "/v1/search?medium=music,musicL",
-        "/v1/search?type=feed&medium=music&not_q=Deck",
     ] {
         let (status, body) = send(&st, path).await;
         assert_eq!(status, 400, "{path}: {body}");
@@ -290,8 +289,11 @@ async fn medium_cursor_pages_return_each_feed_once_and_capability_is_listed() {
 
     let (status, capabilities) = send(&st, "/v1/node/capabilities").await;
     assert_eq!(status, 200, "{capabilities}");
-    assert_eq!(
-        capabilities["capabilities"].as_array().unwrap().last(),
-        Some(&json!("search_medium"))
+    assert!(
+        capabilities["capabilities"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("search_medium")),
+        "{capabilities}"
     );
 }

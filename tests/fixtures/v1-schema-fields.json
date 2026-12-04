@@ -824,5 +824,18 @@
       "value_method",
       "value_type"
     ]
+  },
+  "HostRow": {
+    "properties": [
+      "feed_count",
+      "host"
+    ]
+  },
+  "HostListResponse": {
+    "properties": [
+      "data",
+      "meta",
+      "pagination"
+    ]
   }
 }

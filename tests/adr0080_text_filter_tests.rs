@@ -289,10 +289,10 @@ async fn the_eleventh_exclusion_gives_invalid_filter() {
 }
 
 #[tokio::test]
-async fn exclusions_with_no_positive_term_give_missing_positive_term() {
+async fn a_request_with_no_term_gives_missing_positive_term() {
     let db = seeded();
-    let (status, body) = get(&db, "/v1/search?not_title=x").await;
-    assert_eq!(status, 400, "ADR 0080 check 8");
+    let (status, body) = get(&db, "/v1/search?type=feed").await;
+    assert_eq!(status, 400, "ADR 0123 §1: no word, filter or exclusion");
     assert_eq!(body["code"], "missing_positive_term", "got {body}");
     assert!(
         body.get("filter").is_none(),

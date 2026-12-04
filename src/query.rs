@@ -6042,6 +6042,108 @@ async fn handle_playlist_publishers(
     Ok(Json(result))
 }
 
+// ── GET /v1/hosts ───────────────────────────────────────────────────────────
+// ADR 0123 §2: each host of the feeds of a group, with its feed count.
+
+/// One row of `GET /v1/hosts` (ADR 0123 §2).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+struct HostRow {
+    /// The value of `feeds.feed_host` (ADR 0100 item 20).
+    host: String,
+    /// The number of feeds with this host that a search of the group reads.
+    feed_count: i64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct HostListResponse {
+    data: Vec<HostRow>,
+    pagination: Pagination,
+    meta: ResponseMeta,
+}
+
+/// The parameters of `GET /v1/hosts`.
+#[derive(Debug, Deserialize)]
+struct HostListQuery {
+    from: Option<String>,
+    cursor: Option<String>,
+    limit: Option<i64>,
+}
+
+/// Builds the rows of `GET /v1/hosts` for one group, in host order.
+fn build_host_rows(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+) -> Result<Vec<HostRow>, api::ApiError> {
+    Ok(crate::search::feed_host_counts(conn, group)?
+        .into_iter()
+        .map(|(host, feed_count)| HostRow { host, feed_count })
+        .collect())
+}
+
+/// Handles `GET /v1/hosts` (ADR 0123 §2). The page comes from the copy in
+/// memory (ADR 0119 §2).
+async fn handle_list_hosts(
+    State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
+    Query(params): Query<HostListQuery>,
+) -> Result<impl IntoResponse, api::ApiError> {
+    let state2 = Arc::clone(&state);
+    let result = tokio::task::spawn_blocking(move || {
+        let limit = usize::try_from(params.limit.unwrap_or(50).clamp(1, LIST_LIMIT_MAX))
+            .unwrap_or(usize::MAX);
+        let after = params
+            .cursor
+            .as_deref()
+            .map(|c| decode_cursor_for(c, false))
+            .transpose()?;
+        let copies = &state2.list_copies.hosts;
+        let all_rows = if let Some(rows) = copies.current(group)? {
+            rows
+        } else {
+            let conn = state2.db.reader().map_err(|e| api::ApiError {
+                status: StatusCode::INTERNAL_SERVER_ERROR,
+                message: format!("database reader pool error: {e}"),
+                www_authenticate: None,
+            })?;
+            copies.get(&conn, group)?
+        };
+        // ADR 0123 §2: `cursor` starts after its host. `from` starts at the
+        // first host equal to or after its text in lower case.
+        let start = if let Some(host) = &after {
+            all_rows.partition_point(|row| row.host.as_str() <= host.as_str())
+        } else if let Some(from) = params.from.as_deref() {
+            let from = from.to_lowercase();
+            all_rows.partition_point(|row| row.host < from)
+        } else {
+            0
+        };
+        let mut rows: Vec<HostRow> = all_rows[start..]
+            .iter()
+            .take(limit.saturating_add(1))
+            .cloned()
+            .collect();
+        let has_more = rows.len() > limit;
+        rows.truncate(limit);
+        let cursor = if has_more {
+            rows.last().map(|row| encode_cursor_for(&row.host, false))
+        } else {
+            None
+        };
+        Ok::<_, api::ApiError>(HostListResponse {
+            data: rows,
+            pagination: Pagination { cursor, has_more },
+            meta: meta(&state2),
+        })
+    })
+    .await
+    .map_err(|e| api::ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: format!("internal task panic: {e}"),
+        www_authenticate: None,
+    })??;
+    Ok(Json(result))
+}
+
 // ── GET /v1/feeds/by-name ────────────────────────────────────────────────────
 // ADR 0070 §2, task 001: the feeds of one medium in the order of the stored
 // sort key, then feed_guid.
@@ -6915,8 +7017,8 @@ impl<T> ListCopy<T> {
 }
 
 /// The lists that the node keeps in memory (ADR 0119 §1): the artist list of
-/// `GET /v1/artist-names` and the rows of
-/// `GET /v1/feeds/playlist-publishers`.
+/// `GET /v1/artist-names`, the rows of `GET /v1/feeds/playlist-publishers`
+/// and the rows of `GET /v1/hosts` (ADR 0123 §2).
 ///
 /// `AppState` holds one instance. A read uses the current copy and builds a
 /// copy only when none exists (ADR 0119 §2). The task of the node calls
@@ -6927,6 +7029,8 @@ impl<T> ListCopy<T> {
 pub struct ListCopies {
     artist_names: ListCopy<ArtistNameList>,
     playlist_publishers: ListCopy<Vec<PlaylistPublisherRow>>,
+    /// ADR 0123 §2: the rows of `GET /v1/hosts`.
+    hosts: ListCopy<Vec<HostRow>>,
     min_rebuild_interval: std::time::Duration,
 }
 
@@ -6948,6 +7052,7 @@ impl ListCopies {
                 "playlist_publishers",
                 build_playlist_publisher_rows,
             ),
+            hosts: ListCopy::new("hosts", build_host_rows),
             min_rebuild_interval,
         }
     }
@@ -6971,7 +7076,10 @@ impl ListCopies {
         let playlist = self
             .playlist_publishers
             .refresh(conn, group, self.min_rebuild_interval)?;
-        Ok(usize::from(artist.is_some()) + usize::from(playlist.is_some()))
+        let hosts = self.hosts.refresh(conn, group, self.min_rebuild_interval)?;
+        Ok(usize::from(artist.is_some())
+            + usize::from(playlist.is_some())
+            + usize::from(hosts.is_some()))
     }
 }
 
@@ -7435,8 +7543,12 @@ fn parse_search_request(raw: &str, group: MediumGroup) -> Result<SearchRequest, 
     }
 
     // Check 4: no word in `q`. ADR 0080 §4 and §6: a request with a positive
-    // filter runs as a search with no `q`. Any other request gives this code.
-    if crate::search::fts5_query_from_words(&q).is_empty() && !filters.has_positive() {
+    // filter runs as a search with no `q`. ADR 0123 §1: a request with an
+    // exclusion also runs. Any other request gives this code.
+    if crate::search::fts5_query_from_words(&q).is_empty()
+        && !filters.has_positive()
+        && filters.exclusion_count() == 0
+    {
         return Err(Box::new(api::search_filter_error_response(
             "missing_positive_term",
             None,
@@ -8165,6 +8277,9 @@ async fn handle_capabilities(
         "search_feed_summary",
         "playlist_links",
         "search_medium",
+        // ADR 0123 §1 and §2.
+        "search_exclusion_only",
+        "host_list",
     ];
     if podcast_plays_allowed(group, &state.groups) {
         capabilities.push("podcast_plays");
@@ -8795,6 +8910,7 @@ pub fn group_routes() -> axum::Router<Arc<api::AppState>> {
         .route("/feeds/by-name", get(handle_get_feeds_by_name))
         .route("/feeds/by-url", get(handle_get_feed_by_url))
         .route("/artist-names", get(handle_get_artist_names))
+        .route("/hosts", get(handle_list_hosts))
         .route("/tracks", get(handle_artist_tracks))
         .route("/tracks/{guid}", get(handle_get_track))
         .route("/search", get(handle_search))
@@ -8885,6 +9001,8 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<LiveItemListResponse>(&mut schemas);
     register_schema::<LiveItemAlternateEnclosureResponse>(&mut schemas);
     register_schema::<ArtistNameRow>(&mut schemas);
+    register_schema::<HostRow>(&mut schemas);
+    register_schema::<HostListResponse>(&mut schemas);
     schemas
 }
 

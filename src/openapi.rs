@@ -334,6 +334,35 @@ fn spec_value(mode: DocMode) -> Value {
         }),
     );
     paths.insert(
+        "/v1/hosts".into(),
+        json!({
+            "get": operation(
+                "List hosts",
+                "Lists each host of the feeds that a search of the group reads, with the number of feeds that have exactly that host, in the byte order of the host (ADR 0123 section 2). The node keeps the list in memory (ADR 0119). A node without the capability `host_list` gives 404.",
+                "Feeds",
+                vec![
+                    query_param("cursor", "string", None, false, "Opaque pagination cursor."),
+                    limit_query_param("Maximum rows to return.", query::LIST_LIMIT_MAX),
+                    query_param("from", "string", None, false, "Starts the list at the first host equal to or after this text in lower case. Ignored when `cursor` is present. The node does not stop the page at the end of a prefix.")
+                ],
+                None,
+                json!({
+                    "200": json_response(
+                        "Paginated host rows in host order.",
+                        envelope_schema(json!({
+                            "type": "array",
+                            "items": { "$ref": "#/components/schemas/HostRow" }
+                        })),
+                        query_envelope_example(json!([
+                            { "host": "wavlake.com", "feed_count": 7521 }
+                        ]))
+                    )
+                }),
+                None
+            )
+        }),
+    );
+    paths.insert(
         "/v1/artist-names".into(),
         json!({
             "get": operation(
@@ -625,7 +654,7 @@ fn spec_value(mode: DocMode) -> Value {
                 "Full-text search. Each hit contains each word and each phrase of `q`.",
                 "Search",
                 vec![
-                    query_param("q", "string", None, false, "Search words and phrases. A phrase is text in double quotes, and its words must be in sequence. A hit contains each word and each phrase. The last word matches as the start of a word, unless it is in double quotes. A hit in the title or in the artist name comes first, and in each group a hit with the whole word comes before a hit by prefix (ADR 0087). The sequence of the rows is the order, and `rank` does not give it. The node reads no operator or column filter in `q`. A request with no word and no phrase in `q` gives the rows that match its filters, newest first, with `rank` 0. It needs one positive filter (ADR 0080 section 6)."),
+                    query_param("q", "string", None, false, "Search words and phrases. A phrase is text in double quotes, and its words must be in sequence. A hit contains each word and each phrase. The last word matches as the start of a word, unless it is in double quotes. A hit in the title or in the artist name comes first, and in each group a hit with the whole word comes before a hit by prefix (ADR 0087). The sequence of the rows is the order, and `rank` does not give it. The node reads no operator or column filter in `q`. A request with no word and no phrase in `q` gives the rows that match its filters, newest first, with `rank` 0. It needs one positive filter or one exclusion (ADR 0123 section 1)."),
                     query_param("type", "string", None, false, "Filter by entity type: `feed`, `track`, or `publisher`. A publisher feed matches only `type=publisher`. Without `medium`, `type=feed` and no `type` match music feeds. `medium` can also select playlist rows."),
                     limit_query_param("Maximum results to return.", query::SEARCH_LIMIT_MAX),
                     query_param("cursor", "string", None, false, "Opaque keyset pagination cursor. A cursor is valid only for a search of its own form: with `q`, or with no `q`. The other form gives 400."),

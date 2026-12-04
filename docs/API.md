@@ -1695,6 +1695,38 @@ The node does not fetch the URL. Read the feed at `href`.
 
 ---
 
+### GET /v1/hosts
+
+Gives each host of the feeds that a search of the group reads, with the
+number of those feeds. ADR 0123 section 2 owns this route.
+
+- **Authentication:** None
+- **Rows:** A feed counts when it has a `feed`, `playlist` or `publisher` row
+  in the search index of the group. A feed with no host does not count.
+  `feed_count` counts only the feeds with exactly that host, so it is not the
+  count of a `host` filter, which also matches each subdomain.
+- **Sequence:** The byte order of `host`.
+- **Query parameters:** `cursor`, `limit` and `from`. `from` starts the list
+  at the first host equal to or after its text in lower case. A request with
+  `cursor` ignores `from`. The node does not stop the page at the end of a
+  prefix, so the client selects the hosts that start with its text.
+- **Freshness:** The node keeps the list in memory (ADR 0119). A read can lag
+  the newest write by 30 seconds, plus one second and the time of one build.
+- **Capability:** `host_list`.
+
+```json
+{
+  "data": [
+    { "host": "feeds.fountain.fm", "feed_count": 354 },
+    { "host": "wavlake.com", "feed_count": 7521 }
+  ],
+  "pagination": { "cursor": null, "has_more": false },
+  "meta": { "api_version": "v1", "node_pubkey": "hex-pubkey" }
+}
+```
+
+---
+
 ### GET /v1/artist-names
 
 Gives one `publisher` row for each feed with the medium `publisher`, and one
@@ -2535,7 +2567,7 @@ needs no call for each hit. ADR 0042 owns these fields.
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `q` | string | none | Search words and phrases. A hit contains each word. The last word also matches as the start of a word, unless it is in double quotes. `q` has no operator or column filter. A request with no word in `q` needs one positive filter, and gives the rows newest first. Otherwise it gives 400 |
+| `q` | string | none | Search words and phrases. A hit contains each word. The last word also matches as the start of a word, unless it is in double quotes. `q` has no operator or column filter. A request with no word in `q` needs one positive filter or one exclusion, and gives the rows newest first. Otherwise it gives 400 |
 | `type` | string | feed/track | Filter by entity type: `feed`, `track`, `publisher` |
 | `limit` | i64 | 20 | Max results (capped at 100) |
 | `cursor` | string | none | Keyset pagination cursor. A cursor of a search with `q` gives 400 on a search with no `q`, and the reverse |
@@ -2612,15 +2644,17 @@ the rows by `rank`.
   quality and sort. `min_tracks=1` removes a playlist row.
 - A parameter that the node does not know gives `400`. Remove an extra
   parameter, for example a cache key, from the request.
-- A request with no word in `q` and no positive filter gives
+- A request with no word in `q`, no positive filter and no exclusion gives
   `missing_positive_term`. A positive filter is any filter that is not a `not_`
-  parameter and not `medium`. A repeated `medium` gives `invalid_filter`
+  parameter and not `medium`. `medium` is not an exclusion (ADR 0123 section 1). A repeated `medium` gives `invalid_filter`
   (ADR 0100 item 9).
 
 **A search with no `q` (ADR 0080 section 6):**
 
 - A request with no word and no phrase in `q`, and one or more positive
-  filters, gives the rows of the index that match. The rules of the index and
+  filters or exclusions, gives the rows of the index that match. A request
+  with only exclusions, for example `not_host=wavlake.com`, gives each other
+  row of its type (ADR 0123 section 1, capability `search_exclusion_only`). The rules of the index and
   of each filter do not change.
 - The rows are newest first. The date of a `feed` row and of a `publisher` row
   is the newest item date of the feed. The date of a `track` row is its
@@ -2676,13 +2710,14 @@ and is absent for `missing_positive_term`.
 |------|-------|
 | `unsupported_filter` | The type of the request does not apply the filter, or the node does not know the parameter |
 | `invalid_filter` | A positive filter repeats, a value has no word or is not in its form, or the request has more than 10 exclusions |
-| `missing_positive_term` | The request has no word and no phrase in `q` |
+| `missing_positive_term` | The request has no word and no phrase in `q`, no positive filter and no exclusion |
 | `unsupported_sort` | `sort` is not `relevance`, `name` or `date`, or `reverse` is not `true` or `false` |
 | `relevance_needs_word` | `sort=relevance` and `q` has no word |
 | `relevance_cannot_reverse` | `reverse=true` and the sort is `relevance`, also by default |
 
-The checks of ADR 0080 section 4 run first. So a request with no word and no
-positive filter gives `missing_positive_term`, whatever its `sort`.
+The checks of ADR 0080 section 4 run first. So a request with no word, no
+positive filter and no exclusion gives `missing_positive_term`, whatever its
+`sort`.
 
 **Response (`200 OK`):**
 
@@ -2758,7 +2793,7 @@ index (ADR 0071 section 5).
   "api_version": "v1",
   "node_pubkey": "hex-pubkey",
   "medium_groups": ["music", "podcast"],
-  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "search_medium", "podcast_plays"],
+  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "podcast_plays"],
   "entity_types": ["feed", "track", "publisher"],
   "include_params": {
     "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher", "podcast_plays"],
@@ -2815,6 +2850,13 @@ each feed and publisher hit of `GET /v1/search` (ADR 0094 sections 2 and 3).
 
 `search_medium` marks the `medium` parameter of `GET /v1/search` (ADR 0094
 section 4). A client sends `medium` only when the node lists `search_medium`.
+
+`search_exclusion_only` marks a request of `GET /v1/search` with only
+exclusions (ADR 0123 section 1). A node with no such name gives
+`missing_positive_term` for that request.
+
+`host_list` marks `GET /v1/hosts` (ADR 0123 section 2). A node with no such
+name gives `404` for the route.
 
 The `podcast_plays` value means that the node serves this read. The music path includes this value only when the node holds `podcast` (ADR 0115 section 3).
 

@@ -324,11 +324,8 @@ async fn a_cursor_of_one_form_gives_400_on_the_other_search() {
 #[tokio::test]
 async fn a_request_with_no_positive_filter_gives_missing_positive_term() {
     let db = seeded();
-    for uri in [
-        "/v1/search?not_title=x",
-        "/v1/search",
-        "/v1/search?not_host=x.com",
-    ] {
+    // ADR 0123 §1: a request with an exclusion runs, so it is not here.
+    for uri in ["/v1/search", "/v1/search?q=", "/v1/search?type=feed"] {
         let (status, body) = get(&db, uri).await;
         assert_eq!(status, 400, "{uri}");
         assert_eq!(body["code"], "missing_positive_term", "{uri}: got {body}");

@@ -40,6 +40,10 @@ release, except the work in the next list.
 - [ADR 0122](docs/adr/0122-a-404-from-any-host-is-a-gone-answer.md) counts a
   `404` from each host as a gone answer. Only the node changes. Only the
   candidate `v0.26.0-rc.3` holds it.
+- [ADR 0123](docs/adr/0123-a-search-can-hold-only-exclusions.md) lets a
+  search with only exclusions run and adds `GET /v1/hosts`, for the
+  orchestrator request of 2026-12-03. Only the node changes. No candidate
+  holds it.
 
 ### Open Checks
 

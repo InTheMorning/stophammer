@@ -2114,6 +2114,7 @@ pub const ROUTE_CLASSES: &[(&str, &str, RouteClass)] = &[
     ("GET", "/v1/feeds/by-name", RouteClass::Group),
     ("GET", "/v1/feeds/by-url", RouteClass::Group),
     ("GET", "/v1/artist-names", RouteClass::Group),
+    ("GET", "/v1/hosts", RouteClass::Group),
     ("GET", "/v1/tracks", RouteClass::Group),
     ("GET", "/v1/tracks/{guid}", RouteClass::Group),
     ("GET", "/v1/search", RouteClass::Group),
