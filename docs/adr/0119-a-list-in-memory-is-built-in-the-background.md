@@ -14,6 +14,9 @@ Accepted on 2026-12-02 by the operator. musicindex.org requests 34 and 35.
 - Changed by: [ADR 0123](0123-a-search-can-hold-only-exclusions.md) §3,
   for §1. Accepted on 2026-12-03. The node keeps the host list of
   `GET /v1/hosts` as a third list in memory.
+- Changed by: [ADR 0124](0124-a-search-filters-publisher-feeds-by-role.md) §4,
+  for §1. Proposed on 2026-12-05. The copy of the artist list keeps the role
+  set of each publisher feed, and the search reads it.
 - Uses: ADR 0004 for the event log. Each change of a list row writes an
   event, so the highest `seq` tells when a copy is stale.
 
