@@ -48,6 +48,8 @@ The operator accepts it before the code is written.
   them give no `rel` on their `music` items. On 2026-12-05 the primary gave
   these counts in `GET /v1/artist-names?stated_rel=...`: `artist` 7, `label`
   2 and `curator` 0. `GET /v1/feeds/playlist-publishers` gave 4 rows.
+- These counts come from `stated_rels`, which reads no playlist link. The
+  table of "Open Point For The Operator" gives the playlist links.
 - Thus a role filter now selects a small set of feeds. The clients must not
   show an empty result as an error of the search.
 
@@ -131,17 +133,40 @@ client of `GET /v1/feeds/recent`.
   sends `role` or `not_role` only when the node gives this name. An older
   node gives `400` with `unsupported_filter`.
 
-## Open Points For The Operator
+## Operator Decisions
 
-1. §4 keeps the role sets in memory. The request asked for a store at the
-   ingest with a backfill. This ADR recommends the copy in memory. See
-   "A role table written at the ingest" below.
-2. §2 gives `curator` for each confirmed playlist link. The other choices are
-   the `rel` value only, or both conditions together. This ADR recommends
-   the link, for the reasons of §2.
-3. §1 reads only the `rel` of the publisher side, as `stated_rels` does. The
-   `rel` of the music side (`music_rel`) adds no token. A change needs a
-   change of ADR 0099 item 14 for each route.
+- On 2026-12-05 the operator selected the copy in memory of §4. The request
+  asks for a store at the ingest with a backfill. See "A role table
+  written at the ingest" below.
+- On 2026-12-05 the operator selected the `rel` of the publisher side only
+  (§1). The `rel` of the music side (`music_rel`) adds no token.
+
+## Open Point For The Operator
+
+§2 gives `curator` for each confirmed playlist link. The other choices are
+the `rel` value only, or both conditions together. This ADR recommends the
+link, for the reasons of §2. The status stays Proposed until the operator
+selects one rule.
+
+On 2026-12-05 the main session read the `publisher` view of each publisher
+feed with a `musicL` item. The backup of 2026-12-05 19:59 UTC holds four
+such feeds, and the primary gave these rows:
+
+| Feed | Title | Confirmed playlist links | Not confirmed |
+|---|---|---|---|
+| `a778e463-ecc3-5219-8f05-f33b3983e173` | ChadF's musicL playlist | 16 | 2 |
+| `385ee3de-9325-5781-a073-e57885a97b5f` | ChadF's playlists | 2 | 0 |
+| `ece8ae37-45ce-5221-b113-34904aa02b58` | Pyrohawk's playlists | 1 | 0 |
+| `5bd38b45-9cf1-5cad-b08f-4fe234c8cc25` | Watusi's playlists | 1 | 0 |
+
+- Each confirmed playlist link has `rel="curator"` on the two sides, with
+  `role_agreement` `both`.
+- No confirmed playlist link has an empty `rel` or a different value.
+- The two links with no confirmation have `rel="curator"` on the publisher
+  side only. Their feed also has confirmed links.
+- Each of the three rules thus gives the same four feeds now. The rules give
+  different results only for a future link with no `rel`, or for a `rel`
+  with no confirmed link.
 
 ## Alternatives Considered
 
