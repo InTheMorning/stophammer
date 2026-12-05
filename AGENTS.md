@@ -12,10 +12,11 @@ candidate `v0.25.1-rc.4`. The three repositories have the tag `v0.25.1`. On
 `3e37a0b`, which is the commit of `v0.25.1` and of `v0.25.1-rc.4`. The node
 holds the groups `music` and `podcast`.
 
-The candidate `v0.26.0-rc.3` runs on the primary. On 2026-12-03,
-`GET /node/info` gave the version 0.26.0 and the revision `2737433`. It
-holds ADR 0119, ADR 0120, ADR 0121 and ADR 0122. The agent checks of rc.1
-passed, and the first ADR 0121 reports of rc.2 were counted.
+The candidate `v0.26.0-rc.4` runs on the primary. On 2026-12-05,
+`GET /node/info` gave the version 0.26.0 and the revision `e829451`. It
+holds ADR 0119, ADR 0120, ADR 0121, ADR 0122 and ADR 0123. The agent checks
+of rc.1 and of ADR 0123 on rc.4 passed, and the first ADR 0121 reports of
+rc.2 were counted.
 
 `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
 gives how a release promotes its candidate, and
@@ -36,14 +37,14 @@ release, except the work in the next list.
 - [ADR 0121](docs/adr/0121-a-source-that-gives-no-feed-retires-its-feed.md)
   retires a held feed when its source gives no feed. The node and the crawler
   must ship in the same release (ADR 0121 §5). Only the candidates
-  `v0.26.0-rc.2` and `v0.26.0-rc.3` hold it.
+  `v0.26.0-rc.2` to `v0.26.0-rc.4` hold it.
 - [ADR 0122](docs/adr/0122-a-404-from-any-host-is-a-gone-answer.md) counts a
   `404` from each host as a gone answer. Only the node changes. Only the
-  candidate `v0.26.0-rc.3` holds it.
+  candidates `v0.26.0-rc.3` and `v0.26.0-rc.4` hold it.
 - [ADR 0123](docs/adr/0123-a-search-can-hold-only-exclusions.md) lets a
   search with only exclusions run and adds `GET /v1/hosts`, for the
-  orchestrator request of 2026-12-03. Only the node changes. No candidate
-  holds it.
+  orchestrator request of 2026-12-03. Only the node changes. Only the
+  candidate `v0.26.0-rc.4` holds it.
 
 ### Open Checks
 
