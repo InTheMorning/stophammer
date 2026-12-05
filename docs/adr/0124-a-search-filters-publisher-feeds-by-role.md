@@ -1,8 +1,8 @@
 # ADR 0124: A Search Filters Publisher Feeds By Role
 
 ## Status
-Proposed on 2026-12-05, on the request of the orchestrator for the operator.
-The operator accepts it before the code is written.
+Accepted on 2026-12-05 by the operator. Proposed on 2026-12-05, on the
+request of the orchestrator for the operator.
 
 - Bar: crosses repositories. The clients send `role` and `not_role` only
   when the node gives the capability name of §5.

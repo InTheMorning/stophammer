@@ -45,6 +45,10 @@ release, except the work in the next list.
   search with only exclusions run and adds `GET /v1/hosts`, for the
   orchestrator request of 2026-12-03. Only the node changes. Only the
   candidate `v0.26.0-rc.4` holds it.
+- [ADR 0124](docs/adr/0124-a-search-filters-publisher-feeds-by-role.md) lets
+  `GET /v1/search?type=publisher` take `role` and `not_role`, for the
+  orchestrator request of 2026-12-05. Only the node changes. No candidate
+  holds it.
 
 ### Open Checks
 
@@ -77,10 +81,10 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0116](docs/adr/0116-a-replace-event-with-no-change-is-not-written.md)
   is Proposed. No code is written. Its "Open Points For The Operator" give
   the two decisions.
-- [ADR 0124](docs/adr/0124-a-search-filters-publisher-feeds-by-role.md)
-  is Proposed. No code is written. Its open points are closed. The
-  orchestrator asks the operator to accept it, and then waits for the
-  commit of the code.
+- ADR 0124: after the deploy, each row of
+  `GET /v1/search?type=publisher&role=curator` must be a row of
+  `GET /v1/feeds/playlist-publishers`. On 2026-12-05 the two routes give the
+  same four feeds.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
   4, 5 and 6 stay open.

@@ -13,7 +13,7 @@
 //! Pagination uses opaque base64-encoded cursors. Nested data can be requested
 //! via the `?include=` query parameter.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use axum::{
@@ -567,6 +567,15 @@ pub const SEARCH_FILTERS: &[SearchFilterSpec] = &[
     SearchFilterSpec {
         name: "not_host",
         types: &["feed", "track", "publisher"],
+    },
+    // ADR 0124 §3.
+    SearchFilterSpec {
+        name: "role",
+        types: &["publisher"],
+    },
+    SearchFilterSpec {
+        name: "not_role",
+        types: &["publisher"],
     },
 ];
 
@@ -2616,6 +2625,24 @@ fn link_facts(rows: &[PublisherResponse]) -> LinkFacts {
         confirmed_release_artists,
         release_track_counts,
     }
+}
+
+/// The role set of ADR 0124 §1 and §2 uses the publisher view.
+/// Playlist links follow musicindex ADR 0081 R-CURATOR-3 item 5.
+fn role_set(rows: &[PublisherResponse], facts: &LinkFacts) -> BTreeSet<String> {
+    let mut roles: BTreeSet<String> = facts.stated_rels.iter().cloned().collect();
+    if rows.iter().any(|row| {
+        row.direction == "publisher_to_playlist"
+            && is_confirmed_link(row)
+            && row.role_agreement.as_deref() == Some("both")
+            && row
+                .publisher_rel
+                .as_deref()
+                .is_some_and(|rel| rel_tokens(rel).iter().any(|token| token == "curator"))
+    }) {
+        roles.insert("curator".to_owned());
+    }
+    roles
 }
 
 /// ADR 0069 §4: each other publisher feed that a confirmed album of
@@ -6606,9 +6633,18 @@ struct ArtistNameList {
     /// The feed GUIDs of the releases of each `name` row, by its `key`.
     /// `release_count` is the length of the same list. ADR 0071 §4.
     name_releases: BTreeMap<String, Vec<String>>,
+    /// Sorted publisher GUIDs for each role token. ADR 0124 §4.
+    role_feeds: BTreeMap<String, Vec<String>>,
     /// The positions in `rows` in the date sequence of ADR 0089 §2, newest
     /// first, then reversed.
     by_date: [Vec<usize>; 2],
+}
+
+impl ArtistNameList {
+    /// The publisher GUIDs with `token` in their role set. ADR 0124 §4.
+    fn feeds_for_role(&self, token: &str) -> &[String] {
+        self.role_feeds.get(token).map_or(&[], Vec::as_slice)
+    }
 }
 
 /// ADR 0089 §2: the date sequence of two artist rows. Newest first, or oldest
@@ -6652,6 +6688,7 @@ fn build_artist_name_list(
     group: MediumGroup,
 ) -> Result<ArtistNameList, api::ApiError> {
     let mut rows = Vec::new();
+    let mut role_feeds: BTreeMap<String, Vec<String>> = BTreeMap::new();
     // ADR 0089 §2: the date of each release of the group, for
     // `newest_release_at`.
     let release_dates = release_dates_of(conn, group)?;
@@ -6674,7 +6711,11 @@ fn build_artist_name_list(
         let sort_name = order_key(&title);
         // ADR 0071 §2: the build keeps the link facts of each publisher
         // feed, so a page with `include=link_facts` reads no database row.
-        let facts = link_facts(&load_publisher(conn, group, &feed_guid)?);
+        let publisher_rows = load_publisher(conn, group, &feed_guid)?;
+        let facts = link_facts(&publisher_rows);
+        for token in role_set(&publisher_rows, &facts) {
+            role_feeds.entry(token).or_default().push(feed_guid.clone());
+        }
         // ADR 0089 §2: the music releases that name this publisher feed, the
         // set of `named_feed_guid` (ADR 0076 §2).
         let newest_release_at = newest_of(
@@ -6762,9 +6803,13 @@ fn build_artist_name_list(
         order.sort_by(|&a, &b| artist_date_cmp(rows[a].date_key(), rows[b].date_key(), reverse));
         order
     });
+    for guids in role_feeds.values_mut() {
+        guids.sort();
+    }
     Ok(ArtistNameList {
         rows,
         name_releases,
+        role_feeds,
         by_date,
     })
 }
@@ -7494,6 +7539,22 @@ fn parse_search_request(raw: &str, group: MediumGroup) -> Result<SearchRequest, 
                 format!("a request has at most {SEARCH_EXCLUSION_MAX} exclusions"),
             ));
         }
+        if matches!(name.as_str(), "role" | "not_role") {
+            let tokens = rel_tokens(value);
+            if tokens.len() != 1 {
+                return Err(filter_error(
+                    "invalid_filter",
+                    name,
+                    format!("{name} must be one role token"),
+                ));
+            }
+            if name == "role" {
+                filters.values.role = tokens.into_iter().next();
+            } else {
+                filters.values.not_roles.extend(tokens);
+            }
+            continue;
+        }
         // ADR 0080 §2: a value filter has its own form of value.
         if SEARCH_VALUE_FILTERS.contains(&name.as_str()) {
             let values = &mut filters.values;
@@ -7631,7 +7692,7 @@ async fn handle_search(
     let q = params.q.clone();
     let kind = params.kind.clone();
     let medium = params.medium;
-    let filters = params.filters.clone();
+    let mut filters = params.filters.clone();
     // The log holds the length of `q`, not its text, because the text can be
     // private data (Operator choice of 2026-11-17, research request of
     // 2026-10-23, priority 4).
@@ -7716,9 +7777,30 @@ async fn handle_search(
     };
 
     let pool = state.db.clone();
+    let state2 = Arc::clone(&state);
     // Issue-WAL-POOL — 2026-03-14: use reader pool for search
     let results = tokio::task::spawn_blocking(move || {
         let conn = pool.reader()?;
+        if filters.values.role.is_some() || !filters.values.not_roles.is_empty() {
+            let list = state2
+                .list_copies
+                .artist_names
+                .get(&conn, group)
+                .map_err(|error| db::DbError::Other(error.message))?;
+            filters.values.role_feeds = filters
+                .values
+                .role
+                .as_deref()
+                .map(|token| list.feeds_for_role(token).to_vec());
+            filters.values.not_role_feeds = filters
+                .values
+                .not_roles
+                .iter()
+                .flat_map(|token| list.feeds_for_role(token).iter().cloned())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
+        }
         if by_date {
             return match kind.as_deref() {
                 None | Some("feed" | "track" | "publisher") => {
@@ -8280,6 +8362,8 @@ async fn handle_capabilities(
         // ADR 0123 §1 and §2.
         "search_exclusion_only",
         "host_list",
+        // ADR 0124 §5.
+        "search_role_filter",
     ];
     if podcast_plays_allowed(group, &state.groups) {
         capabilities.push("podcast_plays");

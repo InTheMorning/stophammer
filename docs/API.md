@@ -2586,6 +2586,14 @@ needs no call for each hit. ADR 0042 owns these fields.
 | `min_duration`, `max_duration` | integer | none | Duration of a track in seconds, from 0. Each limit is included. Type `track` |
 | `host` | host | none | The host of the feed URL, or a subdomain of it. `wavlake.com` matches `feeds.wavlake.com` and not `notwavlake.com`. Types `feed`, `track` and `publisher` |
 | `not_host` | host | none | Remove each row whose feed host matches the value. A feed with no host stays. Types `feed`, `track` and `publisher` |
+| `role` | token | none | Keep publisher feeds with the token in their role set. Type `publisher` only |
+| `not_role` | token | none | Remove publisher feeds with the token in their role set. Multiple values are permitted. Type `publisher` only |
+
+The role set holds `stated_rels`, plus `curator` for a confirmed playlist link with `curator` on both sides (ADR 0124).
+Each value must normalize to one role token with ADR 0049 section 6.
+A feed with no role set does not match `role`, and `not_role` keeps it.
+The artist list copy can lag writes by 30 seconds, plus one second and one build time (ADR 0119).
+The capability `search_role_filter` names these filters.
 
 **Prefix match (ADR 0086):**
 
@@ -2793,7 +2801,7 @@ index (ADR 0071 section 5).
   "api_version": "v1",
   "node_pubkey": "hex-pubkey",
   "medium_groups": ["music", "podcast"],
-  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "podcast_plays"],
+  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "podcast_plays"],
   "entity_types": ["feed", "track", "publisher"],
   "include_params": {
     "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher", "podcast_plays"],
@@ -2806,7 +2814,7 @@ index (ADR 0071 section 5).
   "search_filters": {
     "feed": ["artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "host", "not_host"],
     "track": ["artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "min_duration", "max_duration", "host", "not_host"],
-    "publisher": ["artist", "not_artist", "title", "not_title", "not_q", "host", "not_host"]
+    "publisher": ["artist", "not_artist", "title", "not_title", "not_q", "host", "not_host", "role", "not_role"]
   }
 }
 ```

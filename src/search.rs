@@ -453,6 +453,12 @@ pub struct ValueFilters {
     pub host: Option<String>,
     /// `not_host`: each host to remove. A feed with the empty host stays.
     pub not_hosts: Vec<String>,
+    /// Normalized role tokens of ADR 0124 §3.
+    pub role: Option<String>,
+    pub not_roles: Vec<String>,
+    /// Publisher GUIDs from the artist list copy. ADR 0124 §4.
+    pub role_feeds: Option<Vec<String>>,
+    pub not_role_feeds: Vec<String>,
 }
 
 impl SearchFilters {
@@ -463,16 +469,15 @@ impl SearchFilters {
         !self.include.is_empty() || self.values.has_positive()
     }
 
-    /// The number of exclusions: each `not_` text filter and each `not_host`
-    /// (ADR 0080 §3).
+    /// The number of text, host and role exclusions. ADR 0080 §3 and ADR 0124 §3.
     #[must_use]
     pub fn exclusion_count(&self) -> usize {
-        self.exclude.len() + self.values.not_hosts.len()
+        self.exclude.len() + self.values.not_hosts.len() + self.values.not_roles.len()
     }
 }
 
 impl ValueFilters {
-    /// Whether a filter other than `not_host` is set (ADR 0080 §4).
+    /// Whether a positive value filter is set. ADR 0080 §4 and ADR 0124 §3.
     fn has_positive(&self) -> bool {
         self.kinds.is_some()
             || self.tracks.is_some()
@@ -483,6 +488,7 @@ impl ValueFilters {
             || self.min_duration.is_some()
             || self.max_duration.is_some()
             || self.host.is_some()
+            || self.role.is_some()
     }
 
     /// The `LEFT JOIN` clauses of the feed and the track of the hit.
@@ -530,6 +536,21 @@ impl ValueFilters {
     /// Pushes one condition and its bound values for each filter that is set.
     /// A parameter number follows the length of `values`.
     fn push_conditions(&self, values: &mut Vec<Value>, where_parts: &mut Vec<String>) {
+        for (guids, operator) in [
+            (self.role_feeds.as_deref(), "IN"),
+            (
+                (!self.not_role_feeds.is_empty()).then_some(self.not_role_feeds.as_slice()),
+                "NOT IN",
+            ),
+        ] {
+            if let Some(guids) = guids {
+                values.push(Value::Text(serde_json::json!(guids).to_string()));
+                where_parts.push(format!(
+                    "e.entity_id {operator} (SELECT value FROM json_each(?{}))",
+                    values.len()
+                ));
+            }
+        }
         if let Some(kinds) = &self.kinds {
             let mut parts = Vec::new();
             for kind in kinds {

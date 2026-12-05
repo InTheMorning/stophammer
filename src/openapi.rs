@@ -1560,6 +1560,7 @@ fn search_filter_params() -> Vec<Value> {
                 "It cannot repeat."
             };
             let kind = match filter.name {
+                "role" | "not_role" => "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124.".to_owned(),
                 "kind" => "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now.".to_owned(),
                 "tracks" | "min_tracks" | "max_tracks" => "Integer from 0. Compared with the track count of the feed. Each limit is included.".to_owned(),
                 "after" | "before" => "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match.".to_owned(),

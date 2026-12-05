@@ -27,7 +27,7 @@ Accepted
   exclusion and no positive term runs, and the capabilities give
   `search_exclusion_only` and `host_list`.
 - Changed by: [ADR 0124](0124-a-search-filters-publisher-feeds-by-role.md) §3 to §5, for
-  items 15, 16, 18, 19 and 27. Proposed on 2026-12-05. `type=publisher`
+  items 15, 16, 18, 19 and 27. Accepted on 2026-12-05. `type=publisher`
   takes `role` and `not_role`, and the capabilities give
   `search_role_filter`.
 - Restates: the change of ADR 0078 to ADR 0022, in items 1 and 2.
