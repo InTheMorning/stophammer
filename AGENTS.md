@@ -78,9 +78,9 @@ Each line gives the owner, the condition and the next action.
   is Proposed. No code is written. Its "Open Points For The Operator" give
   the two decisions.
 - [ADR 0124](docs/adr/0124-a-search-filters-publisher-feeds-by-role.md)
-  is Proposed. No code is written. Its "Open Point For The Operator" gives
-  the curator rule, which the operator must select. The orchestrator waits for the commit after the
-  operator accepts it.
+  is Proposed. No code is written. Its open points are closed. The
+  orchestrator asks the operator to accept it, and then waits for the
+  commit of the code.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
   4, 5 and 6 stay open.

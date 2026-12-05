@@ -14,8 +14,11 @@ The operator accepts it before the code is written.
 - Uses: [ADR 0102](0102-a-publisher-view-shows-its-playlists.md) §1 for a
   confirmed playlist link and `two_way_playlist_link_count`.
 - Uses: [ADR 0101](0101-a-publisher-feed-can-list-playlists.md). This ADR
-  does not change it. The `rel` value `curator` stays a raw role token, and
-  §2 of this ADR reads the confirmed playlist link, not the `rel` value.
+  does not change it. The `rel` value `curator` stays a raw role token.
+- Uses: musicindex ADR 0081
+  (`docs/adr/0081-a-confirmed-link-groups-the-playlists-under-their-feed.md`
+  in the musicindex repository) R-CURATOR-3 items 2 and 5 for the rule of
+  `curator` (§2).
 
 ## Date
 2026-12-05
@@ -49,7 +52,7 @@ The operator accepts it before the code is written.
   these counts in `GET /v1/artist-names?stated_rel=...`: `artist` 7, `label`
   2 and `curator` 0. `GET /v1/feeds/playlist-publishers` gave 4 rows.
 - These counts come from `stated_rels`, which reads no playlist link. The
-  table of "Open Point For The Operator" gives the playlist links.
+  section "The Playlist Links On 2026-12-05" gives the playlist links.
 - Thus a role filter now selects a small set of feeds. The clients must not
   show an empty result as an error of the search.
 
@@ -60,30 +63,42 @@ The operator accepts it before the code is written.
 The role set of a publisher feed is the union of these tokens:
 
 - Each token of its `stated_rels` (ADR 0099 item 14).
-- The token `curator`, when its `two_way_playlist_link_count` is 1 or more
-  (ADR 0102 §1).
+- The token `curator`, when §2 gives it.
 
 The node calculates the role set with the functions of the `publisher` view.
 It uses no second role rule. A feed of a medium other than `publisher` has no
 role set.
 
-### 2. `curator` comes from the confirmed playlist link
+### 2. `curator` comes from a playlist link that agrees on the role
 
-A confirmed playlist link gives the token `curator`, also when its `rel` is
-empty or has a different value. The `rel` value of a playlist link adds no
-other token. The reasons:
+A publisher feed gets the token `curator` when it has a minimum of one
+confirmed playlist link (ADR 0102 §1) with these two conditions:
 
-- The link itself is the fact. A publisher feed that lists a `musicL` feed,
-  and that the playlist names back, is the curator of that playlist
-  (ADR 0101 Context).
-- `rel` is optional. A curator that does not state `rel="curator"` stays a
-  curator.
-- The role set then agrees with `GET /v1/feeds/playlist-publishers`. A feed
-  is in that list exactly when its role set holds `curator`.
-- A `rel` value with no confirmed link gives no token, as for `stated_rels`.
+- The link has `role_agreement` `both`. The two sides thus state the same
+  role set.
+- That role set holds the token `curator`.
 
-A `music` link with `rel="curator"` gives the token `curator` through
-`stated_rels`. The union of §1 keeps it.
+This is the rule of the label in musicindex ADR 0081 R-CURATOR-3 item 5:
+"The label lists "Curator" only when a confirmed link agrees on the role
+curator". The role filter follows that label, so a search
+with `role=curator` gives the feeds that the apps label "Curator".
+
+- A confirmed playlist link with a different role, or with a `rel` on one
+  side only, gives no token. R-CURATOR-3 item 2 gives the example: an artist
+  feed that lists its own playlist with `rel="artist"` keeps the label
+  "Artist".
+- The `rel` of a playlist link gives no token other than `curator`.
+- `GET /v1/feeds/playlist-publishers` (ADR 0102 §6) does not change. It
+  stays the list of the Playlists section of R-CURATOR-3 item 2, and each
+  confirmed playlist link counts there with each role. A feed with
+  `role=curator` is thus always in that list, but a feed of that list can
+  have no `curator` token.
+- This rule reads the `rel` of the two sides of a playlist link. The rule of
+  §1 that reads only the `rel` of the publisher side applies to
+  `stated_rels`. ADR 0081 makes the agreement necessary for `curator`.
+
+A `music` link with `rel="curator"` on the publisher side gives the token
+`curator` through `stated_rels`. The union of §1 keeps it.
 
 ### 3. `GET /v1/search` takes `role` and `not_role`
 
@@ -141,16 +156,16 @@ client of `GET /v1/feeds/recent`.
 - On 2026-12-05 the operator selected the `rel` of the publisher side only
   (§1). The `rel` of the music side (`music_rel`) adds no token.
 
-## Open Point For The Operator
+- On 2026-12-05 the orchestrator closed the curator rule of §2. The rule
+  comes from musicindex ADR 0081 R-CURATOR-3 items 2 and 5, an existing
+  operator decision. A role needs the agreement of the two sides, and the Playlists section
+  counts each confirmed link.
 
-§2 gives `curator` for each confirmed playlist link. The other choices are
-the `rel` value only, or both conditions together. This ADR recommends the
-link, for the reasons of §2. The status stays Proposed until the operator
-selects one rule.
+## The Playlist Links On 2026-12-05
 
-On 2026-12-05 the main session read the `publisher` view of each publisher
-feed with a `musicL` item. The backup of 2026-12-05 19:59 UTC holds four
-such feeds, and the primary gave these rows:
+The main session read the `publisher` view of each publisher feed with a
+`musicL` item. The backup of 2026-12-05 19:59 UTC holds four such feeds,
+and the primary gave these rows:
 
 | Feed | Title | Confirmed playlist links | Not confirmed |
 |---|---|---|---|
@@ -164,9 +179,8 @@ such feeds, and the primary gave these rows:
 - No confirmed playlist link has an empty `rel` or a different value.
 - The two links with no confirmation have `rel="curator"` on the publisher
   side only. Their feed also has confirmed links.
-- Each of the three rules thus gives the same four feeds now. The rules give
-  different results only for a future link with no `rel`, or for a `rel`
-  with no confirmed link.
+- Thus §2 gives `curator` to the four feeds now, and `role=curator` gives
+  the same four feeds as `GET /v1/feeds/playlist-publishers`.
 
 ## Alternatives Considered
 
@@ -180,6 +194,13 @@ role rule beside `link_facts`, and an error in one write path gives a wrong
 filter with no visible sign. A community node must also fill the table from
 its own rows. The copy in memory uses the existing calculation, needs no
 backfill and costs no new build.
+
+### `curator` for each confirmed playlist link
+
+A confirmed playlist link with any role would give `curator`. The search
+would then give `curator` to an artist feed that the apps label "Artist"
+(ADR 0081 R-CURATOR-3 items 2 and 5). The list of the Playlists section
+already gives each feed with a confirmed playlist link.
 
 ### A filter after the read, with a scan limit
 
@@ -210,8 +231,10 @@ gets no row, and the same request to the search would get rows.
 - `type=publisher&role=label` gives only the feeds whose role set holds
   `label`, with full pages over two pages of a keyed sort (§3, §4).
 - `type=publisher&role=curator` gives a feed with a confirmed playlist link
-  and an empty `rel`, and not a feed whose playlist does not name it back
-  (§2).
+  that agrees on `curator` (§2). It does not give these feeds:
+  - A feed whose confirmed playlist link agrees on `artist`.
+  - A feed with `curator` on one side only.
+  - A feed whose playlist does not name it back.
 - `not_role=label` removes the feeds with `label` and keeps a feed with an
   empty role set. A request with only `not_role` gives `200` (§3).
 - `role` with no `type`, or with `type=feed`, gives `unsupported_filter`. An
@@ -223,13 +246,14 @@ gets no row, and the same request to the search would get rows.
   `role` and `not_role` for `publisher` only (§5).
 - The role set of a feed in the copy equals `stated_rels` of
   `GET /v1/feeds/{guid}?include=publisher`, plus `curator` when that read
-  gives a confirmed playlist link (§1).
+  gives a confirmed playlist link that agrees on `curator` (§1, §2).
 
 ### Manual
 
-After the deploy, the main session counts the rows of
-`GET /v1/search?type=publisher&role=curator`. The count must equal the row
-count of `GET /v1/feeds/playlist-publishers`.
+After the deploy, the main session reads
+`GET /v1/search?type=publisher&role=curator`. Each row must be a row of
+`GET /v1/feeds/playlist-publishers`. With the data of 2026-12-05, the two
+routes give the same four feeds.
 
 ### Visual
 
