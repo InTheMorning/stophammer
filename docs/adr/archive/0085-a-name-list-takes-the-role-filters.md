@@ -189,6 +189,6 @@ Tests in `tests/adr0085_name_filter_tests.rs` prove each of these:
 None in this repository.
 
 ## Follow-Up
-- [Task 001](../../tasks/adr-0085-task-001-by-name-filters.md) adds the two filters.
-- [Task 002](../../tasks/adr-0085-task-002-track-title-filter.md) changes `title` on a track.
+- Task 001 (`docs/tasks/adr-0085-task-001-by-name-filters.md`, deleted in commit 8f49c08) adds the two filters.
+- Task 002 (`docs/tasks/adr-0085-task-002-track-title-filter.md`, deleted in commit 8f49c08) changes `title` on a track.
 - Stophammer answers musicindex.org request 21 and v4vmm request 14.

@@ -279,9 +279,9 @@ None in this repository. v4vmm and the website own the reverse icon. musicindex
 ADR 0043 gives their visual checks.
 
 ## Follow-Up
-- [Task 001](../../tasks/adr-0084-task-001-track-sort-key.md) adds the track sort key.
-- [Task 002](../../tasks/adr-0084-task-002-list-routes-reverse.md) adds `reverse` to the
+- Task 001 (`docs/tasks/adr-0084-task-001-track-sort-key.md`, deleted in commit 8f49c08) adds the track sort key.
+- Task 002 (`docs/tasks/adr-0084-task-002-list-routes-reverse.md`, deleted in commit 8f49c08) adds `reverse` to the
   three list routes.
-- [Task 003](../../tasks/adr-0084-task-003-search-sort.md) adds `sort` and `reverse` to
+- Task 003 (`docs/tasks/adr-0084-task-003-search-sort.md`, deleted in commit 8f49c08) adds `sort` and `reverse` to
   search, and the capability.
 - v4vmm writes its packet 005 after the release.

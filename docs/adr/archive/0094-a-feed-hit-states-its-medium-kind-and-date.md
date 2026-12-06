@@ -168,9 +168,9 @@ parameter in the OpenAPI document.
 None in this repository. The site owns the words of a playlist row.
 
 ## Follow-Up
-- [Task 001](../../tasks/adr-0094-task-001-playlist-index-rows.md) adds the
+- Task 001 (`docs/tasks/adr-0094-task-001-playlist-index-rows.md`, deleted in commit 8f49c08) adds the
   `playlist` rows to the index.
-- [Task 002](../../tasks/adr-0094-task-002-search-medium.md) adds `medium` to the
+- Task 002 (`docs/tasks/adr-0094-task-002-search-medium.md`, deleted in commit 8f49c08) adds `medium` to the
   search. It needs tasks 001 and 003.
-- [Task 003](../../tasks/adr-0094-task-003-feed-hit-summary.md) adds the three
+- Task 003 (`docs/tasks/adr-0094-task-003-feed-hit-summary.md`, deleted in commit 8f49c08) adds the three
   fields to a feed hit.
