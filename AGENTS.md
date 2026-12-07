@@ -49,6 +49,10 @@ release, except the work in the next list.
   `GET /v1/search?type=publisher` take `role` and `not_role`, for the
   orchestrator request of 2026-12-05. Only the node changes. Only the
   candidate `v0.26.0-rc.5` holds it.
+- [ADR 0125](docs/adr/0125-a-live-item-keeps-each-live-value.md) keeps each
+  `podcast:liveValue` of a live item as `live_values`, for the orchestrator
+  request of 2026-12-07 (Studio ADR 0323 item 3). The parser and the node
+  change. No candidate holds it.
 
 ### Open Checks
 

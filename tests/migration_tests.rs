@@ -1039,8 +1039,8 @@ fn open_db_runs_feed_url_observations_migration_at_the_adr_0046_watermark() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 70,
-        "the runner records version 70 after migration 0076"
+        recorded_version, 71,
+        "the runner records version 71 after migration 0077"
     );
 }
 
@@ -1158,8 +1158,8 @@ fn open_db_runs_feed_release_artist_source_migration_at_the_adr_0046_watermark()
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 70,
-        "the runner records version 70 after migration 0076"
+        recorded_version, 71,
+        "the runner records version 71 after migration 0077"
     );
 }
 
@@ -1214,8 +1214,8 @@ fn open_db_runs_source_gone_answers_migration_at_position_39() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 70,
-        "the runner records version 70 after migration 0076"
+        recorded_version, 71,
+        "the runner records version 71 after migration 0077"
     );
 }
 
@@ -1278,8 +1278,8 @@ fn open_db_runs_drop_proof_tables_migration_at_position_40() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 70,
-        "the runner records version 70 after migration 0076"
+        recorded_version, 71,
+        "the runner records version 71 after migration 0077"
     );
 
     let trigger_sql: String = conn
@@ -1655,5 +1655,36 @@ fn migration_0071_adds_the_source_answer_kind_and_0072_runs_after_it() {
             row.get(0)
         })
         .expect("read migration version");
-    assert_eq!(version, 70);
+    assert_eq!(version, 71);
+}
+
+#[test]
+fn adr0125_migration_fills_live_values() {
+    let conn = rusqlite::Connection::open_in_memory().expect("open database");
+    conn.execute_batch("CREATE TABLE live_events (live_value_uri TEXT, live_value_protocol TEXT);
+        INSERT INTO live_events VALUES ('relay-one', 'socket.io'), ('', NULL), (NULL, NULL), ('relay-two', NULL);")
+        .expect("create old rows");
+    conn.execute_batch(include_str!("../migrations/0077_live_event_values.sql"))
+        .expect("ADR 0125: migrate the old rows");
+    let lists: Vec<String> = conn
+        .prepare("SELECT live_values FROM live_events ORDER BY rowid")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let lists: Vec<serde_json::Value> = lists
+        .iter()
+        .map(|list| serde_json::from_str(list).unwrap())
+        .collect();
+    assert_eq!(
+        lists,
+        vec![
+            serde_json::json!([{"uri": "relay-one", "protocol": "socket.io"}]),
+            serde_json::json!([]),
+            serde_json::json!([]),
+            serde_json::json!([{"uri": "relay-two", "protocol": null}]),
+        ],
+        "ADR 0125: fill only rows with a non-empty URI"
+    );
 }

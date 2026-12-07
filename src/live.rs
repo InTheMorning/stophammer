@@ -11,7 +11,63 @@ use std::collections::HashSet;
 use std::sync::OnceLock;
 
 use crate::ingest::IngestLiveItemData;
-use crate::model::LiveEvent;
+use crate::model::{LiveEvent, LiveValue};
+
+/// The maximum live value count of an item (ADR 0125 section 2)
+pub const MAX_LIVE_VALUES: usize = 8;
+
+/// Keeps at most eight values and warns for the others (ADR 0125 section 2)
+#[must_use]
+pub fn select_live_values(item: &IngestLiveItemData) -> (Vec<LiveValue>, Option<String>) {
+    let values = if item.live_values.is_empty() {
+        item.live_value_uri
+            .as_ref()
+            .filter(|uri| !uri.is_empty())
+            .map(|uri| LiveValue {
+                uri: uri.clone(),
+                protocol: item.live_value_protocol.clone(),
+            })
+            .into_iter()
+            .collect()
+    } else {
+        item.live_values
+            .iter()
+            .take(MAX_LIVE_VALUES)
+            .map(|value| LiveValue {
+                uri: value.uri.clone(),
+                protocol: value.protocol.clone(),
+            })
+            .collect()
+    };
+    let warning = (item.live_values.len() > MAX_LIVE_VALUES).then(|| {
+        format!(
+            "live item {}: kept the first {MAX_LIVE_VALUES} live values (ADR 0125 section 2)",
+            item.live_item_guid
+        )
+    });
+    (values, warning)
+}
+
+/// Fills the list of an older signed event (ADR 0125 section 3)
+pub fn fill_legacy_live_values(event: &mut LiveEvent) {
+    if event.live_values.is_empty()
+        && let Some(uri) = event.live_value_uri.as_ref().filter(|uri| !uri.is_empty())
+    {
+        event.live_values.push(LiveValue {
+            uri: uri.clone(),
+            protocol: event.live_value_protocol.clone(),
+        });
+    }
+}
+
+/// Tests each value for a confirming relay (ADR 0125 section 6)
+#[must_use]
+pub fn row_has_confirming_relay(event: &LiveEvent, hosts: &[String]) -> bool {
+    event
+        .live_values
+        .iter()
+        .any(|value| is_confirming_relay(Some(&value.uri), hosts))
+}
 
 /// ADR 0064 section 4: a feed keeps at most this many `pending` and `live`
 /// rows. The ingest keeps the first ones in RSS order.
@@ -25,13 +81,14 @@ pub const MAX_ENDED_LIVE_ROWS: usize = 10;
 /// and an `end_at` at most this many seconds apart.
 pub const MAX_UNRELAYED_LIVE_SECS: i64 = 6 * 3600;
 
-/// `true` when `item` names a relay link: `live_value_uri` is present and
-/// not empty.
+/// Tests the list, then the legacy URI, for a relay link (ADR 0125 section 6)
 #[must_use]
 pub fn has_relay_link(item: &IngestLiveItemData) -> bool {
-    item.live_value_uri
-        .as_deref()
-        .is_some_and(|uri| !uri.is_empty())
+    !item.live_values.is_empty()
+        || item
+            .live_value_uri
+            .as_deref()
+            .is_some_and(|uri| !uri.is_empty())
 }
 
 /// `true` when the ADR 0064 section 4 ban applies to `item`.
@@ -313,6 +370,7 @@ mod tests {
             author_name: None,
             live_value_uri: live_value_uri.map(str::to_string),
             live_value_protocol: None,
+            live_values: Vec::new(),
             remote_items: Vec::new(),
             persons: Vec::new(),
             entity_ids: Vec::new(),
@@ -595,6 +653,7 @@ mod tests {
             updated_at: 0,
             live_value_uri: None,
             live_value_protocol: None,
+            live_values: Vec::new(),
         }
     }
 

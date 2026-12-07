@@ -24,6 +24,9 @@ Supersedes [ADR 0021](archive/0021-live-events.md).
 - Changed by: [ADR 0120](0120-a-live-item-row-gives-its-stream.md), on
   2026-12-02: each row of §6 also gives `enclosure_url`, `enclosure_type`
   and `alternate_enclosures`.
+- Changed by: [ADR 0125](0125-a-live-item-keeps-each-live-value.md), on
+  2026-12-07: §3 and §6 keep and give each `podcast:liveValue` of a live
+  item as `live_values`, and a confirming relay can come from each value.
 
 ## Date
 2026-09-26

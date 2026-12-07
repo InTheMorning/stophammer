@@ -334,6 +334,7 @@
       "live_item_guid",
       "live_value_protocol",
       "live_value_uri",
+      "live_values",
       "scheduled_end",
       "scheduled_start",
       "status",
@@ -354,10 +355,17 @@
       "live_item_guid",
       "live_value_protocol",
       "live_value_uri",
+      "live_values",
       "scheduled_end",
       "scheduled_start",
       "status",
       "title"
+    ]
+  },
+  "LiveValueResponse": {
+    "properties": [
+      "protocol",
+      "uri"
     ]
   },
   "LocalVtsResponse": {

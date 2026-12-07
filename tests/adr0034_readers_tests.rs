@@ -235,6 +235,7 @@ async fn live_frame_reaches_its_feed_guid_channel() {
         updated_at: 0,
         live_value_uri: None,
         live_value_protocol: None,
+        live_values: Vec::new(),
     };
 
     let snapshot_ev = sample_event(

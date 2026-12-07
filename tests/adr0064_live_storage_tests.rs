@@ -414,6 +414,7 @@ async fn apply_stores_relay_fields_or_none() {
             updated_at: now,
             live_value_uri: Some("https://relay.example/event?event_id=new".into()),
             live_value_protocol: Some("socket.io".into()),
+            live_values: Vec::new(),
         }],
     };
     let payload_json = serde_json::to_string(&with_relay).expect("serialize payload");

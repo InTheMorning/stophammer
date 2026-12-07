@@ -1154,6 +1154,10 @@ about a publisher feed follows it:
         "scheduled_end": 1710298800,
         "live_value_uri": "https://relay.example.com/events/abc",
         "live_value_protocol": "socket.io",
+        "live_values": [
+          {"uri": "https://relay.example.com/events/abc", "protocol": "socket.io"},
+          {"uri": "https://relay.example.com/musicindex/abc", "protocol": "musicindex"}
+        ],
         "confirming_relay": true,
         "in_now_view": true,
         "in_upcoming_view": false,
@@ -1270,10 +1274,14 @@ is null when the live item has no enclosure, or when the URL is not an
 a URL. `alternate_enclosures` is empty when the live item gives none. ADR
 0120 owns these fields.
 
-`confirming_relay` is `true` when `live_value_uri` is an `https` URL on a
-host of `CONFIRMING_RELAY_HOSTS`. A `live_value_uri` with no scheme is a bare
-identifier, and the read gives it with no change. A `live_value_uri` with a
-scheme goes through the same web URL rule as `content_link`. ADR 0064
+`live_values` gives at most 8 values in feed sequence (ADR 0125).
+The client selects the protocol. Each `uri` uses the read rule of
+`live_value_uri`. The read removes an entry when the rule removes its `uri`.
+
+`confirming_relay` is `true` when a stored value names an `https` URL on a
+host of `CONFIRMING_RELAY_HOSTS` (ADR 0125 section 6).
+A `live_value_uri` with no scheme is a bare identifier, and the read gives
+it with no change. A `live_value_uri` with a scheme goes through the same web URL rule as `content_link`. ADR 0064
 section 6 owns this field.
 
 `in_now_view` is `true` when the `now` view of `GET /v1/live-items` gives
@@ -2144,6 +2152,10 @@ Gives the live-event rows of every public feed. Each row also names its
       "scheduled_end": 1710298800,
       "live_value_uri": "https://relay.example.com/events/abc",
       "live_value_protocol": "socket.io",
+      "live_values": [
+        {"uri": "https://relay.example.com/events/abc", "protocol": "socket.io"},
+        {"uri": "https://relay.example.com/musicindex/abc", "protocol": "musicindex"}
+      ],
       "confirming_relay": true,
       "in_now_view": true,
       "in_upcoming_view": false,
@@ -2171,10 +2183,14 @@ names. Each is null when the node holds no such feed. `feed_image_url` is also
 null when the image is not an `http` or `https` URL. The `title` of the row
 stays the title of the live item. ADR 0059 section 6 owns these fields.
 
-`confirming_relay` is `true` when `live_value_uri` names an `https` URL on a
-host of `CONFIRMING_RELAY_HOSTS` (ADR 0064 section 3). `in_now_view` and `in_upcoming_view` are `true` when the
-view of the same name gives this row at the time of the read. `status` stays
-the value the feed gives. `link` is the RSS `<link>` of the live item, with
+`live_values` gives at most 8 values in feed sequence (ADR 0125).
+The client selects the protocol. Each `uri` uses the read rule of
+`live_value_uri`. The read removes an entry when the rule removes its `uri`.
+
+`confirming_relay` is `true` when a stored value names an `https` URL on a
+host of `CONFIRMING_RELAY_HOSTS` (ADR 0125 section 6).
+`in_now_view` and `in_upcoming_view` are `true` when the view of the same
+name gives this row at the time of the read. `status` stays the value the feed gives. `link` is the RSS `<link>` of the live item, with
 `link_scheme_added` set by the same rule as the single-feed read.
 `enclosure_url`, `enclosure_type` and `alternate_enclosures` give the stream
 of the live item by the same rule as the single-feed read (ADR 0120).

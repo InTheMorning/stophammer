@@ -587,6 +587,10 @@ fn spec_value(mode: DocMode) -> Value {
                                 "scheduled_end": 1710298800,
                                 "live_value_uri": "https://relay.example.com/events/abc",
                                 "live_value_protocol": "socket.io",
+                                "live_values": [
+                                    {"uri": "https://relay.example.com/events/abc", "protocol": "socket.io"},
+                                    {"uri": "https://relay.example.com/musicindex/abc", "protocol": "musicindex"}
+                                ],
                                 "confirming_relay": true
                             }
                         ]))

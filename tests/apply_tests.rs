@@ -784,6 +784,7 @@ fn apply_live_events_replaced() {
             updated_at: now,
             live_value_uri: None,
             live_value_protocol: None,
+            live_values: Vec::new(),
         }],
     };
     let payload_json = serde_json::to_string(&payload_inner).expect("serialize payload");

@@ -260,6 +260,7 @@ CREATE TABLE IF NOT EXISTS live_events (
     updated_at      INTEGER NOT NULL,
     live_value_uri      TEXT,
     live_value_protocol TEXT,
+    live_values TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY (feed_guid, live_item_guid)
 ) STRICT;
 

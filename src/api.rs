@@ -4082,18 +4082,23 @@ async fn handle_ingest_feed(
         // the ban above.
         let live_events: Vec<model::LiveEvent> = live_items
             .iter()
-            .map(|item| model::LiveEvent {
-                live_item_guid: item.live_item_guid.clone(),
-                feed_guid: feed_data.feed_guid.clone(),
-                title: item.title.clone(),
-                content_link: item.content_link.clone(),
-                status: item.status.clone(),
-                scheduled_start: item.start_at,
-                scheduled_end: item.end_at,
-                created_at: now,
-                updated_at: now,
-                live_value_uri: item.live_value_uri.clone(),
-                live_value_protocol: item.live_value_protocol.clone(),
+            .map(|item| {
+                let (live_values, warning) = live::select_live_values(item);
+                warnings.extend(warning);
+                model::LiveEvent {
+                    live_item_guid: item.live_item_guid.clone(),
+                    feed_guid: feed_data.feed_guid.clone(),
+                    title: item.title.clone(),
+                    content_link: item.content_link.clone(),
+                    status: item.status.clone(),
+                    scheduled_start: item.start_at,
+                    scheduled_end: item.end_at,
+                    created_at: now,
+                    updated_at: now,
+                    live_value_uri: live_values.first().map(|value| value.uri.clone()),
+                    live_value_protocol: live_values.first().and_then(|value| value.protocol.clone()),
+                    live_values,
+                }
             })
             .collect();
         let live_events_for_sse = live_events.clone();

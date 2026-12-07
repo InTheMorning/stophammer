@@ -473,6 +473,13 @@ pub struct TrackRemoteItemRaw {
     pub source: String,
 }
 
+/// One stored live value (ADR 0125 section 3)
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LiveValue {
+    pub uri: String,
+    pub protocol: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiveEvent {
     pub live_item_guid: String,
@@ -492,6 +499,9 @@ pub struct LiveEvent {
     /// An event signed before this field existed decodes with `None` here.
     #[serde(default)]
     pub live_value_protocol: Option<String>,
+    /// Each kept live value, in feed sequence (ADR 0125 section 3).
+    #[serde(default)]
+    pub live_values: Vec<LiveValue>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

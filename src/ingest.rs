@@ -220,6 +220,13 @@ pub struct IngestRemoteFeedRef {
     pub publisher_reference: bool,
 }
 
+/// One live value from the crawler (ADR 0125 section 2)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IngestLiveValue {
+    pub uri: String,
+    pub protocol: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct IngestLiveItemData {
     pub live_item_guid: String,
@@ -252,6 +259,9 @@ pub struct IngestLiveItemData {
     /// payload still decodes.
     #[serde(default)]
     pub live_value_protocol: Option<String>,
+    /// Each live value in feed sequence (ADR 0125 section 2).
+    #[serde(default)]
+    pub live_values: Vec<IngestLiveValue>,
     /// Per-track remote item references (e.g. publisher).
     #[serde(default)]
     pub remote_items: Vec<IngestRemoteFeedRef>,

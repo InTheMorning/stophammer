@@ -174,7 +174,11 @@ fn apply_single_event_inner(
             }
         }
         event::EventPayload::LiveEventsReplaced(p) => {
-            db::replace_live_events_for_feed(conn, &p.feed_guid, &p.live_events)?;
+            let mut live_events = p.live_events.clone();
+            for live_event in &mut live_events {
+                crate::live::fill_legacy_live_values(live_event);
+            }
+            db::replace_live_events_for_feed(conn, &p.feed_guid, &live_events)?;
         }
         event::EventPayload::SourceContributorClaimsReplaced(p) => {
             db::replace_source_contributor_claims_for_feed(conn, &p.feed_guid, &p.claims)?;

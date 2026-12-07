@@ -936,6 +936,13 @@ fn playlist_publishers_for_feed(
     Ok((confirmed, unconfirmed))
 }
 
+/// One readable live value (ADR 0125 section 4)
+#[derive(Debug, Clone, Serialize, ToSchema)]
+struct LiveValueResponse {
+    uri: String,
+    protocol: Option<String>,
+}
+
 /// One row of `FeedResponse.live_items` (ADR 0064 section 6).
 #[derive(Debug, Clone, Serialize, ToSchema)]
 #[expect(
@@ -954,8 +961,9 @@ struct LiveItemResponse {
     /// identifier, with no scheme, is given as it is.
     live_value_uri: Option<String>,
     live_value_protocol: Option<String>,
-    /// `true` when `live_value_uri` names a relay on a host of
-    /// `CONFIRMING_RELAY_HOSTS` (ADR 0064 section 3).
+    /// Kept values in feed sequence (ADR 0125 section 4). The client selects the protocol.
+    live_values: Vec<LiveValueResponse>,
+    /// `true` when a stored value names a confirming relay (ADR 0125 section 6).
     confirming_relay: bool,
     /// `true` when the `now` view gives this row at the time of the read
     /// (ADR 0064 section 6). Computed with `live::in_now_view`.
@@ -2802,7 +2810,7 @@ fn live_item_response(
     link: Option<&str>,
     enclosures: &[SourceItemEnclosure],
 ) -> LiveItemResponse {
-    let confirming_relay = live::is_confirming_relay(event.live_value_uri.as_deref(), hosts);
+    let confirming_relay = live::row_has_confirming_relay(event, hosts);
     let (link, link_scheme_added) = match link {
         Some(raw) => web_link_for_read(raw),
         None => (None, false),
@@ -2819,6 +2827,16 @@ fn live_item_response(
         scheduled_end: event.scheduled_end,
         live_value_uri: live_value_uri_response(event.live_value_uri.as_deref()),
         live_value_protocol: event.live_value_protocol.clone(),
+        live_values: event
+            .live_values
+            .iter()
+            .filter_map(|value| {
+                live_value_uri_response(Some(&value.uri)).map(|uri| LiveValueResponse {
+                    uri,
+                    protocol: value.protocol.clone(),
+                })
+            })
+            .collect(),
         confirming_relay,
         in_now_view: live::in_now_view(event, now, confirming_relay),
         in_upcoming_view: live::in_upcoming_view(event, now),
@@ -5068,7 +5086,7 @@ fn live_event_matches(
 ) -> bool {
     match filters.view {
         LiveItemView::Now => {
-            let confirming = live::is_confirming_relay(event.live_value_uri.as_deref(), hosts);
+            let confirming = live::row_has_confirming_relay(event, hosts);
             live::in_now_view(event, now, confirming)
         }
         LiveItemView::Upcoming => live::in_upcoming_view(event, now),
@@ -5106,6 +5124,8 @@ pub struct LiveItemListResponse {
     scheduled_end: Option<i64>,
     live_value_uri: Option<String>,
     live_value_protocol: Option<String>,
+    /// Kept values in feed sequence (ADR 0125 section 4). The client selects the protocol.
+    live_values: Vec<LiveValueResponse>,
     confirming_relay: bool,
     /// `true` when the `now` view gives this row at the time of the read
     /// (ADR 0064 section 6). Computed with `live::in_now_view`.
@@ -5166,6 +5186,7 @@ fn live_item_list_response(
         scheduled_end: row.scheduled_end,
         live_value_uri: row.live_value_uri,
         live_value_protocol: row.live_value_protocol,
+        live_values: row.live_values,
         confirming_relay: row.confirming_relay,
         in_now_view: row.in_now_view,
         in_upcoming_view: row.in_upcoming_view,
@@ -9082,6 +9103,7 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<FeedUrlMatch>(&mut schemas);
     register_schema::<FeedUrlMatchKind>(&mut schemas);
     register_schema::<LiveItemResponse>(&mut schemas);
+    register_schema::<LiveValueResponse>(&mut schemas);
     register_schema::<LiveItemListResponse>(&mut schemas);
     register_schema::<LiveItemAlternateEnclosureResponse>(&mut schemas);
     register_schema::<ArtistNameRow>(&mut schemas);

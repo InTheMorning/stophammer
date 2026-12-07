@@ -314,6 +314,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0075_vts_remote_item_index.sql"),
     // Migration 76 indexes the recent feed order and the remote feed URL.
     include_str!("../migrations/0076_recent_feed_and_remote_url_indexes.sql"),
+    // Migration 77 keeps each live value of a live item (ADR 0125 section 3).
+    include_str!("../migrations/0077_live_event_values.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -2410,7 +2412,7 @@ pub fn get_live_events_for_feed(
 ) -> Result<Vec<LiveEvent>, DbError> {
     let mut stmt = conn.prepare(
         "SELECT live_item_guid, feed_guid, title, content_link, status, scheduled_start, \
-         scheduled_end, created_at, updated_at, live_value_uri, live_value_protocol \
+         scheduled_end, created_at, updated_at, live_value_uri, live_value_protocol, live_values \
          FROM live_events WHERE feed_guid = ?1 ORDER BY COALESCE(scheduled_start, created_at), live_item_guid",
     )?;
 
@@ -2427,6 +2429,7 @@ pub fn get_live_events_for_feed(
             updated_at: row.get(8)?,
             live_value_uri: row.get(9)?,
             live_value_protocol: row.get(10)?,
+            live_values: live_values_column(row, 11)?,
         })
     })?;
 
@@ -2462,7 +2465,7 @@ pub fn get_live_events_after_cursor(
         let mut stmt = conn.prepare(&format!(
             "SELECT le.live_item_guid, le.feed_guid, le.title, le.content_link, le.status, \
              le.scheduled_start, le.scheduled_end, le.created_at, le.updated_at, \
-             le.live_value_uri, le.live_value_protocol \
+             le.live_value_uri, le.live_value_protocol, le.live_values \
              FROM live_events le JOIN feeds f ON f.feed_guid = le.feed_guid \
              WHERE (le.feed_guid, le.live_item_guid) > (?1, ?2) AND {in_group} \
              ORDER BY le.feed_guid, le.live_item_guid"
@@ -2480,6 +2483,7 @@ pub fn get_live_events_after_cursor(
                 updated_at: row.get(8)?,
                 live_value_uri: row.get(9)?,
                 live_value_protocol: row.get(10)?,
+                live_values: live_values_column(row, 11)?,
             })
         })?;
         for row in rows {
@@ -2490,7 +2494,7 @@ pub fn get_live_events_after_cursor(
         let mut stmt = conn.prepare(&format!(
             "SELECT le.live_item_guid, le.feed_guid, le.title, le.content_link, le.status, \
              le.scheduled_start, le.scheduled_end, le.created_at, le.updated_at, \
-             le.live_value_uri, le.live_value_protocol \
+             le.live_value_uri, le.live_value_protocol, le.live_values \
              FROM live_events le JOIN feeds f ON f.feed_guid = le.feed_guid \
              WHERE {in_group} \
              ORDER BY le.feed_guid, le.live_item_guid"
@@ -2508,6 +2512,7 @@ pub fn get_live_events_after_cursor(
                 updated_at: row.get(8)?,
                 live_value_uri: row.get(9)?,
                 live_value_protocol: row.get(10)?,
+                live_values: live_values_column(row, 11)?,
             })
         })?;
         for row in rows {
@@ -2637,6 +2642,47 @@ pub fn dedupe_source_item_enclosures(
     deduped
 }
 
+/// Decodes the `live_values` JSON column of a `live_events` row (ADR 0125
+/// section 3). A text that does not decode is a conversion error.
+fn live_values_column(
+    row: &rusqlite::Row<'_>,
+    index: usize,
+) -> rusqlite::Result<Vec<crate::model::LiveValue>> {
+    let text: String = row.get(index)?;
+    serde_json::from_str(&text).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(
+            index,
+            rusqlite::types::Type::Text,
+            Box::new(error),
+        )
+    })
+}
+
+/// Inserts one `live_events` row with its list of live values (ADR 0125
+/// section 3).
+fn insert_live_event(conn: &Connection, live_event: &LiveEvent) -> Result<(), DbError> {
+    conn.execute(
+        "INSERT INTO live_events \
+         (live_item_guid, feed_guid, title, content_link, status, scheduled_start, scheduled_end, created_at, updated_at, live_value_uri, live_value_protocol, live_values) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+        params![
+            &live_event.live_item_guid,
+            &live_event.feed_guid,
+            &live_event.title,
+            &live_event.content_link,
+            &live_event.status,
+            live_event.scheduled_start,
+            live_event.scheduled_end,
+            live_event.created_at,
+            live_event.updated_at,
+            &live_event.live_value_uri,
+            &live_event.live_value_protocol,
+            serde_json::to_string(&live_event.live_values)?,
+        ],
+    )?;
+    Ok(())
+}
+
 pub fn replace_live_events_for_feed(
     conn: &Connection,
     feed_guid: &str,
@@ -2647,24 +2693,7 @@ pub fn replace_live_events_for_feed(
         params![feed_guid],
     )?;
     for live_event in dedupe_live_events(live_events) {
-        conn.execute(
-            "INSERT INTO live_events \
-             (live_item_guid, feed_guid, title, content_link, status, scheduled_start, scheduled_end, created_at, updated_at, live_value_uri, live_value_protocol) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            params![
-                &live_event.live_item_guid,
-                &live_event.feed_guid,
-                &live_event.title,
-                &live_event.content_link,
-                &live_event.status,
-                live_event.scheduled_start,
-                live_event.scheduled_end,
-                live_event.created_at,
-                live_event.updated_at,
-                &live_event.live_value_uri,
-                &live_event.live_value_protocol,
-            ],
-        )?;
+        insert_live_event(conn, &live_event)?;
     }
     Ok(())
 }
@@ -4118,6 +4147,7 @@ fn live_events_changed(existing: &[LiveEvent], new: &[LiveEvent]) -> bool {
                 || a.scheduled_end != b.scheduled_end
                 || a.live_value_uri != b.live_value_uri
                 || a.live_value_protocol != b.live_value_protocol
+                || a.live_values != b.live_values
         })
 }
 
@@ -7576,24 +7606,7 @@ pub fn ingest_transaction(
         params![feed.feed_guid],
     )?;
     for live_event in dedupe_live_events(&live_events) {
-        tx.execute(
-            "INSERT INTO live_events \
-             (live_item_guid, feed_guid, title, content_link, status, scheduled_start, scheduled_end, created_at, updated_at, live_value_uri, live_value_protocol) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            params![
-                &live_event.live_item_guid,
-                &live_event.feed_guid,
-                &live_event.title,
-                &live_event.content_link,
-                &live_event.status,
-                live_event.scheduled_start,
-                live_event.scheduled_end,
-                live_event.created_at,
-                live_event.updated_at,
-                &live_event.live_value_uri,
-                &live_event.live_value_protocol,
-            ],
-        )?;
+        insert_live_event(&tx, &live_event)?;
     }
 
     // 3e. Replace staged source contributor claims for this feed
