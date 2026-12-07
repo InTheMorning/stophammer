@@ -478,7 +478,8 @@ The community node:
 
 ### Startup Sequence (Community)
 
-1. Fetch primary's pubkey from `GET {PRIMARY_URL}/node/info` (retries 10x with 2s delay)
+1. If `PRIMARY_PUBKEY` is not set, fetch the public key of the primary from
+   `GET {PRIMARY_URL}/node/info` (at most 10 attempts, at intervals of 2 seconds)
 2. Register push URL with the primary via `POST {PRIMARY_URL}/sync/register`
    and sign the registration payload with the community node key. The primary
    requires the submitted URL to end with `/sync/push`, checks that `signed_at`
@@ -997,8 +998,8 @@ Community nodes require `PRIMARY_URL` and `NODE_ADDRESS`. Set both:
 
 ```bash
 NODE_MODE=community \
-PRIMARY_URL=http://primary:8008 \
-NODE_ADDRESS=http://this-node:8008 \
+PRIMARY_URL=https://primary.example.org \
+NODE_ADDRESS=https://this-node.example.org \
 ./stophammer
 ```
 

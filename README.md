@@ -34,7 +34,7 @@ The public v1 model is source-first:
 
 Publisher handling is intentionally strict:
 
-- `publisher` means publisher by default, with no host exception (ADR 0049)
+- `publisher` means publisher by default, with no host exception (archived ADR 0049 §5, which tests enforce)
 - `publisher_text` is the trimmed `itunes:owner` name
 - `publisher_feed_title` is the separate derived title of a named publisher feed
 - track rows inherit that same publisher truth in `tracks.publisher`
