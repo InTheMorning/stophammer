@@ -224,5 +224,4 @@ Read next depending on what you need:
 - schema and source-first tables: [schema-reference.md](schema-reference.md)
 - verifier chain behavior: [verifier-guide.md](verifier-guide.md)
 - architecture history: [docs/adr](adr)
-- wiki-style navigation: [wiki/Home.md](wiki/Home.md)
 - manpages: [man](../man)

@@ -628,7 +628,8 @@ Additional findings come from code inspection, not the four probes:
 An existing HTTP race test permits either `200` or `409`, depending on timing.
 It complements the database-level test but does not deterministically establish
 each interleaving. New tests must control the pause before completion and
-cover expiry and authority changes. See [proof tests](../../tests/proof_tests.rs).
+cover expiry and authority changes. See the proof tests in
+`tests/proof_tests.rs`. ADR 0056 removed the proof flow and that file.
 
 A redirect to another held record needs explicit collision handling across
 ingest, proof, and relocation. The inspected code does not establish that every
