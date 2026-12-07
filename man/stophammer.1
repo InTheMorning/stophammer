@@ -1,73 +1,163 @@
-.TH STOPHAMMER 1 "2026-03-18" "stophammer" "User Commands"
+.TH STOPHAMMER 1 "2026-12-06" "stophammer" "User Commands"
 .SH NAME
 stophammer \- quality-gated V4V music index node
 .SH SYNOPSIS
 .B stophammer
+.RB [ \-\-version ]
 .SH DESCRIPTION
 .B stophammer
-starts either a primary node or a community node depending on the
-.B NODE_MODE
-environment variable.
-
-The binary is environment-driven. It does not currently take command-line
-flags for normal operation.
+starts a primary node or a community node.
+.B \-\-version
+prints the version, revision and assembly time, then exits.
 .SH MODES
 .TP
 .B primary
-Accepts crawler ingest, runs the verifier chain, stores accepted data, signs
-events, and serves the full API.
+Accepts crawler ingest, runs verifiers, signs events and serves the API.
 .TP
 .B community
-Registers with a primary, receives or polls signed events, verifies them, and
-serves a read-only API.
-.SH IMPORTANT ENVIRONMENT
+Receives or polls signed events, verifies them and serves a read-only API.
+.SH ENVIRONMENT
+Each entry states the node mode, effect and default.
+For instructions, see
+.IR docs/operations.md .
+.SS Core
 .TP
 .B NODE_MODE
-Either
-.B primary
-or
+Primary and community modes. Selects community when set to
 .BR community .
-Defaults to
-.BR primary .
+The node uses primary for other values.
+Default: primary.
 .TP
 .B DB_PATH
-SQLite database path. Defaults to
-.BR ./stophammer.db .
+Primary and community modes. SQLite database path. Default: ./stophammer.db.
 .TP
 .B KEY_PATH
-Ed25519 signing key path. Defaults to
-.BR ./signing.key .
+Primary and community modes. Ed25519 signing key path. Default: signing.key.
+The node creates a key if the file is missing.
 .TP
 .B BIND
-Bind address. Defaults to
-.BR 0.0.0.0:8008 .
+Primary and community modes. Socket address for the server. Default: 0.0.0.0:8008.
+.TP
+.B RUST_LOG
+Primary and community modes. Tracing filter. Default: stophammer=info.
+.TP
+.B CONFIRMING_RELAY_HOSTS
+Primary and community modes. Comma-separated HTTPS host names for confirming live value relays.
+Default: empty.
+.SS Security and tokens
 .TP
 .B CRAWL_TOKEN
-Required on primary nodes.
-.TP
-.B SYNC_TOKEN
-Required for sync endpoints and community replication.
+Primary only. Crawler authentication secret. No default. A nonblank value is required.
 .TP
 .B ADMIN_TOKEN
-Optional token for admin endpoints.
+Primary and community modes. Token for admin endpoints. Default: empty, which disables them.
 .TP
-.B BLOCKED_FEED_GUIDS
-Optional comma-separated exact feed GUID blocklist for the
-.B feed_blocklist
-verifier.
+.B SYNC_TOKEN
+Primary and community modes. Token for sync endpoints and community sync requests.
+Default: unset. Protected sync endpoints reject requests without a configured token.
 .TP
-.B BLOCKED_FEED_URLS
-Optional comma-separated exact feed URL blocklist for the
-.B feed_blocklist
-verifier.
+.B CORS_ALLOW_ORIGIN
+Primary and community modes. Allowed CORS origin. Default: any origin.
+.SS Community replication
 .TP
 .B PRIMARY_URL
-Required in community mode.
+Community only. Base URL of the primary. No default. The node requires it at startup.
 .TP
 .B NODE_ADDRESS
-Required in community mode. Public URL of the node, ending conceptually in the
-community push endpoint at
-.BR /sync/push .
+Community only. Public base URL of this node. No default. The node requires it at startup.
+.TP
+.B PRIMARY_PUBKEY
+Community only. Hex-encoded Ed25519 public key of the primary.
+Default: the node finds it from the primary at startup.
+.TP
+.B ALLOW_INSECURE_PUBKEY_DISCOVERY
+Community only. Set to true or 1 to let the node find the public key over HTTP.
+Default: false. Use this value only for local development.
+.TP
+.B POLL_INTERVAL_SECS
+Community only. Seconds between fallback poll iterations. Default: 300.
+.TP
+.B PUSH_TIMEOUT_SECS
+Community only. Seconds of push silence before fallback polling. Default: 90.
+.SS TLS
+.TP
+.B TLS_DOMAIN
+Primary and community modes. Domain or IP address for the ACME certificate.
+Default: unset, which selects plain HTTP.
+.TP
+.B TLS_ACME_EMAIL
+Primary and community modes. ACME account contact email. No default. The node requires it when TLS_DOMAIN is set.
+.TP
+.B TLS_CERT_PATH
+Primary and community modes. Certificate chain path. Default: ./tls/cert.pem.
+.TP
+.B TLS_KEY_PATH
+Primary and community modes. Certificate private key path. Default: ./tls/key.pem.
+.TP
+.B TLS_ACME_ACCOUNT_PATH
+Primary and community modes. ACME account credentials path. Default: ./tls/acme-account.json.
+.TP
+.B TLS_ACME_STAGING
+Primary and community modes. Set to true to use the Let's Encrypt staging directory. Default: false.
+.TP
+.B TLS_ACME_DIRECTORY_URL
+Primary and community modes. Custom ACME directory URL. Default: unset.
+A nonempty value overrides TLS_ACME_STAGING.
+.SS Rate limit and proxy
+.TP
+.B RATE_LIMIT_RPS
+Primary and community modes. Rate limit per IP in requests per second. Default: 50.
+.TP
+.B RATE_LIMIT_BURST
+Primary and community modes. Maximum request burst per IP. Default: 100.
+.TP
+.B TRUST_PROXY
+Primary and community modes. Set to true or 1 to use X-Real-IP for rate limits.
+Default: false. Use only behind a trusted proxy.
+.SS Verifiers and medium groups
+.TP
+.B VERIFIER_CHAIN
+Primary only. Comma-separated music verifier names in run sequence.
+Default: content_hash,medium_music,feed_guid,v4v_payment,enclosure_type.
+The crawl token check runs separately.
+.TP
+.B NODE_MEDIUMS
+Primary only. Comma-separated held groups: music and podcast. Default: music.
+A community node rejects this variable and reads the groups from its primary.
+.TP
+.B MEDIUM_ADMISSION_<GROUP>
+Primary only. Admission rule for a held group: open or list. Default: open.
+Use an uppercase group name, as in MEDIUM_ADMISSION_PODCAST.
+.TP
+.B VERIFIER_CHAIN_<GROUP>
+Primary only. Verifier names for a held group other than music.
+The podcast default is content_hash,feed_guid,podcast_support,music_podcast,enclosure_type.
+Use VERIFIER_CHAIN for music.
+.TP
+.B VERIFIER_CHAIN_PUBLISHER
+Primary only. Verifier names for publisher feeds. Default: feed_guid.
+.TP
+.B MUSIC_PODCAST_ALLOW_GUIDS
+Primary only. Comma-separated podcast GUIDs that admit full feeds. Default: empty.
+.TP
+.B BLOCKED_FEED_GUIDS
+Primary only. Comma-separated GUIDs that seed durable feed blocks at startup.
+Default: empty. Removing a GUID from this variable does not remove its block.
+.TP
+.B BLOCKED_FEED_URLS
+Primary only. Comma-separated URLs that seed durable feed blocks at startup.
+Default: empty. Removing a URL from this variable does not remove its block.
+.SS Feed move return wait
+.TP
+.B MOVE_RETURN_WAIT_SECS
+Primary use. Initial wait in seconds when a feed goes back to a prior URL.
+Default: 60. Zero removes the wait.
+.TP
+.B MOVE_RETURN_WAIT_LIMIT_SECS
+Primary use. Maximum return wait in seconds. Default: 3600.
+.TP
+.B MOVE_RETURN_COUNT_RESET_SECS
+Primary use. Seconds without a return before the return count resets. Default: 86400.
 .SH FILES
 .TP
 .I stophammer.db
@@ -84,35 +174,32 @@ KEY_PATH=./signing.key \\
 CRAWL_TOKEN=change-me \\
 SYNC_TOKEN=change-me \\
 BIND=127.0.0.1:8008 \\
-./target/release/stophammer
+\&./target/release/stophammer
 .fi
 .TP
-Run a local primary with an exact-match feed blocklist:
+Run a local primary with feed blocks:
 .nf
-DB_PATH=./stophammer.db \\
-KEY_PATH=./signing.key \\
 CRAWL_TOKEN=change-me \\
 SYNC_TOKEN=change-me \\
 BLOCKED_FEED_GUIDS=27293ad7-c199-5047-8135-a864fb546492 \\
 BLOCKED_FEED_URLS=https://feeds.podcastindex.org/100retro.xml \\
-VERIFIER_CHAIN=crawl_token,content_hash,feed_blocklist,medium_music,feed_guid,v4v_payment,enclosure_type \\
 BIND=127.0.0.1:8008 \\
-./target/release/stophammer
+\&./target/release/stophammer
 .fi
 .TP
 Run a local community:
 .nf
 NODE_MODE=community \\
-DB_PATH=./stophammer.db \\
-KEY_PATH=./signing.key \\
+DB_PATH=./community.db \\
+KEY_PATH=./community.key \\
 PRIMARY_URL=http://127.0.0.1:8008 \\
 NODE_ADDRESS=http://127.0.0.1:8010 \\
+ALLOW_INSECURE_PUBKEY_DISCOVERY=true \\
 SYNC_TOKEN=change-me \\
 BIND=127.0.0.1:8010 \\
-./target/release/stophammer
+\&./target/release/stophammer
 .fi
 .SH SEE ALSO
-Full operator documentation lives in
 .I docs/operations.md
 and
 .IR docs/API.md .
