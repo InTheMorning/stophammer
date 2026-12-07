@@ -1,171 +1,96 @@
 # User Guide
 
-This guide is the shortest path to understanding what `stophammer` does, who it
-is for, and how to use it without reading the whole repo.
+This guide describes Stophammer and gives links for each task.
 
 ## What Stophammer Is
 
-`stophammer` is a quality-gated V4V music index with a small source-layer
-exception for container feeds.
+Stophammer accepts RSS feeds from crawlers, checks them and stores accepted data in SQLite.
+The primary signs events for accepted changes.
 
-It accepts music RSS feeds from crawlers, verifies that they look like real
-Podcasting 2.0 music feeds, stores the accepted data in SQLite, and republishes
-the accepted mutations as a signed event log.
+- `music` admits feeds with `podcast:medium=music` and a `podcast:value` payment route that passes validation on each item.
+- `podcast` admits audio podcasts by their known songs. `music_podcast` shows all episodes, selected episodes, or refuses the feed. An allow list can accept all episodes of a feed. [ADR 0114](adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) gives the rule.
 
-It is not:
-
-- a general podcast directory
-- a web crawler by itself
-- a Lightning payment sender
-- a generic metadata warehouse for every audio feed on the internet
-
-It is primarily for feeds that declare `podcast:medium=music` and carry usable
-V4V payment routes.
-
-It also preserves `publisher` and `musicL` container feeds as source-layer API
-data. Those container feeds remain visible in the source-first v1 model, but
-they do not produce a separate canonical release/recording layer.
+In the group `podcast`, the `podcast_support` verifier accepts a `podcast:value` block that passes validation or a `podcast:funding` tag.
+Stophammer also keeps `publisher` and `musicL` container feeds.
+`publisher` means publisher by default, with no host exception (archived ADR 0049 §5).
+`publisher_text` is the trimmed `itunes:owner` name.
+`publisher_feed_title` is the derived title of a named publisher feed.
+Track rows inherit the publisher in `tracks.publisher`.
 
 ## Who Should Read What
 
-If you are:
-
-- an app developer: start here, then read [API.md](API.md)
-- a primary/community operator: start here, then read [operations.md](operations.md)
-- a data curator/reviewer: start here, then read [schema-reference.md](schema-reference.md)
-- a verifier maintainer: start here, then read [verifier-guide.md](verifier-guide.md)
+- App developers: read [API.md](API.md).
+- Node operators: read [operations.md](operations.md).
+- Data reviewers: read [schema-reference.md](schema-reference.md).
+- Verifier maintainers: read [verifier-guide.md](verifier-guide.md).
 
 ## The Basic Mental Model
 
-There are three moving parts:
+1. Crawlers find or replay feeds and submit them to a primary node.
+2. The primary checks and stores accepted feeds and signs events.
+3. Community nodes replicate signed events and serve read requests.
 
-1. Crawlers discover or replay feeds and submit them to a primary node.
-2. The primary verifies and stores accepted feeds, then signs resulting events.
-3. Community nodes replicate those signed events and serve the same read API.
-
-There are also two practical layers inside the database:
-
-- source-first feed and track rows used by the public API
-- preserved source evidence such as links, IDs, contributors, remote items,
-  platform claims, enclosure variants, and transcripts
-
-The old canonical release/recording public layer has been retired. Review and
-debugging now happen directly against the source-first rows and preserved
-evidence.
+A node can hold the `music` and `podcast` groups.
+The read path `/v1` gives `music` rows. `/podcast/v1` gives `podcast` rows and only shown episodes.
+Each path gives only rows of its group.
+The database keeps feed and track rows and source data such as links, IDs, contributors and transcripts.
 
 ## Common Roles and Workflows
 
 ### I want to run a primary
 
-Read the primary sections in [README.md](../README.md)
-and [operations.md](operations.md).
+Read [README.md](../README.md) and [operations.md](operations.md).
+Set `NODE_MEDIUMS` to select the groups. The default is `music`.
+Set `MEDIUM_ADMISSION_<GROUP>` to `open` or `list` for each group.
+Each group has a verifier chain and ingest limits. The operations guide gives the settings.
 
-You will need:
+The settings are:
 
-- a persistent `DB_PATH`
-- a persistent `KEY_PATH`
-- `CRAWL_TOKEN`
-- `SYNC_TOKEN`
-- optional `ADMIN_TOKEN`
+- `DB_PATH` and `KEY_PATH` on storage that keeps data after a restart.
+- `CRAWL_TOKEN` and `SYNC_TOKEN`.
+- `ADMIN_TOKEN`, if necessary.
 
-The primary:
-
-- accepts `POST /ingest/feed`
-- signs accepted events
-- fans out sync traffic to community nodes
-- serves the full read API
-
-To keep a known-bad feed out of the index, retire it with
-`DELETE /v1/feeds/{guid}`, or write a block with `POST /v1/blocks`. The node
-checks each block before the verifier chain (ADR 0053 §1). A block stays
-until an operator deletes it. `BLOCKED_FEED_GUIDS` and `BLOCKED_FEED_URLS`
-seed block rows at the start of the primary. Community nodes get each block
-as a signed event and do not run verifiers. The section "A held feed gets a
-counted refusal" in [operations.md](operations.md) tells what happens to a
-feed over time.
+The primary accepts `POST /ingest/feed`, signs events and sends them to community nodes.
+To remove a feed, use `DELETE /v1/feeds/{guid}`.
+To block a feed, use `POST /v1/blocks`.
+The primary checks blocks before the verifier chain (ADR 0053 §1).
+See [operations.md](operations.md) for block settings and counted refusals.
 
 ### I want to run a community replica
 
-Read the community sections in [README.md](../README.md)
-and [operations.md](operations.md).
+Read [README.md](../README.md) and [operations.md](operations.md).
+A community node gets its groups from its primary. Do not set `NODE_MEDIUMS` on a community node.
 
-You will need:
+The settings are:
 
-- `NODE_MODE=community`
-- `PRIMARY_URL`
-- `NODE_ADDRESS`
-- `SYNC_TOKEN`
-- a persistent `DB_PATH`
-- a persistent `KEY_PATH`
+- `NODE_MODE=community`, `PRIMARY_URL`, `NODE_ADDRESS` and `SYNC_TOKEN`.
+- `DB_PATH` and `KEY_PATH` on storage that keeps data after a restart.
 
-Community nodes do not ingest feeds directly. They replicate signed events from
-the primary and serve a read-only version of the API.
+The community node replicates signed events and serves read requests.
 
 ### I want to build a client
 
-Start with [API.md](API.md).
+Read [API.md](API.md). Read `mediums` from `GET /node/info` to find the groups of the node.
+Use `/v1` for `music` and `/podcast/v1` for `podcast`.
 
-The public read surface is source-first:
+`GET /v1/feeds/{guid}?include=remote_items,publisher` gives RSS data for publisher links.
+The `publisher` include gives direction, resolution and reciprocal validation from RSS.
+The API also gives source claims, platform links and contributor data.
 
-- `/v1/search`
-- `/v1/feeds/recent`
-- `/v1/feeds/{guid}`
-- `/v1/tracks/{guid}`
-- `/v1/publishers`
-- `/v1/publishers/{publisher}`
-
-Source endpoints are the main endpoints:
-
-- `/v1/feeds/{guid}`
-- `/v1/tracks/{guid}`
-
-Those are useful for provenance, source claims, platform links, and audit views.
-Artist information is split between display fields and preserved source
-evidence. `release_artist`, `track_artist`, feed images, and track images are
-stored directly on feed/track rows. Entity-level npubs from
-`podcast:txt purpose="npub"` are exposed through `source_ids`. Contributor
-names, roles, `href`, `img`, and row-scoped `npub` attributes from
-`podcast:person` are exposed through `source_contributors`. Stophammer does not
-currently resolve those rows into a canonical artist or contributor profile.
-
-`GET /v1/feeds/{guid}?include=remote_items,publisher` is the RSS-truth
-debug view for publisher relationships. The `publisher` include reports
-direction, resolution, and reciprocal validation directly from RSS. Stored
-`publisher_text` is the trimmed `itunes:owner` name, with no host exception.
-`publisher_feed_title` is the separate derived field for the title of the
-named publisher feed. ADR 0049 section 5.
-
-### I want to inspect or repair canonical data
-
-ADR 0032 removed the resolver, backfill and review binaries. Examine the
-source state through the HTTP API:
-
-- [operations.md](operations.md)
-- [ADR 0032](adr/0032-retire-resolver-and-review-runtime.md)
-- [ADR 0034](adr/0034-adopt-rebuild-first-source-first-v1-music-schema.md)
+The feed and track rows hold `release_artist`, `track_artist` and the images.
+`source_ids` gives each npub from `podcast:txt purpose="npub"`.
+`source_contributors` gives the name, role, `href`, `img` and `npub` of each `podcast:person`.
+Stophammer does not make one artist or contributor profile from these rows.
 
 ## The Data Model in One Page
 
-The main source entities are:
+The source entities include `feed`, `track` and source claims.
+Source claims include links, IDs, contributors, release claims, platform claims, enclosure variants and transcripts.
+See [artist-source-evidence.md](schema/artist-source-evidence.md) for artist and contributor storage.
 
-- `feed`
-- `track`
-- staged source claims such as links, IDs, contributors, release claims,
-  platform claims, enclosure variants, and transcripts
-
-Some compatibility tables still exist internally, especially around artist
-credits, but the public v1 API does not expose a canonical
-artist/release/recording graph.
-
-For the detailed artist/contributor storage boundary, see
-[artist-source-evidence.md](schema/artist-source-evidence.md).
-
-So the general user flow is:
-
-1. discover a source feed or track through search, recency, publisher facets, or
-   direct GUID lookup
-2. inspect preserved source/platform variants and payment-route evidence
-3. inspect source claims if something looks wrong
+1. Find a feed or track through search, recent feeds, publisher facets or a GUID.
+2. Examine the source data and payment routes.
+3. Examine source claims when the data is incorrect.
 
 ## Everyday Commands
 
@@ -193,13 +118,7 @@ BIND=127.0.0.1:8008 \
 curl http://127.0.0.1:8008/node/info
 ```
 
-### Resolver-era maintenance tools
-
-Resolver, backfill, and review binaries were retired. The current source-first
-runtime keeps feed, track, and source-claim rows directly in the main node
-database and exposes them through the main HTTP API.
-
-For a quick source/search load check:
+### Run a load check
 
 ```bash
 FEED_GUID=feed-guid-here ./tests/load_test.sh
@@ -209,19 +128,22 @@ FEED_GUID=feed-guid-here SEARCH_QUERY=artist-name ./tests/load_test.sh
 ### Run the strict local quality gate
 
 ```bash
+cargo build
+cargo test
+cargo clippy --all-targets -- -D warnings
 cargo fmt -- --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test --tests
 ```
 
 ## Documentation Map
 
-Read next depending on what you need:
-
-- quick architecture and startup: [README.md](../README.md)
-- operator deployment and maintenance: [operations.md](operations.md)
-- HTTP routes and payloads: [API.md](API.md)
-- schema and source-first tables: [schema-reference.md](schema-reference.md)
-- verifier chain behavior: [verifier-guide.md](verifier-guide.md)
-- architecture history: [docs/adr](adr)
-- manpages: [man](../man)
+- Introduction and startup: [README.md](../README.md)
+- User guide: [docs/user-guide.md](user-guide.md)
+- Deployment and maintenance: [docs/operations.md](operations.md)
+- HTTP API: [docs/API.md](API.md)
+- Runtime API explorer: `GET /api`, with `GET /openapi.json`
+- Schema: [docs/schema-reference.md](schema-reference.md)
+- Verifiers: [docs/verifier-guide.md](verifier-guide.md)
+- Publisher links: [docs/publisher-links-guide.md](publisher-links-guide.md)
+- Security guidelines: [docs/security-guidelines.md](security-guidelines.md)
+- Manual: [man/stophammer.1](../man/stophammer.1)
+- Index of decisions: [docs/adr/README.md](adr/README.md)

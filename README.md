@@ -1,43 +1,40 @@
 # Stophammer
 
-A quality-gated V4V music index with a source-first v1 data model.
+Stophammer is a quality-gated V4V index for the `music` and `podcast` medium groups.
 
 ## Documentation
 
-- quick start and architecture: this README
-- narrative introduction: [docs/user-guide.md](docs/user-guide.md)
-- operator deployment and maintenance: [docs/operations.md](docs/operations.md)
-- HTTP API reference: [docs/API.md](docs/API.md)
-- runtime API explorer: `GET /api` (backed by `GET /openapi.json`)
-- schema reference: [docs/schema-reference.md](docs/schema-reference.md)
-- verifier behavior: [docs/verifier-guide.md](docs/verifier-guide.md)
-- source-first music schema ADR: [docs/adr/0034-adopt-rebuild-first-source-first-v1-music-schema.md](docs/adr/0034-adopt-rebuild-first-source-first-v1-music-schema.md)
+- Introduction and startup: [README.md](README.md)
+- User guide: [docs/user-guide.md](docs/user-guide.md)
+- Deployment and maintenance: [docs/operations.md](docs/operations.md)
+- HTTP API: [docs/API.md](docs/API.md)
+- Runtime API explorer: `GET /api`, with `GET /openapi.json`
+- Schema: [docs/schema-reference.md](docs/schema-reference.md)
+- Verifiers: [docs/verifier-guide.md](docs/verifier-guide.md)
+- Publisher links: [docs/publisher-links-guide.md](docs/publisher-links-guide.md)
+- Security guidelines: [docs/security-guidelines.md](docs/security-guidelines.md)
+- Manual: [man/stophammer.1](man/stophammer.1)
+- Index of decisions: [docs/adr/README.md](docs/adr/README.md)
 
 ## What Stophammer Is
 
-Stophammer accepts and indexes RSS feeds that:
+Stophammer accepts RSS feeds from crawlers and checks them before it stores them.
 
-- declare `podcast:medium=music`
-- carry at least one structurally valid `podcast:value` route
+- `music` admits feeds with `podcast:medium=music` and a `podcast:value` payment route that passes validation on each item.
+- `podcast` admits audio podcasts by their known songs. `music_podcast` shows all episodes, selected episodes, or refuses the feed. An allow list can accept all episodes of a feed. [ADR 0114](docs/adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) gives the rule.
 
-It also preserves two container/source-layer feed kinds:
+In the group `podcast`, the `podcast_support` verifier accepts a `podcast:value` block that passes validation or a `podcast:funding` tag.
+Stophammer also keeps `publisher` and `musicL` container feeds.
 
-- `publisher` feeds
-- `musicL` feeds
+The public model keeps feed and track rows and their source claims, links, IDs, remote items, enclosure variants and transcripts.
 
-The public v1 model is source-first:
+- `publisher` means publisher by default, with no host exception (archived ADR 0049 §5, which tests enforce).
+- `publisher_text` is the trimmed `itunes:owner` name.
+- `publisher_feed_title` is the derived title of a named publisher feed.
+- Track rows inherit the publisher in `tracks.publisher`.
 
-- `feeds` are the release-shaped rows
-- `tracks` are the track-shaped rows
-- source claims, links, IDs, remote items, enclosure variants, and transcripts are preserved
-- the old canonical release/recording public API is retired
-
-Publisher handling is intentionally strict:
-
-- `publisher` means publisher by default, with no host exception (archived ADR 0049 §5, which tests enforce)
-- `publisher_text` is the trimmed `itunes:owner` name
-- `publisher_feed_title` is the separate derived title of a named publisher feed
-- track rows inherit that same publisher truth in `tracks.publisher`
+`NODE_MEDIUMS` sets the groups of a primary. The default is `music`.
+Each group has an admission rule, a verifier chain and ingest limits. See [docs/operations.md](docs/operations.md).
 
 ## Architecture
 
@@ -52,9 +49,9 @@ Publisher handling is intentionally strict:
 - Community nodes replicate the signed event log and serve read APIs.
 - Crawlers are external untrusted processes. This repo does not schedule them.
 
-The crawler runtime and importer live in the separate
+The crawler runtime and importer live in the
 [stophammer-crawler](stophammer-crawler/README.md) package directory, which is
-also published as its own release artifact.
+also published as a release artifact.
 
 ## Build From Source
 
@@ -62,25 +59,25 @@ also published as its own release artifact.
 cargo build --release
 ```
 
-Common local runs:
+Local commands:
 
 ```bash
 ./target/release/stophammer
 NODE_MODE=community ./target/release/stophammer
 ```
 
-Useful checks:
+CI runs these checks:
 
 ```bash
-cargo check
+cargo build
 cargo test
-cargo clippy -- -D warnings
-cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo fmt -- --check
 ```
 
 ## Container Images
 
-Build the main images:
+Build the indexer image and the node image:
 
 ```bash
 docker buildx build --load --target stophammer-indexer -t stophammer-indexer .
@@ -139,11 +136,11 @@ The MusicIndex live metadata relay, which serves `/v1/liveitems/*`:
 docker compose up -d --build live-relay
 ```
 
-It publishes on the host loopback at `127.0.0.1:8018` for a front-end proxy to
-reach. A recreate removes each ephemeral live item and its broadcaster token.
+It publishes on the host loopback at `127.0.0.1:8018`, so that a front-end
+proxy can connect to it. A recreate removes each ephemeral live item and its broadcaster token.
 A reserved live item survives when `ADMIN_TOKEN` is set and a volume holds
 `/var/lib/musicindex-live-relay`. See `docs/operations.md`. Deploy prebuilt binaries
-with [`deploy-live-relay.sh`](deploy-live-relay.sh); source lives in
+with [`deploy-live-relay.sh`](deploy-live-relay.sh). The source is in
 [Live-Metadata-Relay](https://github.com/InTheMorning/Live-Metadata-Relay).
 
 Optional bundled crawler services:
@@ -155,55 +152,30 @@ docker compose run --rm import-wavlake
 docker compose --profile tools run --rm stophammer-crawler feed https://example.com/feed.xml
 ```
 
-If you are updating an older resolver-era deployment, use:
-
-```bash
-docker compose up -d --build --remove-orphans
-```
-
-That removes the retired `resolverd` container after the VPS has the updated repo state.
-
 ## Persistent Data
 
-Keep these paths on persistent storage:
+Keep these paths on storage that keeps data after a restart:
 
 - `DB_PATH` for `stophammer.db`
 - `KEY_PATH` for the node signing key
 
-Do not discard the signing key unless you intend to rotate node identity. Community nodes verify pushed events against that key.
+Keep the signing key to keep the node identity. Community nodes verify pushed events against that key.
 
 ## Community Nodes
 
 Community nodes:
 
 - do not ingest feeds
-- do not run verifiers
+- do not use verifiers
 - do not sign feed events
-- do not run a resolver worker
 
-They replicate signed events from the primary and serve the read API from local state.
+They read their groups from the primary. They replicate signed events and serve the read API from the local database.
 
 ## Current Public API Shape
 
-Public source-first reads:
+`/v1` gives `music` rows. `/podcast/v1` gives `podcast` rows and only shown episodes.
+Each path gives only rows of its group.
 
-- `GET /v1/feeds/{guid}`
-- `GET /v1/tracks/{guid}`
-- `GET /v1/feeds/recent`
-- `GET /v1/search`
-- `GET /v1/publishers`
-- `GET /v1/publishers/{publisher}`
-- `GET /v1/node/capabilities`
-- `GET /v1/peers`
-
-Useful provenance/debug includes on feed reads:
-
-- `remote_items`
-- `publisher`
-- `source_links`
-- `source_ids`
-- `source_contributors`
-- `source_platforms`
-- `source_release_claims`
-
-See [docs/API.md](docs/API.md) for exact payloads.
+`GET /node/info` gives the groups in `mediums`.
+`GET /api` gives the API explorer. `GET /openapi.json` gives its schema.
+See [docs/API.md](docs/API.md) for routes and payloads.
