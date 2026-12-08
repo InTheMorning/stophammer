@@ -122,6 +122,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -201,6 +206,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -355,6 +365,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -420,6 +435,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/FeedUrlMatch"
@@ -518,6 +538,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -654,6 +679,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -771,6 +801,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/FeedResponse"
@@ -924,6 +959,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -1082,6 +1122,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/TrackResponse"
@@ -1265,6 +1310,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -1343,6 +1393,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -1464,6 +1519,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -1668,6 +1728,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/PublisherLinkStatsResponse"
@@ -1748,6 +1813,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -1832,6 +1902,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/PublisherDetailResponse"
@@ -2150,6 +2225,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -2282,6 +2362,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -2415,6 +2500,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/TrackResponse"
@@ -2555,6 +2645,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -2687,6 +2782,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -2766,6 +2866,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -2920,6 +3025,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -2985,6 +3095,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/FeedUrlMatch"
@@ -3083,6 +3198,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -3219,6 +3339,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -3336,6 +3461,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/FeedResponse"
@@ -3489,6 +3619,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -3647,6 +3782,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/TrackResponse"
@@ -3732,6 +3872,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -3810,6 +3955,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -3931,6 +4081,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -4135,6 +4290,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/PublisherLinkStatsResponse"
@@ -4215,6 +4375,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -4299,6 +4464,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/PublisherDetailResponse"
@@ -4617,6 +4787,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -4749,6 +4924,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -4882,6 +5062,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/TrackResponse"
@@ -5181,6 +5366,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -5260,6 +5450,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -5414,6 +5609,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -5479,6 +5679,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/FeedUrlMatch"
@@ -5577,6 +5782,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -5713,6 +5923,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -5830,6 +6045,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/FeedResponse"
@@ -5983,6 +6203,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -6141,6 +6366,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/TrackResponse"
@@ -6324,6 +6554,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -6402,6 +6637,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -6523,6 +6763,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -6758,6 +7003,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/PublisherLinkStatsResponse"
@@ -6838,6 +7088,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -6922,6 +7177,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/PublisherDetailResponse"
@@ -7240,6 +7500,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -7372,6 +7637,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "type": "array",
@@ -7505,6 +7775,11 @@
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/TrackResponse"

@@ -1714,9 +1714,12 @@ fn error_response(description: &str) -> Value {
 /// Creates an envelope schema for a `QueryResponse<T>` with the given data schema.
 /// The envelope has three properties: `data` (the provided schema),
 /// `pagination` (reference to `Pagination` schema), and `meta` (reference to `ResponseMeta` schema).
+/// The three properties are required, because each field of `QueryResponse`
+/// is always serialized (musicindex ADR 0125 R-API-3).
 fn envelope_schema(data_schema: Value) -> Value {
     json!({
         "type": "object",
+        "required": ["data", "pagination", "meta"],
         "properties": {
             "data": data_schema,
             "pagination": { "$ref": "#/components/schemas/Pagination" },
