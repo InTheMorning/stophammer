@@ -8,7 +8,9 @@
 #
 # A VERSION with -rc.N is a candidate. The script does these steps:
 #   1. It sets the version in Cargo.toml and Cargo.lock of each repository,
-#      and commits only these two files. A repository that already gives the
+#      and commits only these two files. In stophammer, it also writes
+#      docs/openapi.json again, because that document gives the version
+#      (musicindex ADR 0125 R-API-3). A repository that already gives the
 #      version gets no commit.
 #   2. It pushes main of each repository, and waits for CI on the stophammer
 #      commit (ADR 0065 section 4).
@@ -187,7 +189,13 @@ if [[ "${candidate}" == 1 ]]; then
         if [[ "${current}" != "${base}" ]]; then
             git -C "${repo}" diff --quiet HEAD -- Cargo.toml Cargo.lock \
                 || die "Cargo.toml or Cargo.lock of ${name} has changes that are not committed."
-            steps+=("${name}: set the version ${current} -> ${base}, and commit Cargo.toml and Cargo.lock.")
+            if [[ "${repo}" == "${ROOT}" ]]; then
+                git -C "${repo}" diff --quiet HEAD -- docs/openapi.json \
+                    || die "docs/openapi.json of ${name} has changes that are not committed."
+                steps+=("${name}: set the version ${current} -> ${base}, and commit Cargo.toml, Cargo.lock and docs/openapi.json.")
+            else
+                steps+=("${name}: set the version ${current} -> ${base}, and commit Cargo.toml and Cargo.lock.")
+            fi
             count=$((count + 1))
         fi
         steps+=("${name}: push main (${count} new commits).")
@@ -234,6 +242,15 @@ if [[ "${candidate}" == 1 && -z "${target_commit["${ROOT}"]:-}" ]]; then
             # the version of the parser too.
             (cd "${repo}" && cargo update --workspace --offline --quiet)
             git -C "${repo}" add Cargo.toml Cargo.lock
+            if [[ "${repo}" == "${ROOT}" ]]; then
+                # musicindex ADR 0125 R-API-3: the document gives the version,
+                # and tests/openapi_document_tests.rs compares the file.
+                (cd "${repo}" && cargo run --quiet --offline --bin gen_openapi -- --readonly) \
+                    > "${repo}/docs/openapi.json.new" \
+                    || die "gen_openapi failed. docs/openapi.json.new holds its output."
+                mv "${repo}/docs/openapi.json.new" "${repo}/docs/openapi.json"
+                git -C "${repo}" add docs/openapi.json
+            fi
             if [[ "${repo}" == "${ROOT}" ]]; then
                 reference="ADR 0066"
             else

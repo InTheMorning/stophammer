@@ -271,6 +271,11 @@ owns naming, imports, error types and documentation. `[lints]` in
 | `verifiers/`   | Built-in verifier implementations (plugin pattern)   |
 
 `src/bin/gen_openapi.rs` prints the OpenAPI document to standard output.
+`docs/openapi.json` holds its `--readonly` output, the read routes that
+client apps use (musicindex ADR 0125 R-API-3). musicindex-lib makes its client
+types from this file. `tests/openapi_document_tests.rs` fails when the file is
+not current, and gives the command that writes it.
+`scripts/create-release.sh` writes it again when it sets the version.
 
 ## Adding New Code
 
@@ -300,7 +305,8 @@ owns naming, imports, error types and documentation. `[lints]` in
    `response_schemas()`.
 4. Add the path to `spec_value()` in `src/openapi.rs`, with a `$ref` to the
    type. Add each new property or enum value to
-   `tests/fixtures/v1-schema-fields.json`.
+   `tests/fixtures/v1-schema-fields.json`. Then write `docs/openapi.json`
+   again.
 5. Add an integration test in `tests/`, and document the route in
    `docs/API.md`.
 
