@@ -496,9 +496,7 @@ impl SearchFilterSpec {
     }
 }
 
-/// The filter parameters `GET /v1/search` accepts. ADR 0080 §7: the handler,
-/// `search_filters` of `GET /v1/node/capabilities` and `/openapi.json` read
-/// this one table.
+/// ADR 0126 item 53: the search, lists, capabilities and `OpenAPI` read this filter table.
 pub const SEARCH_FILTERS: &[SearchFilterSpec] = &[
     SearchFilterSpec {
         name: "artist",
@@ -5234,6 +5232,18 @@ pub fn list_live_items(
     now: i64,
     hosts: &[String],
 ) -> Result<LiveItemsPage, api::ApiError> {
+    list_live_items_filtered(conn, group, params, now, hosts, None)
+}
+
+// ADR 0126 items 57 and 60: SQL filters apply in each live view.
+fn list_live_items_filtered(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    params: &LiveItemsQuery,
+    now: i64,
+    hosts: &[String],
+    shared_filters: Option<&crate::search::SearchFilters>,
+) -> Result<LiveItemsPage, api::ApiError> {
     let filters = validate_live_items_query(params)?;
     let limit = params.capped_limit();
     let limit_usize = usize::try_from(limit).unwrap_or(usize::MAX);
@@ -5250,12 +5260,13 @@ pub fn list_live_items(
         None => None,
     };
 
-    let events = db::get_live_events_after_cursor(
+    let events = db::get_live_events_after_cursor_filtered(
         conn,
         group,
         cursor_pair
             .as_ref()
             .map(|(feed_guid, live_item_guid)| (feed_guid.as_str(), live_item_guid.as_str())),
+        shared_filters,
     )?;
 
     let matching_events: Vec<&LiveEvent> = events
@@ -5287,7 +5298,12 @@ async fn handle_list_live_items(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
     Query(params): Query<LiveItemsQuery>,
-) -> Result<impl IntoResponse, api::ApiError> {
+    RawQuery(raw): RawQuery,
+) -> Result<Response, api::ApiError> {
+    let shared_filters = match parse_list_filters(raw.as_deref(), &["feed"]) {
+        Ok(filters) => filters,
+        Err(response) => return Ok(*response),
+    };
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
         let conn = state2.db.reader().map_err(|e| api::ApiError {
@@ -5299,7 +5315,8 @@ async fn handle_list_live_items(
         // list_live_items passes it to the pure view rules of src/live.rs.
         let now = db::unix_now();
         let hosts = live::confirming_relay_hosts().to_vec();
-        let page = list_live_items(&conn, group, &params, now, &hosts)?;
+        let page =
+            list_live_items_filtered(&conn, group, &params, now, &hosts, shared_filters.as_ref())?;
 
         Ok::<_, api::ApiError>(QueryResponse {
             data: page.data,
@@ -5317,7 +5334,7 @@ async fn handle_list_live_items(
         www_authenticate: None,
     })??;
 
-    Ok(Json(result))
+    Ok(Json(result).into_response())
 }
 
 // ── GET /v1/feeds/recent ────────────────────────────────────────────────────
@@ -5407,6 +5424,8 @@ impl LinkFactFilter {
 struct ListScope<'a> {
     group: MediumGroup,
     medium: &'a str,
+    // ADR 0126 item 56: SQL reads the shared filter before the page.
+    filters: Option<&'a crate::search::SearchFilters>,
 }
 
 /// The path prefix of a group in an `href` (ADR 0110 §6.1). The music group
@@ -5564,29 +5583,43 @@ fn recent_feed_rows(
             "COALESCE(newest_item_at, -1) DESC, feed_guid DESC",
         )
     };
+    // ADR 0126 items 56 and 57: SQL filters precede the page and the scan.
+    let mut values: Vec<rusqlite::types::Value> = vec![
+        scope.medium.to_owned().into(),
+        cursor_ts.into(),
+        cursor_guid.into(),
+        count.into(),
+        only_guids.map(str::to_owned).into(),
+        scope.group.name().to_owned().into(),
+    ];
+    let (join, conditions) = scope.filters.map_or_else(
+        || (String::new(), "1".to_owned()),
+        |filters| {
+            crate::search::list_filter_conditions(
+                filters,
+                if scope.medium == "publisher" {
+                    "publisher"
+                } else {
+                    "feed"
+                },
+                scope.group,
+                &mut values,
+            )
+        },
+    );
     let mut stmt = conn.prepare(&format!(
         "SELECT {FEED_ROW_COLUMNS} \
-         FROM feeds \
+         FROM feeds f {join} \
          WHERE (?1 = 'all' OR lower(raw_medium) = ?1) \
-           AND {in_group} \
+           AND {in_group} AND ({conditions}) \
            AND (?2 IS NULL OR {after_clause}) \
            AND (?5 IS NULL OR feed_guid IN (SELECT value FROM json_each(?5))) \
          ORDER BY {order_clause} \
          LIMIT ?4",
-        in_group = db::feed_path_condition("feeds", 6)
+        in_group = db::feed_path_condition("f", 6)
     ))?;
     let rows = stmt
-        .query_map(
-            params![
-                scope.medium,
-                cursor_ts,
-                cursor_guid,
-                count,
-                only_guids,
-                scope.group.name()
-            ],
-            feed_row_from_sql,
-        )?
+        .query_map(rusqlite::params_from_iter(values), feed_row_from_sql)?
         .collect::<Result<_, _>>()?;
     Ok(rows)
 }
@@ -5824,7 +5857,16 @@ async fn handle_get_recent_feeds(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
     Query(params): Query<ListQuery>,
-) -> Result<impl IntoResponse, api::ApiError> {
+    RawQuery(raw): RawQuery,
+) -> Result<Response, api::ApiError> {
+    let medium = params
+        .medium
+        .as_deref()
+        .map_or_else(|| default_medium_of(group), str::to_lowercase);
+    let mut shared_filters = match parse_list_filters(raw.as_deref(), list_filter_types(&medium)) {
+        Ok(filters) => filters,
+        Err(response) => return Ok(*response),
+    };
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
         // Mutex safety compliant — 2026-03-12
@@ -5833,6 +5875,9 @@ async fn handle_get_recent_feeds(
             message: format!("database reader pool error: {e}"),
             www_authenticate: None,
         })?;
+        if let Some(filters) = &mut shared_filters {
+            resolve_filter_roles(&state2, &conn, group, filters)?;
+        }
         let limit = params.capped_limit();
         let reverse = params.reverse()?;
         // ADR 0047: a corrective pass needs every feed the index holds, not one
@@ -5845,6 +5890,7 @@ async fn handle_get_recent_feeds(
         let scope = ListScope {
             group,
             medium: &medium,
+            filters: shared_filters.as_ref(),
         };
 
         // ADR 0076 §2: `named_feed_guid` needs the default medium, and
@@ -5934,7 +5980,7 @@ async fn handle_get_recent_feeds(
         www_authenticate: None,
     })??;
 
-    Ok(Json(result))
+    Ok(Json(result).into_response())
 }
 
 /// Reads publisher candidates for the playlist list of ADR 0102 §6.
@@ -6031,7 +6077,12 @@ async fn handle_playlist_publishers(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
     Query(params): Query<ListQuery>,
-) -> Result<impl IntoResponse, api::ApiError> {
+    RawQuery(raw): RawQuery,
+) -> Result<Response, api::ApiError> {
+    let mut shared_filters = match parse_list_filters(raw.as_deref(), &["publisher"]) {
+        Ok(filters) => filters,
+        Err(response) => return Ok(*response),
+    };
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
         let limit = usize::try_from(params.capped_limit()).unwrap_or(usize::MAX);
@@ -6048,8 +6099,28 @@ async fn handle_playlist_publishers(
             })?;
             copies.get(&conn, group)?
         };
+        // ADR 0126 item 58: filter the copy before its cursor and limit.
+        let kept = if let Some(filters) = &mut shared_filters {
+            let conn = state2.db.reader().map_err(|e| api::ApiError {
+                status: StatusCode::INTERNAL_SERVER_ERROR,
+                message: format!("database reader pool error: {e}"),
+                www_authenticate: None,
+            })?;
+            resolve_filter_roles(&state2, &conn, group, filters)?;
+            let guids = all_rows
+                .iter()
+                .map(|r| r.feed.feed_guid.clone())
+                .collect::<Vec<_>>();
+            Some(filtered_copy_feeds(&conn, group, filters, &[], &guids)?)
+        } else {
+            None
+        };
         let mut rows: Vec<PlaylistPublisherRow> = all_rows
             .iter()
+            .filter(|row| {
+                kept.as_ref()
+                    .is_none_or(|set| set.contains_key(&row.feed.feed_guid))
+            })
             .filter(|row| {
                 after.as_ref().is_none_or(|(date, guid)| {
                     let key = row.newest_playlist_at.unwrap_or(i64::MIN);
@@ -6087,7 +6158,7 @@ async fn handle_playlist_publishers(
         message: format!("internal task panic: {e}"),
         www_authenticate: None,
     })??;
-    Ok(Json(result))
+    Ok(Json(result).into_response())
 }
 
 // ── GET /v1/hosts ───────────────────────────────────────────────────────────
@@ -6240,59 +6311,73 @@ fn by_name_feed_rows(
     } else {
         (">", "title_sort >= ?4", "ASC")
     };
+    // ADR 0126 items 56 and 57: SQL filters precede the page and the scan.
+    let mut values: Vec<rusqlite::types::Value> = vec![
+        scope.medium.to_owned().into(),
+        cursor_sort.into(),
+        cursor_guid.into(),
+        from_floor.map(str::to_owned).into(),
+        count.into(),
+        only_guids.map(str::to_owned).into(),
+        scope.group.name().to_owned().into(),
+    ];
+    let (join, conditions) = scope.filters.map_or_else(
+        || (String::new(), "1".to_owned()),
+        |filters| {
+            crate::search::list_filter_conditions(
+                filters,
+                if scope.medium == "publisher" {
+                    "publisher"
+                } else {
+                    "feed"
+                },
+                scope.group,
+                &mut values,
+            )
+        },
+    );
     let mut stmt = conn.prepare(&format!(
         "SELECT feed_guid, feed_url, title, raw_medium, release_artist, \
          release_artist_sort, release_date, release_kind, description, image_url, publisher, language, explicit, \
          episode_count, newest_item_at, oldest_item_at, \
          created_at, updated_at, last_build_date, release_artist_source, title_sort \
-         FROM feeds \
+         FROM feeds f {join} \
          WHERE (?1 = 'all' OR lower(raw_medium) = ?1) \
-           AND {in_group} \
+           AND {in_group} AND ({conditions}) \
            AND (?2 IS NULL OR (title_sort, feed_guid) {after_op} (?2, ?3)) \
            AND (?4 IS NULL OR {from_clause}) \
            AND (?6 IS NULL OR feed_guid IN (SELECT value FROM json_each(?6))) \
          ORDER BY title_sort {order}, feed_guid {order} \
          LIMIT ?5",
-        in_group = db::feed_path_condition("feeds", 7)
+        in_group = db::feed_path_condition("f", 7)
     ))?;
     let rows = stmt
-        .query_map(
-            params![
-                scope.medium,
-                cursor_sort,
-                cursor_guid,
-                from_floor,
-                count,
-                only_guids,
-                scope.group.name()
-            ],
-            |row| {
-                let feed_row = FeedRow {
-                    feed_guid: row.get(0)?,
-                    feed_url: row.get(1)?,
-                    title: row.get(2)?,
-                    raw_medium: row.get(3)?,
-                    release_artist: row.get(4)?,
-                    release_artist_sort: row.get(5)?,
-                    release_date: row.get(6)?,
-                    release_kind: row.get(7)?,
-                    description: row.get(8)?,
-                    image_url: row.get(9)?,
-                    publisher_text: row.get(10)?,
-                    language: row.get(11)?,
-                    explicit_int: row.get(12)?,
-                    episode_count: row.get(13)?,
-                    newest_item_at: row.get(14)?,
-                    oldest_item_at: row.get(15)?,
-                    created_at: row.get(16)?,
-                    updated_at: row.get(17)?,
-                    last_build_date: row.get(18)?,
-                    release_artist_source: row.get(19)?,
-                };
-                let title_sort: Option<String> = row.get(20)?;
-                Ok((feed_row, title_sort.unwrap_or_default()))
-            },
-        )?
+        .query_map(rusqlite::params_from_iter(values), |row| {
+            let feed_row = FeedRow {
+                feed_guid: row.get(0)?,
+                feed_url: row.get(1)?,
+                title: row.get(2)?,
+                raw_medium: row.get(3)?,
+                release_artist: row.get(4)?,
+                release_artist_sort: row.get(5)?,
+                release_date: row.get(6)?,
+                release_kind: row.get(7)?,
+                description: row.get(8)?,
+                image_url: row.get(9)?,
+                publisher_text: row.get(10)?,
+                language: row.get(11)?,
+                explicit_int: row.get(12)?,
+                episode_count: row.get(13)?,
+                newest_item_at: row.get(14)?,
+                oldest_item_at: row.get(15)?,
+                created_at: row.get(16)?,
+                updated_at: row.get(17)?,
+                last_build_date: row.get(18)?,
+                release_artist_source: row.get(19)?,
+            };
+            let title_sort: Option<String> = row.get(20)?;
+            Ok((feed_row, title_sort.unwrap_or_default()))
+        })?
         .collect::<Result<_, _>>()?;
     Ok(rows)
 }
@@ -6301,7 +6386,16 @@ async fn handle_get_feeds_by_name(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
     Query(params): Query<ListQuery>,
-) -> Result<impl IntoResponse, api::ApiError> {
+    RawQuery(raw): RawQuery,
+) -> Result<Response, api::ApiError> {
+    let medium = params
+        .medium
+        .as_deref()
+        .map_or_else(|| default_medium_of(group), str::to_lowercase);
+    let mut shared_filters = match parse_list_filters(raw.as_deref(), list_filter_types(&medium)) {
+        Ok(filters) => filters,
+        Err(response) => return Ok(*response),
+    };
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
         // Mutex safety compliant — 2026-03-12
@@ -6310,6 +6404,9 @@ async fn handle_get_feeds_by_name(
             message: format!("database reader pool error: {e}"),
             www_authenticate: None,
         })?;
+        if let Some(filters) = &mut shared_filters {
+            resolve_filter_roles(&state2, &conn, group, filters)?;
+        }
         let limit = params.capped_limit();
         let reverse = params.reverse()?;
         let medium = params
@@ -6319,6 +6416,7 @@ async fn handle_get_feeds_by_name(
         let scope = ListScope {
             group,
             medium: &medium,
+            filters: shared_filters.as_ref(),
         };
 
         let cursor_after = params
@@ -6434,7 +6532,7 @@ async fn handle_get_feeds_by_name(
         www_authenticate: None,
     })??;
 
-    Ok(Json(result))
+    Ok(Json(result).into_response())
 }
 
 // ── GET /v1/artist-names ─────────────────────────────────────────────────────
@@ -7218,7 +7316,12 @@ async fn handle_get_artist_names(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
     Query(params): Query<ListQuery>,
-) -> Result<impl IntoResponse, api::ApiError> {
+    RawQuery(raw): RawQuery,
+) -> Result<Response, api::ApiError> {
+    let shared_filters = match parse_list_filters(raw.as_deref(), &["feed", "publisher"]) {
+        Ok(filters) => filters,
+        Err(response) => return Ok(*response),
+    };
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
         // Mutex safety compliant — 2026-03-12
@@ -7254,7 +7357,12 @@ async fn handle_get_artist_names(
         let filter = LinkFactFilter::from_params(&params, "publisher")?;
         let keeps = |row: &&ArtistNameRow| filter.as_ref().is_none_or(|f| f.keeps_row(row));
         let list = state2.list_copies.artist_names.get(&conn, group)?;
-        let all_rows = &list.rows;
+        // ADR 0126 item 59: filtered dates determine the date sequence.
+        let filtered_rows = shared_filters
+            .as_ref()
+            .map(|filters| filtered_artist_rows(&conn, group, &list, filters))
+            .transpose()?;
+        let all_rows = filtered_rows.as_ref().unwrap_or(&list.rows);
         let limit_usize = usize::try_from(limit).unwrap_or(usize::MAX);
 
         if by_date {
@@ -7263,7 +7371,16 @@ async fn handle_get_artist_names(
                 .as_deref()
                 .map(|c| parse_artist_date_cursor(c, reverse))
                 .transpose()?;
-            let order = &list.by_date[usize::from(reverse)];
+            let mut filtered_order;
+            let order = if filtered_rows.is_some() {
+                filtered_order = (0..all_rows.len()).collect::<Vec<_>>();
+                filtered_order.sort_by(|&a, &b| {
+                    artist_date_cmp(all_rows[a].date_key(), all_rows[b].date_key(), reverse)
+                });
+                &filtered_order
+            } else {
+                &list.by_date[usize::from(reverse)]
+            };
             let start = date_after.as_ref().map_or(0, |(date, sort, kind, key)| {
                 order.partition_point(|&index| {
                     artist_date_cmp(
@@ -7398,10 +7515,284 @@ async fn handle_get_artist_names(
         www_authenticate: None,
     })??;
 
-    Ok(Json(result))
+    Ok(Json(result).into_response())
 }
 
 // ── GET /v1/search ──────────────────────────────────────────────────────────
+
+// ADR 0126 items 53 to 55: the search and the lists use one parser.
+fn check_filter_types(
+    pairs: &[(String, String)],
+    types: Option<&[&str]>,
+    scope: &str,
+) -> Result<(), Box<Response>> {
+    for (name, _) in pairs {
+        if let Some(spec) = SEARCH_FILTERS.iter().find(|f| f.name == name)
+            && types
+                .is_some_and(|types| types.is_empty() || !types.iter().all(|t| spec.applies_to(t)))
+        {
+            return Err(Box::new(api::search_filter_error_response(
+                "unsupported_filter",
+                Some(name),
+                format!("{name} is not supported for {scope}"),
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn parse_filter_fields(
+    pairs: &[(String, String)],
+    types: Option<&[&str]>,
+    scope: &str,
+) -> Result<crate::search::SearchFilters, Box<Response>> {
+    check_filter_types(pairs, types, scope)?;
+    let filter_error = |code: &'static str, name: &str, message: String| {
+        Box::new(api::search_filter_error_response(code, Some(name), message))
+    };
+    // Check 3: a repeated positive filter, a value in the wrong form, or the 11th
+    // exclusion.
+    let mut filters = crate::search::SearchFilters::default();
+    let mut seen: Vec<&str> = Vec::new();
+    for (name, value) in pairs {
+        let Some(spec) = SEARCH_FILTERS.iter().find(|f| f.name == name) else {
+            continue;
+        };
+        if !spec.repeats() {
+            if seen.contains(&spec.name) {
+                return Err(filter_error(
+                    "invalid_filter",
+                    name,
+                    format!("{name} can appear one time"),
+                ));
+            }
+            seen.push(spec.name);
+        } else if filters.exclusion_count() >= SEARCH_EXCLUSION_MAX {
+            return Err(filter_error(
+                "invalid_filter",
+                name,
+                format!("a request has at most {SEARCH_EXCLUSION_MAX} exclusions"),
+            ));
+        }
+        if matches!(name.as_str(), "role" | "not_role") {
+            let tokens = rel_tokens(value);
+            if tokens.len() != 1 {
+                return Err(filter_error(
+                    "invalid_filter",
+                    name,
+                    format!("{name} must be one role token"),
+                ));
+            }
+            if name == "role" {
+                filters.values.role = tokens.into_iter().next();
+            } else {
+                filters.values.not_roles.extend(tokens);
+            }
+            continue;
+        }
+        // ADR 0080 §2: a value filter has its own form of value.
+        if SEARCH_VALUE_FILTERS.contains(&name.as_str()) {
+            let values = &mut filters.values;
+            let parsed = match name.as_str() {
+                "kind" => parse_filter_kinds(value).map(|k| values.kinds = Some(k)),
+                "host" => parse_filter_host(value).map(|h| values.host = Some(h)),
+                "not_host" => parse_filter_host(value).map(|h| values.not_hosts.push(h)),
+                "after" => parse_filter_day(value).map(|d| values.after = Some(d)),
+                "before" => {
+                    parse_filter_day(value).map(|d| values.before_end = Some(d + SECONDS_PER_DAY))
+                }
+                _ => parse_filter_integer(value).map(|n| match name.as_str() {
+                    "tracks" => values.tracks = Some(n),
+                    "min_tracks" => values.min_tracks = Some(n),
+                    "max_tracks" => values.max_tracks = Some(n),
+                    "min_duration" => values.min_duration = Some(n),
+                    _ => values.max_duration = Some(n),
+                }),
+            };
+            if parsed.is_none() {
+                return Err(filter_error(
+                    "invalid_filter",
+                    name,
+                    format!("{name} has a value in the wrong form"),
+                ));
+            }
+            continue;
+        }
+        let phrases = crate::search::fts5_phrases(value);
+        if phrases.is_empty() {
+            return Err(filter_error(
+                "invalid_filter",
+                name,
+                format!("{name} has no word"),
+            ));
+        }
+        let (field, list) = match name.as_str() {
+            "artist" => (crate::search::TextField::Artist, &mut filters.include),
+            "title" => (crate::search::TextField::Title, &mut filters.include),
+            "release" => (crate::search::TextField::Release, &mut filters.include),
+            "not_artist" => (crate::search::TextField::Artist, &mut filters.exclude),
+            "not_title" => (crate::search::TextField::Title, &mut filters.exclude),
+            "not_release" => (crate::search::TextField::Release, &mut filters.exclude),
+            _ => (crate::search::TextField::Any, &mut filters.exclude),
+        };
+        list.push(crate::search::TextFilter { field, phrases });
+    }
+
+    Ok(filters)
+}
+
+// ADR 0126 item 54: a list medium selects the filter row type.
+fn list_filter_types(medium: &str) -> &'static [&'static str] {
+    use stophammer_parser::medium_group::{MediumClass, classify};
+    match classify(Some(medium)) {
+        MediumClass::Publisher => &["publisher"],
+        MediumClass::Group(_) => &["feed"],
+        MediumClass::NoGroup | MediumClass::Absent => &[],
+    }
+}
+
+fn parse_list_filters(
+    raw: Option<&str>,
+    types: &[&str],
+) -> Result<Option<crate::search::SearchFilters>, Box<Response>> {
+    let pairs: Vec<_> = url::form_urlencoded::parse(raw.unwrap_or_default().as_bytes())
+        .into_owned()
+        .collect();
+    if !pairs
+        .iter()
+        .any(|(name, _)| SEARCH_FILTERS.iter().any(|f| f.name == name))
+    {
+        return Ok(None);
+    }
+    parse_filter_fields(&pairs, Some(types), "this list").map(Some)
+}
+
+// ADR 0126 items 58 and 59: read only the records named by the copy.
+// One SQL statement reads the kept GUIDs, track counts and dates.
+fn filtered_copy_feeds(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    filters: &crate::search::SearchFilters,
+    feed_guids: &[String],
+    publisher_guids: &[String],
+) -> Result<BTreeMap<String, (i64, Option<i64>)>, api::ApiError> {
+    let mut values = Vec::new();
+    let mut queries = Vec::new();
+    for (row_type, guids) in [("feed", feed_guids), ("publisher", publisher_guids)] {
+        if guids.is_empty() {
+            continue;
+        }
+        values.push(rusqlite::types::Value::Text(
+            serde_json::json!(guids).to_string(),
+        ));
+        let n = values.len();
+        // ADR 0126 item 59: a release must still have the medium and the path
+        // that `GET /v1/feeds/recent` reads, as a publisher feed must.
+        let medium = if row_type == "publisher" {
+            "publisher".to_owned()
+        } else {
+            default_medium_of(group)
+        };
+        values.push(rusqlite::types::Value::Text(medium));
+        let medium_param = values.len();
+        values.push(rusqlite::types::Value::Text(group.name().to_owned()));
+        let in_group = db::feed_path_condition("f", values.len());
+        let (join, conditions) =
+            crate::search::list_filter_conditions(filters, row_type, group, &mut values);
+        queries.push(format!(
+            "SELECT f.feed_guid, f.episode_count, f.newest_item_at \
+             FROM feeds f {join} WHERE f.feed_guid IN (SELECT value FROM json_each(?{n})) \
+             AND lower(f.raw_medium) = ?{medium_param} AND {in_group} AND ({conditions})"
+        ));
+    }
+    if queries.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let mut stmt = conn.prepare(&queries.join(" UNION ALL "))?;
+    Ok(stmt
+        .query_map(rusqlite::params_from_iter(values), |row| {
+            Ok((row.get(0)?, (row.get(1)?, row.get(2)?)))
+        })?
+        .collect::<Result<_, _>>()?)
+}
+
+// ADR 0126 item 59: derive counts and dates without a change to the copy.
+fn filtered_artist_rows(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    list: &ArtistNameList,
+    filters: &crate::search::SearchFilters,
+) -> Result<Vec<ArtistNameRow>, api::ApiError> {
+    let releases = list
+        .name_releases
+        .values()
+        .flatten()
+        .cloned()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let publishers = list
+        .rows
+        .iter()
+        .filter_map(|r| r.feed_guid.clone())
+        .collect::<Vec<_>>();
+    let kept = filtered_copy_feeds(conn, group, filters, &releases, &publishers)?;
+    let mut rows = Vec::new();
+    for row in &list.rows {
+        let mut row = row.clone();
+        if let Some(guid) = &row.feed_guid {
+            if !kept.contains_key(guid) {
+                continue;
+            }
+        } else {
+            let releases = list
+                .name_releases
+                .get(&row.key)
+                .into_iter()
+                .flatten()
+                .filter_map(|guid| kept.get(guid))
+                .collect::<Vec<_>>();
+            if releases.is_empty() {
+                continue;
+            }
+            row.release_count = Some(i64::try_from(releases.len()).unwrap_or(i64::MAX));
+            let mut counts = BTreeMap::new();
+            for (count, _) in &releases {
+                *counts.entry(*count).or_insert(0) += 1;
+            }
+            row.release_track_counts = Some(counts);
+            row.newest_release_at = releases.iter().filter_map(|(_, date)| *date).max();
+        }
+        rows.push(row);
+    }
+    Ok(rows)
+}
+
+// ADR 0126 items 56 and 58: all routes use the full role set of ADR 0124.
+fn resolve_filter_roles(
+    state: &api::AppState,
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    filters: &mut crate::search::SearchFilters,
+) -> Result<(), api::ApiError> {
+    if filters.values.role.is_some() || !filters.values.not_roles.is_empty() {
+        let list = state.list_copies.artist_names.get(conn, group)?;
+        filters.values.role_feeds = filters
+            .values
+            .role
+            .as_deref()
+            .map(|token| list.feeds_for_role(token).to_vec());
+        filters.values.not_role_feeds = filters
+            .values
+            .not_roles
+            .iter()
+            .flat_map(|token| list.feeds_for_role(token).iter().cloned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+    }
+    Ok(())
+}
 
 /// Reads the parameters of `GET /v1/search` from the raw query and applies the
 /// checks of ADR 0080 §4 in their sequence. The first error is the result.
@@ -7493,21 +7884,12 @@ fn parse_search_request(raw: &str, group: MediumGroup) -> Result<SearchRequest, 
         Some("publisher") => &["publisher"],
         Some(_) => &[],
     };
-    for (name, _) in &pairs {
-        if let Some(spec) = SEARCH_FILTERS.iter().find(|f| f.name == name)
-            && !types.iter().all(|t| spec.applies_to(t))
-        {
-            let scope = kind.as_deref().map_or_else(
-                || "a request with no type".to_owned(),
-                |k| format!("type={k}"),
-            );
-            return Err(filter_error(
-                "unsupported_filter",
-                name,
-                format!("{name} is not supported for {scope}"),
-            ));
-        }
-    }
+    let types = (!types.is_empty()).then_some(types);
+    let scope = kind.as_deref().map_or_else(
+        || "a request with no type".to_owned(),
+        |k| format!("type={k}"),
+    );
+    check_filter_types(&pairs, types, &scope)?;
 
     // ADR 0110 §6.5: the mediums of the path are the mediums of its group.
     let [main_medium, list_medium] = group.mediums() else {
@@ -7536,93 +7918,7 @@ fn parse_search_request(raw: &str, group: MediumGroup) -> Result<SearchRequest, 
         }
     };
 
-    // Check 3: a repeated positive filter, a value in the wrong form, or the 11th
-    // exclusion.
-    let mut filters = crate::search::SearchFilters::default();
-    let mut seen: Vec<&str> = Vec::new();
-    for (name, value) in &pairs {
-        let Some(spec) = SEARCH_FILTERS.iter().find(|f| f.name == name) else {
-            continue;
-        };
-        if !spec.repeats() {
-            if seen.contains(&spec.name) {
-                return Err(filter_error(
-                    "invalid_filter",
-                    name,
-                    format!("{name} can appear one time"),
-                ));
-            }
-            seen.push(spec.name);
-        } else if filters.exclusion_count() >= SEARCH_EXCLUSION_MAX {
-            return Err(filter_error(
-                "invalid_filter",
-                name,
-                format!("a request has at most {SEARCH_EXCLUSION_MAX} exclusions"),
-            ));
-        }
-        if matches!(name.as_str(), "role" | "not_role") {
-            let tokens = rel_tokens(value);
-            if tokens.len() != 1 {
-                return Err(filter_error(
-                    "invalid_filter",
-                    name,
-                    format!("{name} must be one role token"),
-                ));
-            }
-            if name == "role" {
-                filters.values.role = tokens.into_iter().next();
-            } else {
-                filters.values.not_roles.extend(tokens);
-            }
-            continue;
-        }
-        // ADR 0080 §2: a value filter has its own form of value.
-        if SEARCH_VALUE_FILTERS.contains(&name.as_str()) {
-            let values = &mut filters.values;
-            let parsed = match name.as_str() {
-                "kind" => parse_filter_kinds(value).map(|k| values.kinds = Some(k)),
-                "host" => parse_filter_host(value).map(|h| values.host = Some(h)),
-                "not_host" => parse_filter_host(value).map(|h| values.not_hosts.push(h)),
-                "after" => parse_filter_day(value).map(|d| values.after = Some(d)),
-                "before" => {
-                    parse_filter_day(value).map(|d| values.before_end = Some(d + SECONDS_PER_DAY))
-                }
-                _ => parse_filter_integer(value).map(|n| match name.as_str() {
-                    "tracks" => values.tracks = Some(n),
-                    "min_tracks" => values.min_tracks = Some(n),
-                    "max_tracks" => values.max_tracks = Some(n),
-                    "min_duration" => values.min_duration = Some(n),
-                    _ => values.max_duration = Some(n),
-                }),
-            };
-            if parsed.is_none() {
-                return Err(filter_error(
-                    "invalid_filter",
-                    name,
-                    format!("{name} has a value in the wrong form"),
-                ));
-            }
-            continue;
-        }
-        let phrases = crate::search::fts5_phrases(value);
-        if phrases.is_empty() {
-            return Err(filter_error(
-                "invalid_filter",
-                name,
-                format!("{name} has no word"),
-            ));
-        }
-        let (field, list) = match name.as_str() {
-            "artist" => (crate::search::TextField::Artist, &mut filters.include),
-            "title" => (crate::search::TextField::Title, &mut filters.include),
-            "release" => (crate::search::TextField::Release, &mut filters.include),
-            "not_artist" => (crate::search::TextField::Artist, &mut filters.exclude),
-            "not_title" => (crate::search::TextField::Title, &mut filters.exclude),
-            "not_release" => (crate::search::TextField::Release, &mut filters.exclude),
-            _ => (crate::search::TextField::Any, &mut filters.exclude),
-        };
-        list.push(crate::search::TextFilter { field, phrases });
-    }
+    let filters = parse_filter_fields(&pairs, types, &scope)?;
 
     // Check 4: no word in `q`. ADR 0080 §4 and §6: a request with a positive
     // filter runs as a search with no `q`. ADR 0123 §1: a request with an
@@ -7802,26 +8098,8 @@ async fn handle_search(
     // Issue-WAL-POOL — 2026-03-14: use reader pool for search
     let results = tokio::task::spawn_blocking(move || {
         let conn = pool.reader()?;
-        if filters.values.role.is_some() || !filters.values.not_roles.is_empty() {
-            let list = state2
-                .list_copies
-                .artist_names
-                .get(&conn, group)
-                .map_err(|error| db::DbError::Other(error.message))?;
-            filters.values.role_feeds = filters
-                .values
-                .role
-                .as_deref()
-                .map(|token| list.feeds_for_role(token).to_vec());
-            filters.values.not_role_feeds = filters
-                .values
-                .not_roles
-                .iter()
-                .flat_map(|token| list.feeds_for_role(token).iter().cloned())
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .collect();
-        }
+        resolve_filter_roles(&state2, &conn, group, &mut filters)
+            .map_err(|error| db::DbError::Other(error.message))?;
         if by_date {
             return match kind.as_deref() {
                 None | Some("feed" | "track" | "publisher") => {
@@ -8327,7 +8605,43 @@ struct CapabilitiesResponse {
     include_params: HashMap<&'static str, Vec<&'static str>>,
     /// ADR 0080 §7: the filter names of `GET /v1/search` for each type.
     search_filters: BTreeMap<&'static str, Vec<&'static str>>,
+    /// ADR 0126 item 61: accepted filter fields for each list and row type.
+    list_filters: BTreeMap<&'static str, BTreeMap<&'static str, Vec<&'static str>>>,
     medium_groups: Vec<&'static str>,
+}
+
+// ADR 0126 item 61: the capability map uses the same applicability table.
+pub(crate) fn list_filter_capabilities()
+-> BTreeMap<&'static str, BTreeMap<&'static str, Vec<&'static str>>> {
+    [
+        ("feeds/recent", &["feed", "publisher"][..]),
+        ("feeds/by-name", &["feed", "publisher"][..]),
+        ("feeds/playlist-publishers", &["publisher"][..]),
+        ("artist-names", &["feed", "publisher"][..]),
+        ("live-items", &["feed"][..]),
+    ]
+    .into_iter()
+    .map(|(route, types)| {
+        let by_type = types
+            .iter()
+            .map(|&row_type| {
+                let fields = SEARCH_FILTERS
+                    .iter()
+                    .filter(|f| {
+                        if route == "artist-names" {
+                            types.iter().all(|t| f.applies_to(t))
+                        } else {
+                            f.applies_to(row_type)
+                        }
+                    })
+                    .map(|f| f.name)
+                    .collect();
+                (row_type, fields)
+            })
+            .collect();
+        (route, by_type)
+    })
+    .collect()
 }
 
 async fn handle_capabilities(
@@ -8401,6 +8715,7 @@ async fn handle_capabilities(
         entity_types: vec!["feed", "track", "publisher"],
         include_params,
         search_filters,
+        list_filters: list_filter_capabilities(),
         medium_groups: state
             .groups
             .held_groups()

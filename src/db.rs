@@ -2458,19 +2458,39 @@ pub fn get_live_events_after_cursor(
     group: stophammer_parser::medium_group::MediumGroup,
     cursor: Option<(&str, &str)>,
 ) -> Result<Vec<LiveEvent>, DbError> {
-    let mut events = Vec::new();
-    // ADR 0110 §6.2: a live item is in the group of its feed.
+    get_live_events_after_cursor_filtered(conn, group, cursor, None)
+}
+
+// ADR 0126 item 60: the shared filter reads the feed of each live item.
+pub(crate) fn get_live_events_after_cursor_filtered(
+    conn: &Connection,
+    group: stophammer_parser::medium_group::MediumGroup,
+    cursor: Option<(&str, &str)>,
+    filters: Option<&crate::search::SearchFilters>,
+) -> Result<Vec<LiveEvent>, DbError> {
+    let (feed_guid, live_item_guid) = cursor.map_or((None, None), |(f, l)| {
+        (Some(f.to_owned()), Some(l.to_owned()))
+    });
+    let mut values: Vec<rusqlite::types::Value> = vec![
+        feed_guid.into(),
+        live_item_guid.into(),
+        group.name().to_owned().into(),
+    ];
+    let (join, conditions) = filters.map_or_else(
+        || (String::new(), "1".to_owned()),
+        |filters| crate::search::list_filter_conditions(filters, "feed", group, &mut values),
+    );
     let in_group = feed_group_condition("f", 3);
-    if let Some((feed_guid, live_item_guid)) = cursor {
-        let mut stmt = conn.prepare(&format!(
-            "SELECT le.live_item_guid, le.feed_guid, le.title, le.content_link, le.status, \
-             le.scheduled_start, le.scheduled_end, le.created_at, le.updated_at, \
-             le.live_value_uri, le.live_value_protocol, le.live_values \
-             FROM live_events le JOIN feeds f ON f.feed_guid = le.feed_guid \
-             WHERE (le.feed_guid, le.live_item_guid) > (?1, ?2) AND {in_group} \
-             ORDER BY le.feed_guid, le.live_item_guid"
-        ))?;
-        let rows = stmt.query_map(params![feed_guid, live_item_guid, group.name()], |row| {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT le.live_item_guid, le.feed_guid, le.title, le.content_link, le.status, \
+         le.scheduled_start, le.scheduled_end, le.created_at, le.updated_at, \
+         le.live_value_uri, le.live_value_protocol, le.live_values \
+         FROM live_events le JOIN feeds f ON f.feed_guid = le.feed_guid {join} \
+         WHERE (?1 IS NULL OR (le.feed_guid, le.live_item_guid) > (?1, ?2)) \
+         AND {in_group} AND ({conditions}) ORDER BY le.feed_guid, le.live_item_guid"
+    ))?;
+    Ok(stmt
+        .query_map(rusqlite::params_from_iter(values), |row| {
             Ok(LiveEvent {
                 live_item_guid: row.get(0)?,
                 feed_guid: row.get(1)?,
@@ -2485,41 +2505,8 @@ pub fn get_live_events_after_cursor(
                 live_value_protocol: row.get(10)?,
                 live_values: live_values_column(row, 11)?,
             })
-        })?;
-        for row in rows {
-            events.push(row?);
-        }
-    } else {
-        let in_group = feed_group_condition("f", 1);
-        let mut stmt = conn.prepare(&format!(
-            "SELECT le.live_item_guid, le.feed_guid, le.title, le.content_link, le.status, \
-             le.scheduled_start, le.scheduled_end, le.created_at, le.updated_at, \
-             le.live_value_uri, le.live_value_protocol, le.live_values \
-             FROM live_events le JOIN feeds f ON f.feed_guid = le.feed_guid \
-             WHERE {in_group} \
-             ORDER BY le.feed_guid, le.live_item_guid"
-        ))?;
-        let rows = stmt.query_map(params![group.name()], |row| {
-            Ok(LiveEvent {
-                live_item_guid: row.get(0)?,
-                feed_guid: row.get(1)?,
-                title: row.get(2)?,
-                content_link: row.get(3)?,
-                status: row.get(4)?,
-                scheduled_start: row.get(5)?,
-                scheduled_end: row.get(6)?,
-                created_at: row.get(7)?,
-                updated_at: row.get(8)?,
-                live_value_uri: row.get(9)?,
-                live_value_protocol: row.get(10)?,
-                live_values: live_values_column(row, 11)?,
-            })
-        })?;
-        for row in rows {
-            events.push(row?);
-        }
-    }
-    Ok(events)
+        })?
+        .collect::<Result<_, _>>()?)
 }
 
 /// Replaces the current ephemeral live-event rows for a feed.

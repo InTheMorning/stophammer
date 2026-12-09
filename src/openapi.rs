@@ -745,6 +745,7 @@ fn spec_value(mode: DocMode) -> Value {
                                 "track_list": query::TRACK_LIST_INCLUDES
                             },
                             "search_filters": search_filters_example(),
+                            "list_filters": query::list_filter_capabilities(),
                             "medium_groups": ["music", "podcast"]
                         })
                     )
@@ -1152,6 +1153,42 @@ fn spec_value(mode: DocMode) -> Value {
         );
     }
 
+    // ADR 0126 item 62: each list declares every shared field and its row types.
+    let list_filters = query::list_filter_capabilities();
+    for (route, by_type) in &list_filters {
+        let operation = &mut paths
+            .get_mut(&format!("/v1/{route}"))
+            .expect("declared list path")["get"];
+        let parameters = operation["parameters"]
+            .as_array_mut()
+            .expect("list parameters");
+        for mut parameter in search_filter_params() {
+            let name = parameter["name"].as_str().expect("filter name");
+            let types = by_type
+                .iter()
+                .filter(|(_, fields)| fields.contains(&name))
+                .map(|(row_type, _)| *row_type)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let scope = if types.is_empty() {
+                "no list row type"
+            } else {
+                &types
+            };
+            parameter["description"] = json!(format!(
+                "{} On this list, applies to {scope}. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+                parameter["description"]
+                    .as_str()
+                    .expect("filter description")
+            ));
+            parameters.push(parameter);
+        }
+        operation["responses"]["400"] = json_response(
+            "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            json!({ "$ref": "#/components/schemas/SearchFilterErrorBody" }),
+            json!({"error": "min_duration is not supported for this list", "code": "unsupported_filter", "filter": "min_duration"}),
+        );
+    }
     json!({
         "openapi": "3.1.0",
         "info": {

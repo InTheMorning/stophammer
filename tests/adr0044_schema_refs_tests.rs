@@ -255,6 +255,8 @@ fn each_example_is_unchanged() {
                     && let Some(fields) = example.as_object_mut()
                 {
                     fields.remove("medium_groups");
+                    // ADR 0126 item 61 adds `list_filters`, also additive.
+                    fields.remove("list_filters");
                 }
                 example
             });

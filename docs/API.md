@@ -1475,6 +1475,26 @@ The older canonical `/v1/recent` route has been retired.
 
 ### GET /v1/feeds/recent
 
+The shared filters apply before pagination (ADR 0126 items 53 to 57).
+Unsupported fields give `400` with `code=unsupported_filter` and the field name in `filter`.
+Invalid values, duplicate positive fields, and more than 10 exclusions give `400` with `code=invalid_filter`.
+A field can have multiple exclusions. Other unknown parameters keep the usual list behavior.
+
+The filter row type is `feed` for a medium indexed as `feed` or `playlist`.
+The row type is `publisher` for `medium=publisher`.
+With `medium=all`, or an unindexed medium, each shared filter gives `unsupported_filter`.
+
+| Row type | Shared fields |
+|---|---|
+| `feed` | `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
+| `publisher` | `artist`, `title`, `host`, `role`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
+
+Text reads the feed index row. Values read the feed row.
+The value rules are the search rules of ADR 0100 items 16, 19, and 20.
+The role rules are ADR 0124 section 3.
+The filters apply together with `artist_key`, `named_feed_guid`, and the link fact filters.
+Only `stated_rel` and `two_way_links` use the scan limit.
+
 Lists source feeds in recent-source order for provenance/debugging workflows.
 
 - **Authentication:** None
@@ -1563,6 +1583,26 @@ with `has_more` true. Follow the cursor until `has_more` is false.
 ---
 
 ### GET /v1/feeds/by-name
+
+The shared filters apply before pagination (ADR 0126 items 53 to 57).
+Unsupported fields give `400` with `code=unsupported_filter` and the field name in `filter`.
+Invalid values, duplicate positive fields, and more than 10 exclusions give `400` with `code=invalid_filter`.
+A field can have multiple exclusions. Other unknown parameters keep the usual list behavior.
+
+The filter row type is `feed` for a medium indexed as `feed` or `playlist`.
+The row type is `publisher` for `medium=publisher`.
+With `medium=all`, or an unindexed medium, each shared filter gives `unsupported_filter`.
+
+| Row type | Shared fields |
+|---|---|
+| `feed` | `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
+| `publisher` | `artist`, `title`, `host`, `role`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
+
+Text reads the feed index row. Values read the feed row.
+The value rules are the search rules of ADR 0100 items 16, 19, and 20.
+The role rules are ADR 0124 section 3.
+The filters apply together with `artist_key`, `named_feed_guid`, and the link fact filters.
+Only `stated_rel` and `two_way_links` use the scan limit.
 
 Gives the feeds of one medium. The sequence is the stored sort key, then
 `feed_guid` (ADR 0070 section 2).
@@ -1735,7 +1775,39 @@ number of those feeds. ADR 0123 section 2 owns this route.
 
 ---
 
+### GET /v1/feeds/playlist-publishers
+
+Lists confirmed playlist publishers from the stored copy (ADR 0102 section 6).
+The sequence is newest playlist date first, then publisher feed GUID. Each key is descending.
+`cursor` continues after its date and GUID. `limit` selects the maximum row count.
+Each row gives `feed` and `newest_playlist_at`.
+
+The shared filters apply before pagination (ADR 0126 items 53 to 57).
+Unsupported fields give `400` with `code=unsupported_filter` and the field name in `filter`.
+Invalid values, duplicate positive fields, and more than 10 exclusions give `400` with `code=invalid_filter`.
+A field can have multiple exclusions. Other unknown parameters keep the usual list behavior.
+
+The filter row type is `publisher` (ADR 0126 items 54 and 58).
+The shared fields are `artist`, `title`, `host`, `role`, `not_q`, `not_artist`, `not_title`, `not_host`, and `not_role`.
+The fields read the publisher feed.
+The role filter uses the full role set, with roles from music links (ADR 0124).
+The filter selects rows from the copy before the cursor and limit apply.
+
 ### GET /v1/artist-names
+
+The shared filters apply before pagination (ADR 0126 items 53 to 57).
+Unsupported fields give `400` with `code=unsupported_filter` and the field name in `filter`.
+Invalid values, duplicate positive fields, and more than 10 exclusions give `400` with `code=invalid_filter`.
+A field can have multiple exclusions. Other unknown parameters keep the usual list behavior.
+
+The shared fields are `artist`, `title`, `host`, `not_q`, `not_artist`, `not_title`, and `not_host`.
+Each field applies to `feed` and `publisher` (ADR 0126 items 54 and 59).
+A publisher row reads its publisher feed.
+A name row keeps only releases that match, and recalculates `release_count`, `release_track_counts`, and `newest_release_at`.
+A name row with no kept release is not in the response.
+
+With `sort=date`, the computed dates determine the sequence before the cursor applies.
+The shared filter does not change the stored copy.
 
 Gives one `publisher` row for each feed with the medium `publisher`, and one
 `name` row for each sort key of the releases of the name level. ADR 0070
@@ -2109,6 +2181,18 @@ Gives an empty list. The route stays for compatibility (ADR 0106 section 4).
 ---
 
 ### GET /v1/live-items
+
+The shared filters apply before pagination (ADR 0126 items 53 to 57).
+Unsupported fields give `400` with `code=unsupported_filter` and the field name in `filter`.
+Invalid values, duplicate positive fields, and more than 10 exclusions give `400` with `code=invalid_filter`.
+A field can have multiple exclusions. Other unknown parameters keep the usual list behavior.
+
+The filter row type is `feed` in each `view` (ADR 0126 item 60).
+The shared fields are `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, and `host`.
+The exclusions are `not_q`, `not_artist`, `not_title`, `not_release`, and `not_host`.
+The fields read the feed of the live item.
+Thus `title` reads the feed title.
+The filters apply together with the existing live view and raw filters.
 
 Gives the live-event rows of every public feed. Each row also names its
 `feed_guid`. ADR 0064 section 6 owns this route.
@@ -2802,6 +2886,11 @@ The last row needs `type=publisher&include=link_facts`.
 ---
 
 ### GET /v1/node/capabilities
+
+`list_filters` maps each list route to its row types and accepted shared field names (ADR 0126 item 61).
+The route keys are `feeds/recent`, `feeds/by-name`, `feeds/playlist-publishers`, `artist-names`, and `live-items`.
+The artist list gives only the fields that the two row types apply.
+A client sends shared list filters only when this map lists them.
 
 Returns the node's capabilities, supported entity types, and valid `include`
 parameters. `entity_types` lists each value of the `type` parameter of

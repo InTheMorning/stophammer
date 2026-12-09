@@ -113,6 +113,177 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -162,6 +333,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -356,6 +542,177 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -403,6 +760,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -529,6 +901,177 @@
               "maximum": 200,
               "minimum": 1
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -568,6 +1111,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -670,6 +1228,177 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -716,6 +1445,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -1510,6 +2254,177 @@
               "maximum": 200,
               "minimum": 1
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1577,14 +2492,16 @@
             }
           },
           "400": {
-            "description": "Unknown view, unknown filter value, a raw filter with a view other than all, or an invalid cursor.",
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
                 },
                 "example": {
-                  "error": "Unknown view, unknown filter value, a raw filter with a view other than all, or an invalid cursor."
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -1652,6 +2569,120 @@
                     "track_list": [
                       "podcast_plays"
                     ]
+                  },
+                  "list_filters": {
+                    "artist-names": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host"
+                      ],
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host"
+                      ]
+                    },
+                    "feeds/by-name": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "release",
+                        "not_release",
+                        "not_q",
+                        "kind",
+                        "tracks",
+                        "min_tracks",
+                        "max_tracks",
+                        "after",
+                        "before",
+                        "host",
+                        "not_host"
+                      ],
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host",
+                        "role",
+                        "not_role"
+                      ]
+                    },
+                    "feeds/playlist-publishers": {
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host",
+                        "role",
+                        "not_role"
+                      ]
+                    },
+                    "feeds/recent": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "release",
+                        "not_release",
+                        "not_q",
+                        "kind",
+                        "tracks",
+                        "min_tracks",
+                        "max_tracks",
+                        "after",
+                        "before",
+                        "host",
+                        "not_host"
+                      ],
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host",
+                        "role",
+                        "not_role"
+                      ]
+                    },
+                    "live-items": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "release",
+                        "not_release",
+                        "not_q",
+                        "kind",
+                        "tracks",
+                        "min_tracks",
+                        "max_tracks",
+                        "after",
+                        "before",
+                        "host",
+                        "not_host"
+                      ]
+                    }
                   },
                   "medium_groups": [
                     "music",
@@ -2773,6 +3804,177 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2822,6 +4024,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -3016,6 +4233,177 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3063,6 +4451,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -3189,6 +4592,177 @@
               "maximum": 200,
               "minimum": 1
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3228,6 +4802,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -3330,6 +4919,177 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3376,6 +5136,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -4072,6 +5847,177 @@
               "maximum": 200,
               "minimum": 1
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4139,14 +6085,16 @@
             }
           },
           "400": {
-            "description": "Unknown view, unknown filter value, a raw filter with a view other than all, or an invalid cursor.",
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
                 },
                 "example": {
-                  "error": "Unknown view, unknown filter value, a raw filter with a view other than all, or an invalid cursor."
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -4214,6 +6162,120 @@
                     "track_list": [
                       "podcast_plays"
                     ]
+                  },
+                  "list_filters": {
+                    "artist-names": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host"
+                      ],
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host"
+                      ]
+                    },
+                    "feeds/by-name": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "release",
+                        "not_release",
+                        "not_q",
+                        "kind",
+                        "tracks",
+                        "min_tracks",
+                        "max_tracks",
+                        "after",
+                        "before",
+                        "host",
+                        "not_host"
+                      ],
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host",
+                        "role",
+                        "not_role"
+                      ]
+                    },
+                    "feeds/playlist-publishers": {
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host",
+                        "role",
+                        "not_role"
+                      ]
+                    },
+                    "feeds/recent": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "release",
+                        "not_release",
+                        "not_q",
+                        "kind",
+                        "tracks",
+                        "min_tracks",
+                        "max_tracks",
+                        "after",
+                        "before",
+                        "host",
+                        "not_host"
+                      ],
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host",
+                        "role",
+                        "not_role"
+                      ]
+                    },
+                    "live-items": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "release",
+                        "not_release",
+                        "not_q",
+                        "kind",
+                        "tracks",
+                        "min_tracks",
+                        "max_tracks",
+                        "after",
+                        "before",
+                        "host",
+                        "not_host"
+                      ]
+                    }
                   },
                   "medium_groups": [
                     "music",
@@ -5357,6 +7419,177 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5406,6 +7639,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -5600,6 +7848,177 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5647,6 +8066,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -5773,6 +8207,177 @@
               "maximum": 200,
               "minimum": 1
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5812,6 +8417,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -5914,6 +8534,177 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed, publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5960,6 +8751,21 @@
                     "cursor": null,
                     "has_more": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                },
+                "example": {
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -6754,6 +9560,177 @@
               "maximum": 200,
               "minimum": 1
             }
+          },
+          {
+            "name": "artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_artist",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_title",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. On a track it reads the title of the track or the title of its feed. Each word and each phrase can match either title, but a phrase in double quotes must match in one title (ADR 0085 section 4). ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_release",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_q",
+            "in": "query",
+            "description": "Text filter of ADR 0080. Words and phrases, as in `q`. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_tracks",
+            "in": "query",
+            "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "min_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "max_duration",
+            "in": "query",
+            "description": "Integer number of seconds from 0. Compared with the duration of a track. Each limit is included. A track with no duration does not match. ADR 0080 section 2. Applies to the types `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_host",
+            "in": "query",
+            "description": "Host name or address, with no scheme, path, port or user. Matches the host of the feed URL and its subdomains. The case and a trailing dot do not matter. A feed with no host does not match `host`, and `not_host` keeps it. ADR 0080 section 2. Applies to the types `feed`, `track`, `publisher`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_role",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6821,14 +9798,16 @@
             }
           },
           "400": {
-            "description": "Unknown view, unknown filter value, a raw filter with a view other than all, or an invalid cursor.",
+            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
+                  "$ref": "#/components/schemas/SearchFilterErrorBody"
                 },
                 "example": {
-                  "error": "Unknown view, unknown filter value, a raw filter with a view other than all, or an invalid cursor."
+                  "code": "unsupported_filter",
+                  "error": "min_duration is not supported for this list",
+                  "filter": "min_duration"
                 }
               }
             }
@@ -6896,6 +9875,120 @@
                     "track_list": [
                       "podcast_plays"
                     ]
+                  },
+                  "list_filters": {
+                    "artist-names": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host"
+                      ],
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host"
+                      ]
+                    },
+                    "feeds/by-name": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "release",
+                        "not_release",
+                        "not_q",
+                        "kind",
+                        "tracks",
+                        "min_tracks",
+                        "max_tracks",
+                        "after",
+                        "before",
+                        "host",
+                        "not_host"
+                      ],
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host",
+                        "role",
+                        "not_role"
+                      ]
+                    },
+                    "feeds/playlist-publishers": {
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host",
+                        "role",
+                        "not_role"
+                      ]
+                    },
+                    "feeds/recent": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "release",
+                        "not_release",
+                        "not_q",
+                        "kind",
+                        "tracks",
+                        "min_tracks",
+                        "max_tracks",
+                        "after",
+                        "before",
+                        "host",
+                        "not_host"
+                      ],
+                      "publisher": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "not_q",
+                        "host",
+                        "not_host",
+                        "role",
+                        "not_role"
+                      ]
+                    },
+                    "live-items": {
+                      "feed": [
+                        "artist",
+                        "not_artist",
+                        "title",
+                        "not_title",
+                        "release",
+                        "not_release",
+                        "not_q",
+                        "kind",
+                        "tracks",
+                        "min_tracks",
+                        "max_tracks",
+                        "after",
+                        "before",
+                        "host",
+                        "not_host"
+                      ]
+                    }
                   },
                   "medium_groups": [
                     "music",
@@ -8182,6 +11275,7 @@
           "entity_types",
           "include_params",
           "search_filters",
+          "list_filters",
           "medium_groups"
         ],
         "properties": {
@@ -8205,6 +11299,25 @@
             "additionalProperties": {
               "type": "array",
               "items": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "list_filters": {
+            "type": "object",
+            "description": "ADR 0126 item 61: accepted filter fields for each list and row type.",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "propertyNames": {
                 "type": "string"
               }
             },
