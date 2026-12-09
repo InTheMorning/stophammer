@@ -53,6 +53,11 @@ release, except the work in the next list.
   `podcast:liveValue` of a live item as `live_values`, for the orchestrator
   request of 2026-12-07 (Studio ADR 0323 item 3). The parser and the node
   change. No candidate holds it.
+- [ADR 0126](docs/adr/0126-the-lists-and-their-rows.md) is the one current
+  ADR of the lists. It supersedes ADR 0099 with the same item numbers. Its
+  items 53 to 62 let five list routes take the filter fields of the search,
+  for the orchestrator request of 2026-12-09. Only the node changes. No
+  candidate holds it.
 
 ### Open Checks
 
@@ -104,7 +109,7 @@ Each line gives the owner, the condition and the next action.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.
-- ADR 0099 item 36: when the gossip crawler sends changes, measure the time of
+- ADR 0126 item 36: when the gossip crawler sends changes, measure the time of
   a build of the artist list after a change.
 - ADR 0100 item 22: when a client reports a slow search, measure the first
   search after a restart of the primary again.

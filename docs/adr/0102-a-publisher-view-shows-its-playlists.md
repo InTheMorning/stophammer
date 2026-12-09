@@ -13,7 +13,7 @@ Accepted on 2026-11-17. Release 0.21.0 of 2026-11-17 holds it with §5a.
   first item.
 - Changes: [ADR 0049](archive/0049-publisher-relationships-are-rss-facts.md)
   §3 and §4
-- Changes: [ADR 0099](0099-the-lists-and-their-rows.md) items 14 and 51
+- Changes: [ADR 0099](archive/0099-the-lists-and-their-rows.md) items 14 and 51
 - Changed by: [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) §7.10, for §2. Accepted on
   2026-11-28. The back-link check reads the target feed of each item, not its
   attribute.

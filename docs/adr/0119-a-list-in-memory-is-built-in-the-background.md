@@ -7,7 +7,7 @@ Accepted on 2026-12-02 by the operator. musicindex.org requests 34 and 35.
   the artist list and to wait for a build. ADR 0102 §6 tells the node to
   store no result. Without this record, an agent can keep a client read on
   the build path.
-- Changes: [ADR 0099](0099-the-lists-and-their-rows.md) item 36 and its
+- Changes: [ADR 0099](archive/0099-the-lists-and-their-rows.md) item 36 and its
   invariant of the age of the artist list.
 - Changes: [ADR 0102](0102-a-publisher-view-shows-its-playlists.md) §6, the
   last paragraph.
@@ -17,6 +17,9 @@ Accepted on 2026-12-02 by the operator. musicindex.org requests 34 and 35.
 - Changed by: [ADR 0124](0124-a-search-filters-publisher-feeds-by-role.md) §4,
   for §1. Accepted on 2026-12-05. The copy of the artist list keeps the role
   set of each publisher feed, and the search reads it.
+- Changed by: [ADR 0126](0126-the-lists-and-their-rows.md) items 56 and 59,
+  for §2. Accepted on 2026-12-09. A read of a list with a filter also reads
+  the index rows of the filter.
 - Uses: ADR 0004 for the event log. Each change of a list row writes an
   event, so the highest `seq` tells when a copy is stale.
 

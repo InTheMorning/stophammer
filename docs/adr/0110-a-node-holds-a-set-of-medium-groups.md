@@ -88,7 +88,7 @@ Date: 2026-11-27
   for each medium, or can add a read with no group.
 - Changes: [ADR 0034](0034-adopt-rebuild-first-source-first-v1-music-schema.md):
   the source tables hold each group (section 5).
-- Changes: [ADR 0099](0099-the-lists-and-their-rows.md): the lists read only
+- Changes: [ADR 0099](archive/0099-the-lists-and-their-rows.md): the lists read only
   the group of their path, and a publisher row gets its items from the target
   feeds (sections 6 and 7).
 - Changes: [ADR 0100](0100-the-search.md) items 8 and 27: the search index

@@ -1,7 +1,7 @@
 # ADR 0084: A Search And A List Take A Sort
 
 ## Status
-Superseded by [ADR 0099](../0099-the-lists-and-their-rows.md) on 2026-11-14.
+Superseded by [ADR 0099](0099-the-lists-and-their-rows.md) on 2026-11-14.
 
 Accepted on 2026-11-06 by the operator, for v4vmm request 15. Tasks 001 to 003 give
 the build, which is complete. The primary runs this work in the candidate `v0.19.0-rc.7`, and no release carries it.

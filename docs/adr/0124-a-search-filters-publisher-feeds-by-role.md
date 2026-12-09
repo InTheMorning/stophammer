@@ -9,7 +9,7 @@ request of the orchestrator for the operator.
 - Changes: [ADR 0100](0100-the-search.md) items 15, 16, 18, 19 and 27.
 - Changes: [ADR 0119](0119-a-list-in-memory-is-built-in-the-background.md)
   §1. The search reads the copy of the artist list.
-- Uses: [ADR 0099](0099-the-lists-and-their-rows.md) item 14 for
+- Uses: [ADR 0126](0126-the-lists-and-their-rows.md) item 14 for
   `stated_rels` and the confirmed links. ADR 0049 §6 for the role tokens.
 - Uses: [ADR 0102](0102-a-publisher-view-shows-its-playlists.md) §1 for a
   confirmed playlist link and `two_way_playlist_link_count`.

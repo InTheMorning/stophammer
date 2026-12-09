@@ -1,40 +1,28 @@
-# ADR 0099: The Lists And Their Rows
+# ADR 0126: The Lists And Their Rows
 
 ## Status
 Accepted
 
-- Accepted: 2026-11-14. The operator accepted the consolidation of each
-  changed decision (musicindex-research `df7b823`). This ADR makes no new
-  decision. It restates each live rule of the ADRs that it supersedes, with
-  each change from a subsequent ADR.
-- Supersedes: [ADR 0068](archive/0068-a-publisher-row-gives-its-link-facts.md),
-  A Publisher Row Gives Its Link Facts.
-- Supersedes: [ADR 0070](archive/0070-a-name-list-gives-each-identity-one-row.md),
-  A Name List Gives Each Identity One Row.
-- Supersedes: [ADR 0071](archive/0071-a-list-row-links-what-it-names.md),
-  A List Row Links What It Names. ADR 0100 restates its §5.
-- Supersedes: [ADR 0084](archive/0084-a-search-and-a-list-take-a-sort.md),
-  A Search And A List Take A Sort.
-- Supersedes: [ADR 0085](archive/0085-a-name-list-takes-the-role-filters.md),
-  A Name List Takes The Role Filters, And A Track Title Filter Reads Its Feed.
-  ADR 0100 restates its §4 to §6.
-- Supersedes: [ADR 0089](archive/0089-an-artist-list-takes-newest-first.md),
-  An Artist List Takes Newest First.
-- Supersedes: [ADR 0090](archive/0090-a-name-sorts-by-a-folded-key.md),
-  A Name Sorts By A Folded Key.
-- Supersedes: [ADR 0091](archive/0091-an-artist-list-takes-the-role-filters.md),
-  An Artist List Takes The Role Filters.
-- Supersedes: [ADR 0092](archive/0092-an-artist-row-counts-its-releases-by-track-count.md),
-  An Artist Row Counts Its Releases By Track Count.
-- Changed by: [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md) §6 and §7. Accepted on
-  2026-11-28. A list reads only the medium group of its path, and a publisher
-  row gets its items from the target feeds.
+- Accepted: 2026-12-09, on the request of the orchestrator for the operator
+  (musicindex-research `4511aed`,
+  `research_notes/search/global-host-filter-findings.md`, section
+  "Orchestrator Check").
+- Supersedes: [ADR 0099](archive/0099-the-lists-and-their-rows.md), The Lists
+  And Their Rows. Items 1 to 52 of this ADR are items 1 to 52 of ADR 0099,
+  with the changes of the three ADRs below. ADR 0099 had three "Changed by"
+  lines, so the change of items 53 to 62 needs one current ADR for the area.
+- Restates: the change of [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md)
+  §6 and §7 to ADR 0099, in item 6. ADR 0110 stays current and owns the
+  rules of the groups.
+- Restates: the change of [ADR 0102](0102-a-publisher-view-shows-its-playlists.md)
+  §3 and §7 to ADR 0099 items 14 and 51, in items 14 and 51.
+- Restates: the change of [ADR 0119](0119-a-list-in-memory-is-built-in-the-background.md)
+  to ADR 0099 item 36 and its invariant, in item 36.
+- Changes: [ADR 0119](0119-a-list-in-memory-is-built-in-the-background.md)
+  §2. A read with a filter of item 53 reads the index rows of the filter
+  beside the copy (item 59).
 - Restates: the change of ADR 0091 §2 to ADR 0059 §1, in item 49.
 - Restates: the change of ADR 0092 to ADR 0076 §3, in item 14.
-- Revised: 2026-11-14. Item 18: the map and the count of a row come from the
-  same rows, also in the copy in memory of `GET /v1/artist-names`.
-- Revised: 2026-11-14. Item 36 and its invariant: a page reads no row of the
-  list. It reads the highest `seq` of the event log, to find a stale copy.
 - Uses: [ADR 0049](archive/0049-publisher-relationships-are-rss-facts.md) for
   the `publisher` view, the role tokens (§6), the confirmed links (§6a) and the
   artist count (§7). [ADR 0061](0061-a-publisher-read-counts-its-listed-artists.md)
@@ -43,33 +31,35 @@ Accepted
   [ADR 0076](0076-a-named-feed-entry-states-its-confirmation.md) for
   `two_way_validated` on a named feed entry, the filter `named_feed_guid` and
   the link facts of a search row.
-  [ADR 0100](0100-the-search.md) for the search index, `q`, the filters and the
-  rank. ADR 0044 §4 for a `v1` addition.
-- Changed by: [ADR 0102](0102-a-publisher-view-shows-its-playlists.md) §3
-  and §7, for items 14 and 51. Accepted on 2026-11-17.
-- Changed by: [ADR 0119](0119-a-list-in-memory-is-built-in-the-background.md),
-  for item 36 and the invariant of the age of the artist list. Accepted on
-  2026-12-02. A read does not build a copy that exists, and a task of the
-  node builds a stale copy again.
+  [ADR 0100](0100-the-search.md) for the search index, `q`, the filters, their
+  value rules, the error body and the rank. This ADR does not change it.
+  [ADR 0124](0124-a-search-filters-publisher-feeds-by-role.md) §1 to §4 for
+  `role` and `not_role`.
+  [ADR 0064](0064-a-live-item-is-an-rss-fact.md) §6 for
+  `GET /v1/live-items`. ADR 0044 §4 for a `v1` addition.
 
 ## Date
-2026-11-14
+2026-12-09
 
 ## Context
 
-- Nine ADRs from 2026-10-01 to 2026-11-08 made the list rules: the release
-  lists, the artist list, the link facts, the sort and the name keys. Each
-  subsequent ADR changed some items of an earlier ADR. On 2026-11-14 the shared
-  ADR link guard found four ADRs of this area with more than three changes.
-- The global decision of 2026-11-14 (musicindex-research `df7b823`) sets one
-  current ADR for an area after three changes. This ADR is that ADR for the
-  lists. ADR 0100 is that ADR for the search.
-- ADR 0084 gives the sort of the lists and of the search. This ADR keeps the
-  full sort rule, because one rule orders the four routes.
+- ADR 0099 of 2026-11-14 was the one current ADR of the lists. ADR 0110,
+  ADR 0102 and ADR 0119 then changed it. The global rule of
+  `CLAUDE.md` §Consolidate A Changed Decision permits no fourth change.
+- On 2026-12-09 the orchestrator sent a request that the operator approved.
+  The lists must take the filter set of `GET /v1/search`, so that an app
+  can apply one global filter, for example `-host:wavlake.com`, to each list.
+- On 2026-12-09 the five list routes of item 53 ignored `not_host` and gave
+  `200` with the same body. `ListQuery` in `src/query.rs` has no filter field.
+- `GET /v1/hosts` gave 9,183 of 10,416 feeds (88.2%) with the hosts
+  `wavlake.com` and `feeds.wavlake.com`.
+- A filter in the client needs 14 requests on `GET /v1/feeds/by-name`, and 17
+  requests on the publisher feeds, to fill a page of 20 rows. A search with
+  `not_host` fills 20 rows with one request.
 - The superseded ADRs keep their context, their evidence, their alternatives
   and their checks in `docs/adr/archive/`. The item map at the end of this ADR
-  gives the new item of each old section. A citation in code or in a test, for
-  example "ADR 0084 §9", resolves through that map.
+  gives the item of each old section. A citation in code or in a test, for
+  example "ADR 0099 item 36" or "ADR 0084 §9", resolves through that map.
 
 ## Decision
 
@@ -95,6 +85,12 @@ Accepted
 6. Each route, field, include, filter and parameter of this ADR is a `v1`
    addition (ADR 0044 §4). Each route is in the OpenAPI document with the
    schema of its row type.
+   - Each route is a route of each group path (ADR 0110 §6.1). It gives only
+     the rows of the group of its path (ADR 0110 §6.2).
+   - `medium` takes one medium of the group or `all`. With no `medium`, a
+     route uses the default medium of the group (ADR 0110 §6.4).
+   - A `publisher` row of a path gives only the items of the group of the
+     path, and its counts count only those items (ADR 0110 §7.6).
 
 ### The Name Keys
 
@@ -163,6 +159,11 @@ Accepted
     | `agreed_roles` | The different role tokens of the confirmed links with `role_agreement` `both`, sorted |
     | `confirmed_release_artists` | The value of ADR 0061 §1, over the confirmed links |
     | `release_track_counts` | Item 17 |
+    | `two_way_playlist_link_count` | The count of the confirmed `publisher_to_playlist` rows (ADR 0102 §1 and §3) |
+
+    A playlist is not a release. A `publisher_to_playlist` row changes no other
+    field of this table, no field of items 15 and 17, and no `release_count` or
+    `newest_release_at` (ADR 0102 §3).
 
     `GET /v1/feeds/recent`, `GET /v1/feeds/by-name` and `GET /v1/artist-names`
     take the include. ADR 0076 §3 gives it on a `publisher` row of
@@ -308,15 +309,15 @@ Accepted
 35. The name level uses the link facts of the `publisher` view. The node has no
     second rule for it.
 36. The node builds the full artist list with items 29 to 35 and keeps it in
-    memory. A page reads the copy in memory and no row of the list. It reads
-    only the highest `seq` of the event log, to find a stale copy.
-    - The copy records the highest `seq` of the event log at its build.
-    - When the highest `seq` changes, the copy is stale. The next request builds
-      the list again.
-    - The node builds the list at most one time in each 30 seconds. During a
-      burst of changes, a page can thus give a list that is at most 30 seconds
-      old.
-    - Only one build runs at a time. A request during a build waits for it.
+    memory. ADR 0119 gives how the node builds the copy and how a read uses it:
+    - The copy records the highest `seq` of the event log at the start of its
+      build. When the highest `seq` changes, the copy is stale.
+    - A page reads the current copy, also when the copy is stale. A page with
+      no filter of item 53 reads no row of the list. Only the first read of a
+      group after a start of the node waits for the first build.
+    - A task of the node builds a stale copy again, at most one time in each
+      30 seconds. A copy can thus be older than the last change by 30 seconds,
+      plus one second and the time of one build.
 
     The node stores no derived table for the list.
 37. The build computes the link facts of items 14 and 15 for each `publisher`
@@ -436,18 +437,219 @@ Accepted
     | `artist_row_release_artist` | `capabilities` | `release_artist` and `release_artist_source` of item 15 |
     | `publisher_row_date` | `capabilities` | Item 49 |
     | `release_track_counts` | `capabilities` | Items 17 and 18 |
+    | `playlist_links` | `capabilities` | `two_way_playlist_link_count` of item 14, and ADR 0102 §1 to §6 |
+    | `list_filters` | A map of its own | Items 53 to 62 (item 61) |
 
     A client with no `release_track_counts` flag keeps the word "releases".
 52. A list route ignores a parameter that it does not know. So a node with no
     such addition gives the usual list, with no error. A client sends a
-    parameter of this ADR only when the node lists its name.
+    parameter of this ADR only when the node lists its name. Each list route
+    knows each filter field of item 53, and item 55 gives its errors.
+
+### The Shared Filter
+
+53. One filter type holds the filter fields of the search and of the lists.
+    The fields are the parameters of ADR 0100 items 15 and 19 and of
+    ADR 0124 §3:
+
+    - The positive fields `artist`, `title`, `release`, `kind`, `tracks`,
+      `min_tracks`, `max_tracks`, `after`, `before`, `min_duration`,
+      `max_duration`, `host` and `role`.
+    - The exclusions `not_q`, `not_artist`, `not_title`, `not_release`,
+      `not_host` and `not_role`.
+
+    These routes take the filter, in each group path: `GET /v1/feeds/recent`,
+    `GET /v1/feeds/by-name`, `GET /v1/feeds/playlist-publishers`,
+    `GET /v1/artist-names` and `GET /v1/live-items`. `GET /v1/search` keeps
+    the rules of ADR 0100 and ADR 0124.
+
+    - The value rules of ADR 0100 items 16, 19 and 20, and of ADR 0124 §3,
+      apply on each route. The `host` rule is ADR 0100 item 20.
+    - The code has one table of the fields. For each field, it gives the row
+      types that apply the field (item 54). The search, the lists and the
+      capabilities read this table.
+    - A new filter field is a new row of this table. The decision that adds
+      it names the row types that apply it. Thus the search and the lists get
+      the field in the same change.
+    - `medium` and `q` are not fields of the shared filter. A list keeps its
+      own `medium` of item 6. `medium` of a search and `medium` of a list have
+      different values. Thus a client does not copy the `medium` of a global
+      filter into a list request.
+54. A list applies the filter to one row type of ADR 0100 item 15. The
+    column of that row type in that table gives the fields of the route. It
+    also gives what each field reads:
+
+    | Route | The record that the filter reads | Row type |
+    |---|---|---|
+    | `GET /v1/feeds/recent`, `GET /v1/feeds/by-name` | The feed of the row | `feed` when `medium` names a medium of the index row type `feed` or `playlist`. `publisher` when `medium=publisher` |
+    | `GET /v1/feeds/playlist-publishers` | The publisher feed of the row | `publisher` |
+    | `GET /v1/artist-names` | Each release of a `name` row. The feed of a `publisher` row (item 59) | The fields that apply to `feed` and also to `publisher` |
+    | `GET /v1/live-items` | The feed of the live item | `feed` |
+
+    - `GET /v1/artist-names` gives two kinds of row in one list. Thus it
+      applies only the fields that apply to the two row types: `artist`,
+      `title`, `host`, `not_q`, `not_artist`, `not_title` and `not_host`.
+    - `role` and `not_role` apply only to the row type `publisher`.
+      `min_duration` and `max_duration` apply to no list, because they read a
+      track.
+    - `GET /v1/feeds/recent` and `GET /v1/feeds/by-name` with `medium=all`, or
+      with a medium that has no index row type, apply no field.
+55. A list refuses a filter that it cannot apply. The body is the body of
+    ADR 0100 item 21:
+
+    | Code | Cause |
+    |---|---|
+    | `unsupported_filter` | The route, with its `medium`, does not apply the field (item 54) |
+    | `invalid_filter` | The value is not correct, a positive field repeats, or the request has more than 10 exclusions |
+
+    - `filter` gives the name of the field.
+    - A list request with no filter field gives the usual list. The code
+      `missing_positive_term` is only a code of the search.
+    - A parameter that is not a filter field keeps the rule of item 52.
+    - Thus a client never gets rows that a filter it sent did not reduce,
+      from a node that gives `list_filters` (item 61). An older node ignores
+      each field, so a client sends a field only when item 61 lists it.
+56. The filter selects rows. It applies before the page:
+    - The filter uses the conditions of the search. A value field reads the
+      `feeds` row. A text field reads the index row of the feed. The role
+      set and the group of a `publisher` row come from ADR 0124 §4 and
+      ADR 0110 §7.6, as in the search.
+    - A route that reads its rows with SQL adds the conditions to that
+      query. A route that reads its rows from a copy in memory reads, in one
+      query, which feeds of its rows the filter keeps. The node does not
+      make a list of each feed that the filter keeps.
+    - The route keeps each row whose record the filter keeps, before it
+      counts `limit`.
+    - A page thus holds `limit` rows when that many rows match. `has_more`
+      is true only when a further row matches. The scan limit of item 25
+      is the only exception (item 57).
+    - The sequence, `sort`, `reverse`, `from` and the cursor format of each
+      route do not change. A cursor is valid only with the parameters of the
+      request that gave it (item 47). Item 59 gives the only exception, the
+      date sequence of the artist list.
+    - The filter adds no row and changes no field of a row. Item 59 gives
+      the only exception, the counts and the dates of a `name` row.
+    - A feed with no index row has no text for the filter. A positive text
+      field does not keep it, and a text exclusion does not remove it. A
+      value field reads its `feeds` row.
+57. The filter applies together with each other parameter of the route:
+    `stated_rel`, `two_way_links`, `artist_key`, `named_feed_guid`, `from`,
+    `sort`, `reverse`, `include`, and the `view` and the filters of
+    ADR 0064 §6.
+    - The scan limit of item 25 applies only to `stated_rel` and
+      `two_way_links`. It counts only the rows that the filter keeps. Thus,
+      with these two parameters, a page can hold fewer rows than `limit`
+      and give `has_more` true, as item 25 states.
+    - On `GET /v1/live-items`, the filter applies in each `view`.
+58. `GET /v1/feeds/playlist-publishers` keeps each row of its copy whose
+    publisher feed the filter keeps. `role` keeps the feeds of the full role
+    set of ADR 0124 §1 and §2, as on `GET /v1/feeds/recent?medium=publisher`.
+59. On `GET /v1/artist-names`, the filter reads a different record for each
+    kind of row:
+    - A `publisher` row stays when the filter keeps its publisher feed, with
+      the row type `publisher`. Its fields do not change. Thus, with
+      `stated_rel` or `two_way_links`, the set of rows stays the set of
+      `GET /v1/feeds/recent?medium=publisher` with the same filters
+      (item 38).
+    - A `name` row stands for its releases in the copy, the set of its
+      `artist_key` (item 27). The row keeps the releases of that set that the
+      filter keeps, with the row type `feed`.
+    - `release_count`, `release_track_counts` and `newest_release_at` of a
+      `name` row count only the kept releases. A `name` row with no kept
+      release is not in the list.
+    - The node reads the kept releases, their track counts and their dates in
+      one read of the database at each request with a filter. The copy of
+      item 36 does not change, and the node stores no filtered copy.
+    - With `sort=date` and a filter, the node computes the dates of the
+      `name` rows. Then it puts all kept rows in the sequence of item 40.
+      After that, it applies the cursor. The cursor format does not change, and the
+      cursor holds the computed date.
+    - A `name` row with the key `K` and a filter gives the same releases as
+      `GET /v1/feeds/recent?artist_key=K` with the same filter. This is true
+      when the two reads use the same copy and no write occurs between them.
+60. `GET /v1/live-items` keeps each live item whose feed the filter keeps.
+    The sequence by `feed_guid` and `live_item_guid` does not change.
+    `title` and `not_title` read the title of the feed, not the title of
+    the live item.
+61. `GET /v1/node/capabilities` gives `list_filters`, a map from each route
+    of item 53 to a map from its row type to the names of its fields:
+
+    ```json
+    "list_filters": {
+      "feeds/recent": {"feed": ["artist", "..."], "publisher": ["artist", "..."]},
+      "feeds/by-name": {"feed": ["..."], "publisher": ["..."]},
+      "feeds/playlist-publishers": {"publisher": ["..."]},
+      "artist-names": {"feed": ["..."], "publisher": ["..."]},
+      "live-items": {"feed": ["..."]}
+    }
+    ```
+
+    - A route key is the path after the group prefix and `v1/`.
+    - The map comes from the table of item 53. The handlers read the same
+      table, so the map and the refusals of item 55 agree.
+    - A client applies a global filter to a list request only with the
+      fields that the map lists for that route and row type.
+62. `/openapi.json` declares each field of item 53 on each route of item 53.
+    Each description names the row types that apply it. The `400` of each
+    route gives the error body of ADR 0100 item 21.
+    `tests/fixtures/v1-schema-fields.json` holds each new property (ADR 0044).
+
+## Alternatives Considered
+
+### A list refuses each parameter that it does not know
+
+The orchestrator recommended this rule. The search has it (ADR 0100
+item 21). But item 52 permits a client to send a parameter that a list
+ignores, and a client of today can do this. A refusal of each unknown name
+can thus break a client that works now. It also does not protect a client
+from an older node, which ignores each field. The capabilities of item 61
+protect the client from the two nodes.
+
+Item 55 refuses each field that the
+node knows and the route does not apply.
+
+### A filter after the read, with a scan limit
+
+This is the method of `stated_rel` (item 25). Item 57 keeps it only for
+`stated_rel` and `two_way_links`. A page can then be short or
+empty with `has_more` true. With `not_host=wavlake.com`, about 88% of the
+music feeds do not match, so most pages are short. The request asks for
+full pages, as the search gives.
+
+### The releases of a `publisher` row of the artist list
+
+The filter could read the releases that name a publisher feed, as for a
+`name` row. Then `not_host` would keep a publisher feed on the excluded host
+when one of its releases has another host. The set of item 38 would also not
+equal the set of `GET /v1/feeds/recent?medium=publisher`. Item 59 thus reads
+the publisher feed.
+
+### The counts of the artist list without the filter
+
+A `name` row would then show releases that the global filter hides, and a
+row whose releases all have the excluded host would stay. The orchestrator
+recommended item 59.
+
+### A filter in the client
+
+Context gives the cost: 14 to 17 requests for one page of 20 rows.
 
 ## Consequences
 
 - One current ADR holds the rules of the lists. A reader does not merge nine
   ADRs to find one rule.
 - The code and the tests keep their citations of the superseded ADRs. The item
-  map gives the item of each citation.
+  map gives the item of each citation. Item N of ADR 0099 is item N of this
+  ADR.
+- An app can apply one global filter to the search and to the five lists,
+  with the fields that item 61 lists for each route.
+- A read of `GET /v1/artist-names` with a filter reads the database. It
+  costs more than a read with no filter, which reads only the copy. With
+  `sort=date`, it also sorts the kept rows.
+- `GET /v1/artist-names` refuses `release`, `kind`, the track fields, the
+  dates and `role`, because one of its two row types does not apply them.
+- A new filter field of the search is also a field of the lists, unless its
+  decision gives a different set of row types.
 
 ## Invariants
 
@@ -456,11 +658,14 @@ Accepted
 - A cursor continues a list with no gap and no repeat when no write occurs.
 - The artist list merges no `publisher` row and no `name` row by text.
 - The artist list in memory is at most 30 seconds older than the last change of
-  the event log.
-- A page of `GET /v1/artist-names` reads no row of the list. It reads only the
-  highest `seq` of the event log.
-- With a filter, `GET /v1/artist-names` gives no `name` row, and its set equals
-  the set of `GET /v1/feeds/recent?medium=publisher` with the same filter.
+  the event log. Add one second and the time of one build (ADR 0119 §3).
+- A page of `GET /v1/artist-names` with no filter of item 53 reads no row of
+  the list.
+- With `stated_rel` or `two_way_links`, `GET /v1/artist-names` gives no `name`
+  row, and its set equals the set of `GET /v1/feeds/recent?medium=publisher`
+  with the same filter.
+- A filter of item 53 never adds a row to a list.
+- A list never gives `200` for a filter field that it does not apply.
 - Each key of the `#` group comes before each key that starts with a letter. A
   run of digits sorts by its value, up to 20 digits.
 - A row with no sort key comes last in each direction.
@@ -477,7 +682,7 @@ These tests prove the items. Each file keeps the name of the ADR that added it.
 |---|---|
 | 1, 3, 22 | `tests/adr0071_row_link_guard_tests.rs` |
 | 7 to 12 | Unit tests of `order_key` in `src/model.rs`, `tests/adr0090_order_key_tests.rs` |
-| 14 to 16 | `tests/adr0068_link_facts_tests.rs`, `tests/adr0071_artist_list_link_facts_tests.rs`, `tests/adr0091_role_filters_and_row_date_tests.rs` |
+| 14 to 16 | `tests/adr0068_link_facts_tests.rs`, `tests/adr0102_playlist_counts_tests.rs`, `tests/adr0071_artist_list_link_facts_tests.rs`, `tests/adr0091_role_filters_and_row_date_tests.rs` |
 | 17, 18 | `tests/adr0092_release_track_counts_tests.rs` |
 | 19 to 21 | `tests/adr0070_release_list_tests.rs`, `tests/adr0070_artist_list_tests.rs`, `tests/adr0090_order_key_tests.rs` |
 | 23 | `tests/adr0071_named_feeds_tests.rs` |
@@ -489,6 +694,39 @@ These tests prove the items. Each file keeps the name of the ADR that added it.
 | 41 to 48, 50 | `tests/adr0084_sort_tests.rs`, `tests/adr0090_order_key_tests.rs` |
 | 49 | `tests/adr0091_role_filters_and_row_date_tests.rs` |
 | 51 | The capability tests of each file above |
+| 53 to 62 | `tests/adr0126_list_filter_tests.rs` |
+
+`tests/adr0126_list_filter_tests.rs` proves these rules:
+
+- `not_host` and `host` on each route of item 53 keep only the rows whose
+  record of item 54 matches. Two pages are full (items 54, 56, 58 and 60).
+- A text field and an exclusion on `GET /v1/feeds/by-name` keep the
+  sequence and the cursor of the route (item 56).
+- `role` on `GET /v1/feeds/recent?medium=publisher` and on
+  `GET /v1/feeds/playlist-publishers` keeps the feeds of the role set
+  (items 54 and 58).
+- `GET /v1/artist-names` with `not_host` leaves out a `name` row with no kept
+  release and counts only the kept releases in `release_count`,
+  `release_track_counts` and `newest_release_at`. The releases of a filtered
+  `name` row equal the rows of `GET /v1/feeds/recent?artist_key=K` with the
+  same filter (item 59).
+- `GET /v1/artist-names` with `not_host` leaves out a `publisher` row whose
+  publisher feed has that host, and keeps a `publisher` row whose feed has
+  another host (item 59).
+- `GET /v1/artist-names?sort=date` with a filter gives the rows in the order
+  of the computed dates. Two pages give each row one time (item 59).
+- A feed with no index row stays in a list with `not_title`, and it is not
+  in a list with `title` (item 56).
+- `role=curator` on `GET /v1/feeds/playlist-publishers` keeps a feed that a
+  music link with the role `curator` gives (item 58).
+- `GET /v1/live-items` with `not_host` leaves out the live items of a feed
+  with that host, in each `view` (items 57 and 60).
+- `min_duration` on each list, `role` and `kind` on `GET /v1/artist-names`, and each
+  field with `medium=all` give `unsupported_filter`. A bad value, a repeated
+  positive field and 11 exclusions give `invalid_filter` (item 55).
+- A parameter that is not a filter field gives the usual list (item 52).
+- `list_filters` lists, for each route and row type, the fields that the
+  handler accepts (item 61).
 
 The guards of ADR 0044 cover each parameter and field in the OpenAPI document
 and in `tests/fixtures/v1-schema-fields.json`.
@@ -504,6 +742,12 @@ Item 39: for each row of the artist list on a copy of a backup,
 `newest_release_at` must be the newest date of `db::get_feeds_naming_feed` for a
 `publisher` row. A test cannot read that function on a copy of production data.
 The check of 2026-11-08 found no difference in 2,090 rows.
+
+Items 56 and 59: after the deploy, the main session reads
+`GET /v1/feeds/by-name?not_host=wavlake.com&limit=20` and
+`GET /v1/artist-names?not_host=wavlake.com&limit=20` on the primary. Each
+must give 20 rows with no `wavlake.com` feed. It records the time of the
+two reads in the ADR status.
 
 ### Visual
 
@@ -567,3 +811,8 @@ The v4vmm operator checks these:
 | ADR 0091 §3 | Item 51 |
 | ADR 0092 §1, §1a, §1b | Items 17 and 18 |
 | ADR 0092 §2 | Item 51 |
+| ADR 0099 item N | Item N, for each item from 1 to 52 |
+| ADR 0102 §3 | Item 14 |
+| ADR 0102 §7 | Item 51 |
+| ADR 0110 §6 and §7, the change to ADR 0099 | Item 6 |
+| ADR 0119, the change to ADR 0099 item 36 | Item 36 |

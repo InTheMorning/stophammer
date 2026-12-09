@@ -38,7 +38,7 @@ Accepted
   a positive term, and a repeated `medium` gives `invalid_filter`.
 - Uses: [ADR 0022](0022-fts5-search-architecture.md) for `search_entities`, the
   rowid, the quality weight and the cursor.
-  [ADR 0099](0099-the-lists-and-their-rows.md) for `sort`, `reverse`, the order
+  [ADR 0126](0126-the-lists-and-their-rows.md) for `sort`, `reverse`, the order
   key and the sort fields of a search row.
   [ADR 0076](0076-a-named-feed-entry-states-its-confirmation.md) §3 for the link
   facts of a `publisher` row. ADR 0046 for a repair at open. ADR 0044 for the
