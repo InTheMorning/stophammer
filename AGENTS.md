@@ -12,11 +12,10 @@ candidate `v0.25.1-rc.4`. The three repositories have the tag `v0.25.1`. On
 `3e37a0b`, which is the commit of `v0.25.1` and of `v0.25.1-rc.4`. The node
 holds the groups `music` and `podcast`.
 
-The candidate `v0.26.0-rc.5` runs on the primary. On 2026-12-05,
-`GET /node/info` gave the version 0.26.0 and the revision `dd804fe`. It
-holds ADR 0119 to ADR 0124. The agent checks of rc.1, of ADR 0123 on rc.4
-and of ADR 0124 on rc.5 passed, and the first ADR 0121 reports of rc.2 were
-counted.
+The candidate `v0.26.0-rc.8` runs on the primary. On 2026-12-10,
+`GET /node/info` gave the version 0.26.0 and the revision `34ab2e3`. It
+holds ADR 0119 to ADR 0127, and `GET /v1/node/capabilities` lists
+`track_batch`.
 
 `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
 gives how a release promotes its candidate, and
@@ -37,57 +36,48 @@ release, except the work in the next list.
 - [ADR 0121](docs/adr/0121-a-source-that-gives-no-feed-retires-its-feed.md)
   retires a held feed when its source gives no feed. The node and the crawler
   must ship in the same release (ADR 0121 §5). Only the candidates
-  `v0.26.0-rc.2` to `v0.26.0-rc.5` hold it.
+  `v0.26.0-rc.2` to `v0.26.0-rc.8` hold it.
 - [ADR 0122](docs/adr/0122-a-404-from-any-host-is-a-gone-answer.md) counts a
   `404` from each host as a gone answer. Only the node changes. Only the
-  candidates `v0.26.0-rc.3` to `v0.26.0-rc.5` hold it.
+  candidates `v0.26.0-rc.3` to `v0.26.0-rc.8` hold it.
 - [ADR 0123](docs/adr/0123-a-search-can-hold-only-exclusions.md) lets a
   search with only exclusions run and adds `GET /v1/hosts`, for the
   orchestrator request of 2026-12-03. Only the node changes. Only the
-  candidates `v0.26.0-rc.4` and `v0.26.0-rc.5` hold it.
+  candidates `v0.26.0-rc.4` to `v0.26.0-rc.8` hold it.
 - [ADR 0124](docs/adr/0124-a-search-filters-publisher-feeds-by-role.md) lets
   `GET /v1/search?type=publisher` take `role` and `not_role`, for the
   orchestrator request of 2026-12-05. Only the node changes. Only the
-  candidate `v0.26.0-rc.5` holds it.
+  candidates `v0.26.0-rc.5` to `v0.26.0-rc.8` hold it.
 - [ADR 0125](docs/adr/0125-a-live-item-keeps-each-live-value.md) keeps each
   `podcast:liveValue` of a live item as `live_values`, for the orchestrator
   request of 2026-12-07 (Studio ADR 0323 item 3). The parser and the node
-  change. No candidate holds it.
+  change. Only the candidates `v0.26.0-rc.6` to `v0.26.0-rc.8` hold it.
 - [ADR 0126](docs/adr/0126-the-lists-and-their-rows.md) is the one current
   ADR of the lists. It supersedes ADR 0099 with the same item numbers. Its
   items 53 to 62 let five list routes take the filter fields of the search,
-  for the orchestrator request of 2026-12-09. Only the node changes. No
-  candidate holds it.
+  for the orchestrator request of 2026-12-09. Only the node changes. Only the
+  candidates `v0.26.0-rc.7` and `v0.26.0-rc.8` hold it.
 - `src/request_timing.rs` writes a summary of the request times of each route
   pattern to the log, for the orchestrator request of 2026-12-10. The record
-  is `docs/tasks/request-timing-task-001.md`. Only the node changes. No
-  candidate holds it.
+  is `docs/tasks/request-timing-task-001.md`. Only the node changes. Only the
+  candidate `v0.26.0-rc.8` holds it.
 - The reads of `include=link_facts` use cached statements and one read of
   each listed feed, for part 1 of the orchestrator brief of 2026-12-10
   (`~/build/musicindex-research/research_notes/performance/read-speed-brief.md`).
-  The answers do not change. Only the node changes. No candidate holds it.
+  The answers do not change. Only the node changes. Only the candidate
+  `v0.26.0-rc.8` holds it.
 - [ADR 0127](docs/adr/0127-a-client-reads-many-tracks-in-one-request.md) adds
   `POST /v1/track-batch`, for part 2 of the same brief. Only the node changes.
-  No candidate holds it.
+  Only the candidate `v0.26.0-rc.8` holds it.
 
 ### Open Checks
 
 Each line gives the owner, the condition and the next action.
 
-- ADR 0121: after the deploy, the two rssblue.com feeds of its "Context"
-  retire with `source_not_a_feed` after two crawls 24 hours or more apart.
-  Examine `GET /v1/feeds/d4f26705-9d15-5b03-ac39-83da0c3bba59` and
-  `GET /v1/feeds/fd8afd2e-16e3-5509-b867-b94dcc65baa3` after the `refresh`
-  of 2026-12-06. A `feed` crawl of the two URLs gave the first counted
-  report of each on 2026-12-03 at 02:01 UTC. The check passes when each
-  gives `404`.
-- ADR 0122: the MSP test feed `c3f1618f-92c4-4994-bf25-5c986daa7e0c`
-  retires with `source_gone` at the `refresh` of 2026-12-06. A `feed` crawl
-  on rc.3 gave its first answer, `source_gone_observed`, on 2026-12-03.
-  Examine `GET /v1/feeds/c3f1618f-92c4-4994-bf25-5c986daa7e0c` after that
-  `refresh`. The check passes when it gives `404`. After the same `refresh`,
-  count the `ADR 0067` lines of the primary log, to see how many feeds the
-  first pass under ADR 0122 counted.
+- `v0.26.0-rc.8`: check that `gossip` is up on the new image, and that the
+  primary log has the summary lines of `src/request_timing.rs`.
+- ADR 0122: count the `ADR 0067` lines of the primary log of the `refresh` of
+  2026-12-06, to see how many feeds the first pass under ADR 0122 counted.
 - ADR 0098 §2: count the feeds with a recipient of `type="lightning"` in the
   first backup after 2026-11-24. The ADR status gives the first count.
 - [ADR 0057 task 003](docs/tasks/adr-0057-task-003-a-block-skips-the-verifier-chain.md):
