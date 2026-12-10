@@ -606,6 +606,44 @@ pub fn build_rate_limiter(rps: u32, burst: u32) -> IpRateLimiter {
     RateLimiter::keyed(quota)
 }
 
+/// Applies the rate limit to each request except the health check
+///
+/// # Panics
+///
+/// Panics if the static rate limit response is invalid.
+pub fn apply_rate_limit_layer(
+    router: Router,
+    limiter: Arc<IpRateLimiter>,
+    trust_proxy: bool,
+) -> Router {
+    router.layer(axum::middleware::from_fn(
+        move |request: axum::http::Request<axum::body::Body>, next: axum::middleware::Next| {
+            let limiter = Arc::clone(&limiter);
+            async move {
+                // The health check bypasses the rate limit.
+                if request.uri().path() == "/health" {
+                    return next.run(request).await;
+                }
+
+                let peer = request
+                    .extensions()
+                    .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+                    .map(|ci| ci.0.ip());
+                let ip = rate_limit_key(request.headers(), peer, trust_proxy);
+
+                match limiter.check_key(&ip) {
+                    Ok(()) => next.run(request).await,
+                    Err(_) => axum::http::Response::builder()
+                        .status(axum::http::StatusCode::TOO_MANY_REQUESTS)
+                        .header("content-type", "application/json")
+                        .body(axum::body::Body::from(r#"{"error":"rate limit exceeded"}"#))
+                        .expect("static response is valid"),
+                }
+            }
+        },
+    ))
+}
+
 /// Interval at which the serving layer removes idle keys from the limiter.
 pub const RATE_LIMIT_SWEEP_INTERVAL: Duration = Duration::from_secs(60);
 

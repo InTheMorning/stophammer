@@ -58,6 +58,10 @@ release, except the work in the next list.
   items 53 to 62 let five list routes take the filter fields of the search,
   for the orchestrator request of 2026-12-09. Only the node changes. No
   candidate holds it.
+- `src/request_timing.rs` writes a summary of the request times of each route
+  pattern to the log, for the orchestrator request of 2026-12-10. The record
+  is `docs/tasks/request-timing-task-001.md`. Only the node changes. No
+  candidate holds it.
 
 ### Open Checks
 

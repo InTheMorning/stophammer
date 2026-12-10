@@ -111,6 +111,14 @@ Primary and community modes. Rate limit per IP in requests per second. Default: 
 .B RATE_LIMIT_BURST
 Primary and community modes. Maximum request burst per IP. Default: 100.
 .TP
+.B REQUEST_TIMING_INTERVAL_SECS
+Primary and community modes. Seconds between request time summaries. Default: 600.
+Set to 0 to disable all request timing. Invalid values use the default.
+.TP
+.B SLOW_REQUEST_MS
+Primary and community modes. Slow request limit in milliseconds. Default: 500.
+Set to 0 to disable slow request lines. Invalid values use the default.
+.TP
 .B TRUST_PROXY
 Primary and community modes. Set to true or 1 to use X-Real-IP for rate limits.
 Default: false. Use only behind a trusted proxy.

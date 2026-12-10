@@ -12,7 +12,8 @@ static GLOBAL: MiMalloc = MiMalloc;
 use std::process::ExitCode;
 
 use stophammer::{
-    api, blocks, community, db, db_pool, live, node_mediums, query, signing, tls, verify,
+    api, blocks, community, db, db_pool, live, node_mediums, query, request_timing, signing, tls,
+    verify,
 };
 
 #[tokio::main]
@@ -475,13 +476,9 @@ async fn run_community(
 
 // ── SP-03 rate limiting middleware — 2026-03-13 ─────────────────────────────
 
-/// Wraps the router with per-IP token-bucket rate limiting.
+/// Configures the rate limit and starts the task that removes idle keys
 ///
-/// Rate limiting is applied here (not inside `build_router`) so that
-/// `tower::ServiceExt::oneshot` tests are not affected by the middleware.
-///
-/// `api::rate_limit_key` gives the key of each request. A background task
-/// removes idle keys, so that the number of keys cannot grow without limit.
+/// The serving layer applies the rate limit through `api::apply_rate_limit_layer`.
 fn apply_rate_limit(router: axum::Router) -> axum::Router {
     use std::sync::Arc;
 
@@ -502,32 +499,7 @@ fn apply_rate_limit(router: axum::Router) -> axum::Router {
         }
     });
 
-    router.layer(axum::middleware::from_fn(
-        move |request: axum::http::Request<axum::body::Body>, next: axum::middleware::Next| {
-            let limiter = Arc::clone(&limiter);
-            async move {
-                // Skip rate limiting for /health
-                if request.uri().path() == "/health" {
-                    return next.run(request).await;
-                }
-
-                let peer = request
-                    .extensions()
-                    .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
-                    .map(|ci| ci.0.ip());
-                let ip = api::rate_limit_key(request.headers(), peer, trust_proxy);
-
-                match limiter.check_key(&ip) {
-                    Ok(()) => next.run(request).await,
-                    Err(_) => axum::http::Response::builder()
-                        .status(axum::http::StatusCode::TOO_MANY_REQUESTS)
-                        .header("content-type", "application/json")
-                        .body(axum::body::Body::from(r#"{"error":"rate limit exceeded"}"#))
-                        .expect("static response is valid"),
-                }
-            }
-        },
-    ))
+    api::apply_rate_limit_layer(router, limiter, trust_proxy)
 }
 
 // ── TLS / plain HTTP decision ────────────────────────────────────────────────
@@ -538,6 +510,14 @@ async fn serve_with_optional_tls(
 ) -> Result<(), StartupError> {
     // SP-03 rate limiting — 2026-03-13
     let router = apply_rate_limit(router);
+    let (interval, slow_limit) = request_timing::timing_config();
+    let router = if let Some(interval) = interval {
+        let times = std::sync::Arc::new(request_timing::RequestTimes::new(slow_limit));
+        request_timing::spawn_summary_task(std::sync::Arc::clone(&times), interval);
+        request_timing::apply_request_timing(router, times)
+    } else {
+        router
+    };
 
     if let Ok(tls_domain) = std::env::var("TLS_DOMAIN") {
         let acme_email = std::env::var("TLS_ACME_EMAIL").map_err(|err| {

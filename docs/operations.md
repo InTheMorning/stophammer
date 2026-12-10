@@ -50,7 +50,14 @@ See [ADR-0019](adr/0019-tls-acme-let-s-encrypt.md) for the full design.
 |----------|---------|-------------|
 | `RATE_LIMIT_RPS` | `50` | Requests per second per IP (token bucket refill rate). |
 | `RATE_LIMIT_BURST` | `100` | Maximum burst size per IP. |
+| `REQUEST_TIMING_INTERVAL_SECS` | `600` | Seconds between request time summaries. Set to `0` to disable all request timing. Invalid values use the default. |
+| `SLOW_REQUEST_MS` | `500` | Slow request limit in milliseconds. Set to `0` to disable slow request lines. Invalid values use the default. |
 | `TRUST_PROXY` | `false` | Set to `true` when behind a reverse proxy that sets `X-Real-IP $remote_addr`. The rate limiter then keys each client by `X-Real-IP`. It never reads `X-Forwarded-For`, because the client writes its first value. Set it only when the node listens on loopback. When `false` (default), the key is the TCP peer address. An IPv6 key is its /64 prefix. |
+
+Request time lines contain no IP address, query string, header value or raw path.
+Keys contain the method and route pattern, or `unmatched`.
+The node excludes `/health`. Times end when the response headers return.
+Each summary removes its measurements. Percentiles use fixed time buckets.
 
 ### Security
 

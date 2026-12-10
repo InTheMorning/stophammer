@@ -62,6 +62,7 @@ pub mod openapi;
 pub mod podcast_plays;
 pub mod quality;
 pub mod query;
+pub mod request_timing;
 pub mod search;
 pub mod signing;
 pub mod sync;
