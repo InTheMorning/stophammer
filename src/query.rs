@@ -3480,6 +3480,61 @@ struct NamedFeedSummary {
     newest_item_at: Option<i64>,
 }
 
+/// The stored row of a feed that an entry names.
+struct NamedFeedRow {
+    feed_url: String,
+    raw_medium: Option<String>,
+    /// The stored group. A publisher feed has none (ADR 0110 §7.2).
+    medium_group: Option<String>,
+    /// Each field is null when the feed is not in the group of the path (ADR
+    /// 0110 §6.6).
+    summary: NamedFeedSummary,
+}
+
+/// Reads the feed `feed_guid` with one point read, or `None` when the feed is
+/// not indexed. The URL and the medium do not depend on `group`. The summary
+/// does. ADR 0059 §1, §3 and §4.
+fn named_feed_row(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    feed_guid: &str,
+) -> Result<Option<NamedFeedRow>, api::ApiError> {
+    let sql = format!(
+        "SELECT feed_url, raw_medium, title, image_url, release_artist, release_artist_source, \
+         episode_count, newest_item_at, {}, medium_group FROM feeds WHERE feed_guid = ?1",
+        db::feed_path_condition("feeds", 2)
+    );
+    let row = conn
+        .prepare_cached(&sql)?
+        .query_row(params![feed_guid, group.name()], |row| {
+            // The condition is null for a feed with no medium. Null is not in
+            // the group, as in a WHERE clause.
+            let in_group = row.get::<_, Option<bool>>(8)?.unwrap_or(false);
+            let summary = if in_group {
+                NamedFeedSummary {
+                    title: row.get(2)?,
+                    // ADR 0059 §3: the channel image, through the ADR 0054 §4
+                    // web URL check.
+                    image_url: web_url_or_none(row.get::<_, Option<String>>(3)?.as_deref()),
+                    release_artist: row.get(4)?,
+                    release_artist_source: row.get(5)?,
+                    episode_count: row.get(6)?,
+                    newest_item_at: row.get(7)?,
+                }
+            } else {
+                NamedFeedSummary::default()
+            };
+            Ok(NamedFeedRow {
+                feed_url: row.get(0)?,
+                raw_medium: row.get(1)?,
+                medium_group: row.get(9)?,
+                summary,
+            })
+        })
+        .optional()?;
+    Ok(row)
+}
+
 /// Reads the summary of `feed_guid` with one point read. Each field is null
 /// when the feed is not indexed, or when it is not in `group` (ADR 0110
 /// §6.6). ADR 0059 §1, §3 and §4.
@@ -3491,29 +3546,9 @@ fn named_feed_summary(
     let Some(feed_guid) = feed_guid else {
         return Ok(NamedFeedSummary::default());
     };
-    let summary = conn
-        .query_row(
-            &format!(
-                "SELECT title, image_url, release_artist, release_artist_source, episode_count, \
-                 newest_item_at FROM feeds WHERE feed_guid = ?1 AND {}",
-                db::feed_path_condition("feeds", 2)
-            ),
-            params![feed_guid, group.name()],
-            |row| {
-                Ok(NamedFeedSummary {
-                    title: row.get(0)?,
-                    // ADR 0059 §3: the channel image, through the ADR 0054 §4
-                    // web URL check.
-                    image_url: web_url_or_none(row.get::<_, Option<String>>(1)?.as_deref()),
-                    release_artist: row.get(2)?,
-                    release_artist_source: row.get(3)?,
-                    episode_count: row.get(4)?,
-                    newest_item_at: row.get(5)?,
-                })
-            },
-        )
-        .optional()?;
-    Ok(summary.unwrap_or_default())
+    Ok(named_feed_row(conn, group, feed_guid)?
+        .map(|row| row.summary)
+        .unwrap_or_default())
 }
 
 /// Resolves the feed of a `remote_items` entry from its raw stored values,
@@ -3643,32 +3678,35 @@ struct PublisherLinkFacts {
     /// Null on the other direction, and when the album does not name the
     /// publisher.
     album_names_rank: Option<u32>,
-    /// The indexed feed that this row names: the album of a
-    /// `publisher_to_music` row, or the publisher of a `music_to_publisher`
-    /// row. `None` when the named feed does not resolve. ADR 0059 §2.
-    named_feed_guid: Option<String>,
 }
 
-/// Returns the resolved feed's GUID and stored URL, or the declared GUID and
-/// URL when `resolution` did not resolve. Plan decision 11.
-fn resolved_or_declared(
-    conn: &rusqlite::Connection,
-    resolution: &db::ListedFeedResolution,
-    declared_guid: &str,
-    declared_url: Option<&str>,
-) -> Result<(String, Option<String>), api::ApiError> {
-    let Some(feed_guid) = resolution.feed_guid() else {
-        return Ok((declared_guid.to_string(), declared_url.map(str::to_string)));
-    };
-    let feed_url = db::get_feed(conn, feed_guid)?.map(|feed| feed.feed_url);
-    Ok((
-        feed_guid.to_string(),
-        feed_url.or_else(|| declared_url.map(str::to_string)),
-    ))
+/// The feed that a listed item names, resolved and read one time for each
+/// `publisher` view row.
+struct ListedFeed<'a> {
+    declared_guid: &'a str,
+    declared_url: Option<&'a str>,
+    resolution: db::ListedFeedResolution,
+    /// The stored URL of the resolved feed. `None` when the item did not
+    /// resolve.
+    stored_url: Option<&'a str>,
+}
+
+impl ListedFeed<'_> {
+    /// Returns the resolved feed's GUID and stored URL, or the declared GUID
+    /// and URL when the item did not resolve. Plan decision 11.
+    fn resolved_or_declared(&self) -> (String, Option<String>) {
+        (
+            self.resolution
+                .feed_guid()
+                .unwrap_or(self.declared_guid)
+                .to_string(),
+            self.stored_url.or(self.declared_url).map(str::to_string),
+        )
+    }
 }
 
 /// Builds the facts for a `music_to_publisher` row: `current_feed` names
-/// `listed_guid` (declared) as its publisher.
+/// `publisher` as its publisher.
 ///
 /// `music_names_publisher` is true by declaration. `publisher_lists_music`
 /// holds when the resolved publisher's own `medium="music"` items include one
@@ -3676,12 +3714,9 @@ fn resolved_or_declared(
 fn music_to_publisher_facts(
     conn: &rusqlite::Connection,
     current_feed: &Feed,
-    listed_guid: &str,
-    listed_url: Option<&str>,
+    publisher: &ListedFeed<'_>,
 ) -> Result<PublisherLinkFacts, api::ApiError> {
-    let publisher_resolution = db::resolve_listed_feed(conn, listed_guid, listed_url)?;
-    let (publisher_feed_guid, publisher_feed_url) =
-        resolved_or_declared(conn, &publisher_resolution, listed_guid, listed_url)?;
+    let (publisher_feed_guid, publisher_feed_url) = publisher.resolved_or_declared();
 
     let mut publisher_lists_music = false;
     let mut publisher_link_resolution = "unresolved";
@@ -3689,10 +3724,11 @@ fn music_to_publisher_facts(
     let mut reciprocal_medium = None;
     let mut matched_item_rel = None;
 
-    if let Some(publisher_guid) = publisher_resolution.feed_guid() {
+    if let Some(publisher_guid) = publisher.resolution.feed_guid() {
         for candidate in db::get_feed_remote_items_for_feed(conn, publisher_guid)? {
-            let candidate_resolution = db::resolve_listed_feed(
+            let candidate_resolution = db::resolve_listed_feed_with_known(
                 conn,
+                &current_feed.feed_guid,
                 &candidate.remote_feed_guid,
                 candidate.remote_feed_url.as_deref(),
             )?;
@@ -3720,12 +3756,11 @@ fn music_to_publisher_facts(
         matched_item_rel,
         matched_item_source: None,
         album_names_rank: None,
-        named_feed_guid: publisher_resolution.feed_guid().map(str::to_string),
     })
 }
 
 /// Builds the facts for a `publisher_to_music` row: `current_feed` (a
-/// publisher feed) lists `listed_guid` (declared) with `medium="music"`.
+/// publisher feed) lists `music` with `medium="music"`.
 ///
 /// `publisher_lists_music` is true by declaration, and its resolution is the
 /// resolution of the listed album. `music_names_publisher` holds when the
@@ -3736,12 +3771,9 @@ fn music_to_publisher_facts(
 fn publisher_to_music_facts(
     conn: &rusqlite::Connection,
     current_feed: &Feed,
-    listed_guid: &str,
-    listed_url: Option<&str>,
+    music: &ListedFeed<'_>,
 ) -> Result<PublisherLinkFacts, api::ApiError> {
-    let music_resolution = db::resolve_listed_feed(conn, listed_guid, listed_url)?;
-    let (music_feed_guid, music_feed_url) =
-        resolved_or_declared(conn, &music_resolution, listed_guid, listed_url)?;
+    let (music_feed_guid, music_feed_url) = music.resolved_or_declared();
 
     let mut music_names_publisher = false;
     let mut reciprocal_medium = None;
@@ -3749,15 +3781,16 @@ fn publisher_to_music_facts(
     let mut matched_item_source = None;
     let mut album_names_rank = None;
 
-    if let Some(album_guid) = music_resolution.feed_guid() {
+    if let Some(album_guid) = music.resolution.feed_guid() {
         // ADR 0069 §3a: kept as a named list, so a match can also give the
         // rank of its own item among this same list, with no second read.
         let album_items = db::get_feed_remote_items_for_feed(conn, album_guid)?;
         for candidate in album_items.iter().filter(|item| {
             item.medium.as_deref() == Some("publisher") && is_album_publisher_link(&item.source)
         }) {
-            let candidate_resolution = db::resolve_listed_feed(
+            let candidate_resolution = db::resolve_listed_feed_with_known(
                 conn,
+                &current_feed.feed_guid,
                 &candidate.remote_feed_guid,
                 candidate.remote_feed_url.as_deref(),
             )?;
@@ -3775,8 +3808,8 @@ fn publisher_to_music_facts(
     Ok(PublisherLinkFacts {
         music_names_publisher,
         publisher_lists_music: true,
-        publisher_link_resolution: music_resolution.kind(),
-        publisher_link_observed_at: music_resolution.observed_at(),
+        publisher_link_resolution: music.resolution.kind(),
+        publisher_link_observed_at: music.resolution.observed_at(),
         reciprocal_medium,
         publisher_feed_guid: current_feed.feed_guid.clone(),
         publisher_feed_url: Some(current_feed.feed_url.clone()),
@@ -3785,7 +3818,6 @@ fn publisher_to_music_facts(
         matched_item_rel,
         matched_item_source,
         album_names_rank,
-        named_feed_guid: music_resolution.feed_guid().map(str::to_string),
     })
 }
 
@@ -3987,21 +4019,27 @@ fn build_publisher_row(
     if !is_publisher_feed && publisher_direction(current_feed, item.medium).is_none() {
         return Ok(None);
     }
+    // One resolution and one feed read serve the group, the medium, the facts
+    // and the summary of this row.
+    let resolution = db::resolve_listed_feed(conn, item.remote_feed_guid, item.remote_feed_url)?;
+    let remote_feed = resolution
+        .feed_guid()
+        .map(|guid| named_feed_row(conn, group, guid))
+        .transpose()?
+        .flatten();
     // ADR 0110 §7.1 and §7.6: the item of a publisher feed is in the group of
     // its target feed. No attribute of the item selects the direction.
     if is_publisher_feed
-        && !listed_item_in_group(conn, group, item.remote_feed_guid, item.remote_feed_url)?
+        && remote_feed
+            .as_ref()
+            .and_then(|feed| feed.medium_group.as_deref())
+            != Some(group.name())
     {
         return Ok(None);
     }
-    let remote_resolution =
-        db::resolve_listed_feed(conn, item.remote_feed_guid, item.remote_feed_url)?;
-    let remote_feed_medium = remote_resolution
-        .feed_guid()
-        .map(|guid| db::get_feed(conn, guid))
-        .transpose()?
-        .flatten()
-        .and_then(|feed| feed.raw_medium);
+    let remote_feed_medium = remote_feed
+        .as_ref()
+        .and_then(|feed| feed.raw_medium.clone());
     let Some(direction) = publisher_direction(
         current_feed,
         if is_publisher_feed {
@@ -4013,19 +4051,17 @@ fn build_publisher_row(
         return Ok(None);
     };
 
+    let listed = ListedFeed {
+        declared_guid: item.remote_feed_guid,
+        declared_url: item.remote_feed_url,
+        resolution,
+        stored_url: remote_feed.as_ref().map(|feed| feed.feed_url.as_str()),
+    };
     let facts = match direction {
-        "music_to_publisher" => music_to_publisher_facts(
-            conn,
-            current_feed,
-            item.remote_feed_guid,
-            item.remote_feed_url,
-        )?,
-        "publisher_to_music" | "publisher_to_playlist" => publisher_to_music_facts(
-            conn,
-            current_feed,
-            item.remote_feed_guid,
-            item.remote_feed_url,
-        )?,
+        "music_to_publisher" => music_to_publisher_facts(conn, current_feed, &listed)?,
+        "publisher_to_music" | "publisher_to_playlist" => {
+            publisher_to_music_facts(conn, current_feed, &listed)?
+        }
         _ => unreachable!("publisher_direction only returns handled names"),
     };
 
@@ -4044,9 +4080,8 @@ fn build_publisher_row(
     let (role, role_source) = resolve_role(publisher_rel.as_deref(), music_rel.as_deref());
     let role_agreement = role_agreement(publisher_rel.as_deref(), music_rel.as_deref());
 
-    // ADR 0059 §2: the summary of the feed on the other side, from the
-    // resolution that the facts already made.
-    let summary = named_feed_summary(conn, group, facts.named_feed_guid.as_deref())?;
+    // ADR 0059 §2: the summary of the feed on the other side.
+    let summary = remote_feed.map(|feed| feed.summary).unwrap_or_default();
 
     // ADR 0069 §3: compute album_names_as from the source of the album's item.
     // On a music_to_publisher row, the value comes from this feed's own item (item.source).

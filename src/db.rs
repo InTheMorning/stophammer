@@ -2151,7 +2151,7 @@ pub fn get_feed_remote_items_for_feed(
     conn: &Connection,
     feed_guid: &str,
 ) -> Result<Vec<FeedRemoteItemRaw>, DbError> {
-    let mut stmt = conn.prepare(
+    let mut stmt = conn.prepare_cached(
         "SELECT id, feed_guid, position, medium, remote_feed_guid, remote_feed_url, rel, source, \
          remote_item_guid, remote_item_title \
          FROM feed_remote_items_raw WHERE feed_guid = ?1 ORDER BY position",
@@ -5162,17 +5162,16 @@ pub fn get_feed_url_observation(
     conn: &Connection,
     url: &str,
 ) -> Result<Option<FeedUrlObservation>, DbError> {
-    conn.query_row(
+    conn.prepare_cached(
         "SELECT url, feed_guid, observed_at FROM feed_url_observations WHERE url = ?1",
-        params![url],
-        |row| {
-            Ok(FeedUrlObservation {
-                url: row.get(0)?,
-                feed_guid: row.get(1)?,
-                observed_at: row.get(2)?,
-            })
-        },
-    )
+    )?
+    .query_row(params![url], |row| {
+        Ok(FeedUrlObservation {
+            url: row.get(0)?,
+            feed_guid: row.get(1)?,
+            observed_at: row.get(2)?,
+        })
+    })
     .optional()
     .map_err(Into::into)
 }
@@ -6144,12 +6143,9 @@ impl ListedFeedResolution {
 
 /// Returns whether `feed_guid` names a row in `feeds`.
 fn feed_guid_is_indexed(conn: &Connection, feed_guid: &str) -> Result<bool, DbError> {
-    conn.query_row(
-        "SELECT EXISTS(SELECT 1 FROM feeds WHERE feed_guid = ?1)",
-        params![feed_guid],
-        |row| row.get(0),
-    )
-    .map_err(Into::into)
+    conn.prepare_cached("SELECT EXISTS(SELECT 1 FROM feeds WHERE feed_guid = ?1)")?
+        .query_row(params![feed_guid], |row| row.get(0))
+        .map_err(Into::into)
 }
 
 /// Returns the `feed_guid` and `created_at` of the indexed feed whose stored
@@ -6161,13 +6157,10 @@ fn feed_indexed_by_stored_url(
     conn: &Connection,
     url: &str,
 ) -> Result<Option<(String, i64)>, DbError> {
-    conn.query_row(
-        "SELECT feed_guid, created_at FROM feeds WHERE feed_url = ?1",
-        params![url],
-        |row| Ok((row.get(0)?, row.get(1)?)),
-    )
-    .optional()
-    .map_err(Into::into)
+    conn.prepare_cached("SELECT feed_guid, created_at FROM feeds WHERE feed_url = ?1")?
+        .query_row(params![url], |row| Ok((row.get(0)?, row.get(1)?)))
+        .optional()
+        .map_err(Into::into)
 }
 
 // ── source_gone_answers (ADR 0067 §2) ───────────────────────────────────────
@@ -6525,6 +6518,29 @@ pub fn resolve_listed_feed(
     }
 
     Ok(ListedFeedResolution::Unresolved)
+}
+
+/// Gives the result of [`resolve_listed_feed`] when the caller already read the
+/// feed `known_feed_guid` from the index.
+///
+/// Step 1 for that GUID needs no read, because the feed is indexed. Each other
+/// GUID goes through [`resolve_listed_feed`].
+///
+/// # Errors
+///
+/// Returns [`DbError`] if a query fails.
+pub fn resolve_listed_feed_with_known(
+    conn: &Connection,
+    known_feed_guid: &str,
+    listed_feed_guid: &str,
+    listed_feed_url: Option<&str>,
+) -> Result<ListedFeedResolution, DbError> {
+    if listed_feed_guid == known_feed_guid {
+        return Ok(ListedFeedResolution::Guid {
+            feed_guid: known_feed_guid.to_string(),
+        });
+    }
+    resolve_listed_feed(conn, listed_feed_guid, listed_feed_url)
 }
 
 // ── publisher album release artists (ADR 0049 §7) ──────────────────────────
@@ -8008,40 +8024,39 @@ pub fn ingest_transaction(
 
 /// Returns a source feed by GUID, or `None` if it does not exist.
 pub fn get_feed(conn: &Connection, feed_guid: &str) -> Result<Option<Feed>, DbError> {
-    conn.query_row(
+    conn.prepare_cached(
         "SELECT feed_guid, feed_url, title, title_lower, description, \
          image_url, publisher, language, explicit, itunes_type, release_artist, release_artist_sort, \
          release_date, release_kind, episode_count, newest_item_at, oldest_item_at, created_at, updated_at, raw_medium, \
          last_build_date, release_artist_source \
          FROM feeds WHERE feed_guid = ?1",
-        params![feed_guid],
-        |row| {
-            Ok(Feed {
-                feed_guid: row.get(0)?,
-                feed_url: row.get(1)?,
-                title: row.get(2)?,
-                title_lower: row.get(3)?,
-                description: row.get(4)?,
-                image_url: row.get(5)?,
-                publisher: row.get(6)?,
-                language: row.get(7)?,
-                explicit: row.get(8)?,
-                itunes_type: row.get(9)?,
-                release_artist: row.get(10)?,
-                release_artist_sort: row.get(11)?,
-                release_date: row.get(12)?,
-                release_kind: row.get(13)?,
-                episode_count: row.get(14)?,
-                newest_item_at: row.get(15)?,
-                oldest_item_at: row.get(16)?,
-                created_at: row.get(17)?,
-                updated_at: row.get(18)?,
-                raw_medium: row.get(19)?,
-                last_build_date: row.get(20)?,
-                release_artist_source: row.get(21)?,
-            })
-        },
-    )
+    )?
+    .query_row(params![feed_guid], |row| {
+        Ok(Feed {
+            feed_guid: row.get(0)?,
+            feed_url: row.get(1)?,
+            title: row.get(2)?,
+            title_lower: row.get(3)?,
+            description: row.get(4)?,
+            image_url: row.get(5)?,
+            publisher: row.get(6)?,
+            language: row.get(7)?,
+            explicit: row.get(8)?,
+            itunes_type: row.get(9)?,
+            release_artist: row.get(10)?,
+            release_artist_sort: row.get(11)?,
+            release_date: row.get(12)?,
+            release_kind: row.get(13)?,
+            episode_count: row.get(14)?,
+            newest_item_at: row.get(15)?,
+            oldest_item_at: row.get(16)?,
+            created_at: row.get(17)?,
+            updated_at: row.get(18)?,
+            raw_medium: row.get(19)?,
+            last_build_date: row.get(20)?,
+            release_artist_source: row.get(21)?,
+        })
+    })
     .optional()
     .map_err(Into::into)
 }

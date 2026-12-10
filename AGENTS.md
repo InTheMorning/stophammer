@@ -62,6 +62,10 @@ release, except the work in the next list.
   pattern to the log, for the orchestrator request of 2026-12-10. The record
   is `docs/tasks/request-timing-task-001.md`. Only the node changes. No
   candidate holds it.
+- The reads of `include=link_facts` use cached statements and one read of
+  each listed feed, for part 1 of the orchestrator brief of 2026-12-10
+  (`~/build/musicindex-research/research_notes/performance/read-speed-brief.md`).
+  The answers do not change. Only the node changes. No candidate holds it.
 
 ### Open Checks
 

@@ -17,6 +17,13 @@ use rusqlite::Connection;
 
 use crate::db::DbError;
 
+/// The number of prepared statements that each reader connection keeps.
+///
+/// The default of `rusqlite` is 16. One page of link facts uses approximately
+/// 8 statements, and the other reads of the same connection must not remove
+/// them from the cache.
+const READER_STATEMENT_CACHE: usize = 64;
+
 /// Abstraction over a borrowed connection that can come from either the
 /// reader pool or the writer mutex (test-util fallback).
 // Issue-WAL-POOL — 2026-03-14
@@ -91,6 +98,7 @@ impl DbPool {
                      PRAGMA cache_size=-16384;\
                      PRAGMA mmap_size=268435456;",
             )?;
+            conn.set_prepared_statement_cache_capacity(READER_STATEMENT_CACHE);
             Ok(())
         });
         let readers = Pool::builder()
