@@ -2131,6 +2131,7 @@ pub enum RouteClass {
 /// `tests/adr0110_read_paths_tests.rs` compares this table with the router
 /// functions in the source.
 pub const ROUTE_CLASSES: &[(&str, &str, RouteClass)] = &[
+    ("POST", "/v1/track-batch", RouteClass::Group),
     ("GET", "/v1/feeds/{guid}", RouteClass::Group),
     (
         "GET",

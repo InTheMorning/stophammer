@@ -2314,6 +2314,50 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
 | 200  | Success |
 | 404  | Track not found. A changed feed GUID also gives `superseded_by` (ADR 0106 section 3) |
 
+### POST /v1/track-batch
+
+Reads a maximum of 100 tracks in one request (ADR 0127). The route only reads.
+The paths `/music/v1/track-batch` and `/podcast/v1/track-batch` give only the
+tracks of their group.
+
+- **Authentication:** None
+- **Parameters:** `include`, with the options of `GET /v1/feeds/{guid}/tracks/{track_guid}`
+
+**Request body:**
+
+```json
+{
+  "tracks": [
+    {"feed_guid": "feed-guid-1", "track_guid": "track-guid-1"},
+    {"feed_guid": "old-feed-guid", "track_guid": "track-guid-2"}
+  ]
+}
+```
+
+**Response (`200 OK`):**
+
+```json
+{
+  "data": [
+    {"feed_guid": "feed-guid-1", "track_guid": "track-guid-1", "track": {"track_guid": "track-guid-1"}, "superseded_by": null},
+    {"feed_guid": "old-feed-guid", "track_guid": "track-guid-2", "track": null, "superseded_by": "new-feed-guid"}
+  ],
+  "pagination": {"cursor": null, "has_more": false},
+  "meta": {"api_version": "v1", "node_pubkey": "hex-pubkey"}
+}
+```
+
+`data` has one result for each pair, in the order of the request. `track` is the
+full `data` object of `GET /v1/feeds/{guid}/tracks/{track_guid}`. The example
+shows one field of it. `track` is null when that route gives `404`.
+`superseded_by` gives the new feed GUID of a changed feed GUID (ADR 0106
+section 3).
+
+| Code | Meaning |
+|------|---------|
+| 200  | Success, also when a pair has no track |
+| 400  | The body has another form, more than 100 pairs, or more than 2 MiB |
+
 ### GET /v1/feeds/{guid}/tracks/{track_guid}/podcast-plays
 
 Lists shown podcast episodes that play this music track. The node serves this endpoint on `/v1` and `/music/v1` when it holds `podcast`.
@@ -2906,7 +2950,7 @@ index (ADR 0071 section 5).
   "api_version": "v1",
   "node_pubkey": "hex-pubkey",
   "medium_groups": ["music", "podcast"],
-  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "podcast_plays"],
+  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "podcast_plays"],
   "entity_types": ["feed", "track", "publisher"],
   "include_params": {
     "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher", "podcast_plays"],
@@ -2970,6 +3014,8 @@ exclusions (ADR 0123 section 1). A node with no such name gives
 
 `host_list` marks `GET /v1/hosts` (ADR 0123 section 2). A node with no such
 name gives `404` for the route.
+
+`track_batch` marks `POST /v1/track-batch` (ADR 0127 section 5).
 
 The `podcast_plays` value means that the node serves this read. The music path includes this value only when the node holds `podcast` (ADR 0115 section 3).
 

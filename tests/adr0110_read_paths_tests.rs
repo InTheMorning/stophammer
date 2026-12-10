@@ -546,6 +546,19 @@ async fn no_path_gives_a_row_of_another_group() {
         ),
     ];
     for (prefix, own, foreign, foreign_marks, own_copy) in paths {
+        let own_item = own[0].item.expect("own item").0;
+        let foreign_item = foreign[0].item.expect("foreign item").0;
+        let uri = format!("{prefix}/track-batch");
+        let request = json!({"tracks": [
+            {"feed_guid": own[0].guid, "track_guid": own_item},
+            {"feed_guid": foreign[0].guid, "track_guid": foreign_item}
+        ]});
+        let (status, answer, _) = call(&state, Method::POST, &uri, Some(&request)).await;
+        assert_eq!(status, StatusCode::OK, "{uri}: {answer}");
+        assert_eq!(answer["data"][0]["track"]["track_guid"], own_item);
+        assert_eq!(answer["data"][1]["track"], Value::Null);
+        assert_no_mark(&answer["data"][0]["track"].to_string(), foreign_marks, &uri);
+        covered.insert("/track-batch".to_owned());
         let key = artist_key(&state, prefix).await;
         for call_case in calls_for(own, foreign, &key, own_copy) {
             covered.insert(call_case.template.clone());

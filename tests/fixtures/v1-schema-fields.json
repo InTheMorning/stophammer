@@ -730,6 +730,25 @@
       "source"
     ]
   },
+  "TrackBatchPair": {
+    "properties": [
+      "feed_guid",
+      "track_guid"
+    ]
+  },
+  "TrackBatchRequest": {
+    "properties": [
+      "tracks"
+    ]
+  },
+  "TrackBatchResult": {
+    "properties": [
+      "feed_guid",
+      "superseded_by",
+      "track",
+      "track_guid"
+    ]
+  },
   "TrackRemoteItemResponse": {
     "properties": [
       "medium",

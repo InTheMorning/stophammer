@@ -3335,6 +3335,115 @@
         }
       }
     },
+    "/music/v1/track-batch": {
+      "post": {
+        "tags": [
+          "Tracks"
+        ],
+        "summary": "Read a track batch",
+        "description": "Reads a maximum of 100 pairs in request order. Unknown pairs give a null track.",
+        "parameters": [
+          {
+            "name": "include",
+            "in": "query",
+            "description": "Comma-separated include list. Supports `payment_routes`, `value_blocks`, `value_time_splits`, `local_value_time_splits`, `source_links`, `source_ids`, `source_contributors`, `source_release_claims`, `source_enclosures`, `source_transcripts`, `remote_items`, `publisher`, `podcast_plays`. An unknown name is ignored.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "x-include-names": [
+              "payment_routes",
+              "value_blocks",
+              "value_time_splits",
+              "local_value_time_splits",
+              "source_links",
+              "source_ids",
+              "source_contributors",
+              "source_release_claims",
+              "source_enclosures",
+              "source_transcripts",
+              "remote_items",
+              "publisher",
+              "podcast_plays"
+            ]
+          }
+        ],
+        "requestBody": {
+          "description": "Read the tracks of the given pairs.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackBatchRequest"
+              },
+              "example": {
+                "tracks": [
+                  {
+                    "feed_guid": "feed-guid",
+                    "track_guid": "track-guid"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "One result for each requested pair.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TrackBatchResult"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                },
+                "example": {
+                  "data": [],
+                  "meta": {
+                    "api_version": "v1",
+                    "node_pubkey": "hex-pubkey"
+                  },
+                  "pagination": {
+                    "cursor": null,
+                    "has_more": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid or has more than 100 pairs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "error": "The body is invalid or has more than 100 pairs."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/music/v1/tracks": {
       "get": {
         "tags": [
@@ -6921,6 +7030,115 @@
                   "code": "unsupported_filter",
                   "error": "release is not supported for type=publisher",
                   "filter": "release"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/podcast/v1/track-batch": {
+      "post": {
+        "tags": [
+          "Tracks"
+        ],
+        "summary": "Read a track batch",
+        "description": "Reads a maximum of 100 pairs in request order. Unknown pairs give a null track.",
+        "parameters": [
+          {
+            "name": "include",
+            "in": "query",
+            "description": "Comma-separated include list. Supports `payment_routes`, `value_blocks`, `value_time_splits`, `local_value_time_splits`, `source_links`, `source_ids`, `source_contributors`, `source_release_claims`, `source_enclosures`, `source_transcripts`, `remote_items`, `publisher`, `podcast_plays`. An unknown name is ignored.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "x-include-names": [
+              "payment_routes",
+              "value_blocks",
+              "value_time_splits",
+              "local_value_time_splits",
+              "source_links",
+              "source_ids",
+              "source_contributors",
+              "source_release_claims",
+              "source_enclosures",
+              "source_transcripts",
+              "remote_items",
+              "publisher",
+              "podcast_plays"
+            ]
+          }
+        ],
+        "requestBody": {
+          "description": "Read the tracks of the given pairs.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackBatchRequest"
+              },
+              "example": {
+                "tracks": [
+                  {
+                    "feed_guid": "feed-guid",
+                    "track_guid": "track-guid"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "One result for each requested pair.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TrackBatchResult"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                },
+                "example": {
+                  "data": [],
+                  "meta": {
+                    "api_version": "v1",
+                    "node_pubkey": "hex-pubkey"
+                  },
+                  "pagination": {
+                    "cursor": null,
+                    "has_more": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid or has more than 100 pairs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "error": "The body is invalid or has more than 100 pairs."
                 }
               }
             }
@@ -10672,6 +10890,115 @@
         }
       }
     },
+    "/v1/track-batch": {
+      "post": {
+        "tags": [
+          "Tracks"
+        ],
+        "summary": "Read a track batch",
+        "description": "Reads a maximum of 100 pairs in request order. Unknown pairs give a null track.",
+        "parameters": [
+          {
+            "name": "include",
+            "in": "query",
+            "description": "Comma-separated include list. Supports `payment_routes`, `value_blocks`, `value_time_splits`, `local_value_time_splits`, `source_links`, `source_ids`, `source_contributors`, `source_release_claims`, `source_enclosures`, `source_transcripts`, `remote_items`, `publisher`, `podcast_plays`. An unknown name is ignored.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "x-include-names": [
+              "payment_routes",
+              "value_blocks",
+              "value_time_splits",
+              "local_value_time_splits",
+              "source_links",
+              "source_ids",
+              "source_contributors",
+              "source_release_claims",
+              "source_enclosures",
+              "source_transcripts",
+              "remote_items",
+              "publisher",
+              "podcast_plays"
+            ]
+          }
+        ],
+        "requestBody": {
+          "description": "Read the tracks of the given pairs.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackBatchRequest"
+              },
+              "example": {
+                "tracks": [
+                  {
+                    "feed_guid": "feed-guid",
+                    "track_guid": "track-guid"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "One result for each requested pair.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TrackBatchResult"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                },
+                "example": {
+                  "data": [],
+                  "meta": {
+                    "api_version": "v1",
+                    "node_pubkey": "hex-pubkey"
+                  },
+                  "pagination": {
+                    "cursor": null,
+                    "has_more": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid or has more than 100 pairs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "error": "The body is invalid or has more than 100 pairs."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/tracks": {
       "get": {
         "tags": [
@@ -14414,6 +14741,69 @@
             "format": "int64"
           },
           "source": {
+            "type": "string"
+          }
+        }
+      },
+      "TrackBatchPair": {
+        "type": "object",
+        "required": [
+          "feed_guid",
+          "track_guid"
+        ],
+        "properties": {
+          "feed_guid": {
+            "type": "string"
+          },
+          "track_guid": {
+            "type": "string"
+          }
+        }
+      },
+      "TrackBatchRequest": {
+        "type": "object",
+        "required": [
+          "tracks"
+        ],
+        "properties": {
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackBatchPair"
+            },
+            "maxItems": 100
+          }
+        }
+      },
+      "TrackBatchResult": {
+        "type": "object",
+        "required": [
+          "feed_guid",
+          "track_guid",
+          "track",
+          "superseded_by"
+        ],
+        "properties": {
+          "feed_guid": {
+            "type": "string"
+          },
+          "superseded_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "track": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TrackResponse"
+              }
+            ]
+          },
+          "track_guid": {
             "type": "string"
           }
         }

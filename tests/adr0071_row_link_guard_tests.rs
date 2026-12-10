@@ -33,6 +33,11 @@ const TITLE_GUID_PAIRS: &[(&str, &str, &str)] = &[
 /// that reads it, the names that the function acts on). ADR 0071 §1c.
 const INCLUDE_ROUTES: &[(&str, &str, &[&str])] = &[
     (
+        "/v1/track-batch",
+        "build_track_response",
+        stophammer::query::TRACK_INCLUDES,
+    ),
+    (
         "/v1/feeds/{guid}",
         "build_feed_response",
         stophammer::query::FEED_INCLUDES,

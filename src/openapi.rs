@@ -77,6 +77,31 @@ fn document(mode: DocMode) -> utoipa::openapi::OpenApi {
 )]
 fn spec_value(mode: DocMode) -> Value {
     let mut paths = serde_json::Map::new();
+    let mut track_batch_body = json_request_body(
+        "Read the tracks of the given pairs.",
+        json!({"tracks": [{"feed_guid": "feed-guid", "track_guid": "track-guid"}]}),
+    );
+    track_batch_body["content"]["application/json"]["schema"] =
+        json!({"$ref": "#/components/schemas/TrackBatchRequest"});
+    paths.insert(
+        "/v1/track-batch".into(),
+        json!({"post": operation(
+            "Read a track batch",
+            "Reads a maximum of 100 pairs in request order. Unknown pairs give a null track.",
+            "Tracks",
+            vec![include_query_param(query::TRACK_INCLUDES)],
+            Some(track_batch_body),
+            json!({
+                "200": json_response(
+                    "One result for each requested pair.",
+                    envelope_schema(json!({"type": "array", "items": {"$ref": "#/components/schemas/TrackBatchResult"}})),
+                    query_envelope_example(json!([])),
+                ),
+                "400": error_response("The body is invalid or has more than 100 pairs.")
+            }),
+            None,
+        )}),
+    );
     paths.insert(
         "/health".into(),
         json!({

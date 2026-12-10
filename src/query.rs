@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use axum::{
     Json,
-    extract::{Extension, Path, Query, RawQuery, State},
+    extract::{Extension, Path, Query, RawQuery, State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -4378,6 +4378,150 @@ enum TrackDetailOutcome {
     Superseded { superseded_by: String },
 }
 
+/// Reads one track of a feed for the single route and the batch route
+/// (ADR 0127 §4).
+fn read_feed_track(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    plays_allowed: bool,
+    feed_guid: &str,
+    track_guid: &str,
+    params: &ListQuery,
+) -> Result<TrackDetailOutcome, api::ApiError> {
+    let Some(row) = get_track_row_for_feed(conn, group, feed_guid, track_guid)? else {
+        // ADR 0106 §3: the link applies only to an old GUID that no
+        // record holds. A live feed with no such track gives the usual
+        // `404`.
+        if db::feed_in_group(conn, group, feed_guid)? {
+            return Ok::<_, api::ApiError>(TrackDetailOutcome::NotFound);
+        }
+        return Ok(match superseded_by(conn, group, feed_guid)? {
+            Some(superseded_by) => TrackDetailOutcome::Superseded { superseded_by },
+            None => TrackDetailOutcome::NotFound,
+        });
+    };
+    Ok(TrackDetailOutcome::Found(Box::new(build_track_response(
+        conn,
+        group,
+        plays_allowed,
+        row,
+        params,
+    )?)))
+}
+
+/// The maximum number of pairs in one track batch (ADR 0127 §2).
+pub const TRACK_BATCH_LIMIT: usize = 100;
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct TrackBatchPair {
+    feed_guid: String,
+    track_guid: String,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+struct TrackBatchRequest {
+    #[schema(max_items = 100)]
+    tracks: Vec<TrackBatchPair>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct TrackBatchResult {
+    feed_guid: String,
+    track_guid: String,
+    #[schema(required = true)]
+    track: Option<Box<TrackResponse>>,
+    #[schema(required = true)]
+    superseded_by: Option<String>,
+}
+
+/// `POST /v1/track-batch`: one result for each pair, in the request order
+/// (ADR 0127).
+async fn handle_track_batch(
+    State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
+    Query(params): Query<ListQuery>,
+    body: Result<Json<serde_json::Value>, JsonRejection>,
+) -> Result<Json<QueryResponse<Vec<TrackBatchResult>>>, api::ApiError> {
+    let Json(request) = body.map_err(|error| api::ApiError {
+        status: StatusCode::BAD_REQUEST,
+        message: error.body_text(),
+        www_authenticate: None,
+    })?;
+    // Serde also accepts arrays for structs. ADR 0127 §2 requires objects.
+    if !request.is_object()
+        || !request["tracks"]
+            .as_array()
+            .is_some_and(|pairs| pairs.iter().all(serde_json::Value::is_object))
+    {
+        return Err(api::ApiError {
+            status: StatusCode::BAD_REQUEST,
+            message: "the body must be an object with a tracks array of pair objects".into(),
+            www_authenticate: None,
+        });
+    }
+    let request: TrackBatchRequest =
+        serde_json::from_value(request).map_err(|error| api::ApiError {
+            status: StatusCode::BAD_REQUEST,
+            message: format!("invalid track batch: {error}"),
+            www_authenticate: None,
+        })?;
+    if request.tracks.len() > TRACK_BATCH_LIMIT {
+        return Err(api::ApiError {
+            status: StatusCode::BAD_REQUEST,
+            message: format!("track batch limit is {TRACK_BATCH_LIMIT} pairs"),
+            www_authenticate: None,
+        });
+    }
+    let plays_allowed = podcast_plays_allowed(group, &state.groups);
+    let state2 = Arc::clone(&state);
+    let data = tokio::task::spawn_blocking(move || {
+        let conn = state2.db.reader().map_err(|error| api::ApiError {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: format!("database reader pool error: {error}"),
+            www_authenticate: None,
+        })?;
+        request
+            .tracks
+            .into_iter()
+            .map(|pair| {
+                let outcome = read_feed_track(
+                    &conn,
+                    group,
+                    plays_allowed,
+                    &pair.feed_guid,
+                    &pair.track_guid,
+                    &params,
+                )?;
+                let (track, superseded_by) = match outcome {
+                    TrackDetailOutcome::Found(track) => (Some(track), None),
+                    TrackDetailOutcome::NotFound => (None, None),
+                    TrackDetailOutcome::Superseded { superseded_by } => (None, Some(superseded_by)),
+                };
+                Ok(TrackBatchResult {
+                    feed_guid: pair.feed_guid,
+                    track_guid: pair.track_guid,
+                    track,
+                    superseded_by,
+                })
+            })
+            .collect::<Result<Vec<_>, api::ApiError>>()
+    })
+    .await
+    .map_err(|error| api::ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: format!("internal task panic: {error}"),
+        www_authenticate: None,
+    })??;
+    Ok(Json(QueryResponse {
+        data,
+        pagination: Pagination {
+            cursor: None,
+            has_more: false,
+        },
+        meta: meta(&state),
+    }))
+}
+
 #[allow(
     clippy::too_many_lines,
     reason = "single paginated-detail flow with optional includes"
@@ -4399,25 +4543,14 @@ async fn handle_get_feed_track(
             www_authenticate: None,
         })?;
 
-        let Some(row) = get_track_row_for_feed(&conn, group, &feed_guid, &track_guid)? else {
-            // ADR 0106 §3: the link applies only to an old GUID that no
-            // record holds. A live feed with no such track gives the usual
-            // `404`.
-            if db::feed_in_group(&conn, group, &feed_guid)? {
-                return Ok::<_, api::ApiError>(TrackDetailOutcome::NotFound);
-            }
-            return Ok(match superseded_by(&conn, group, &feed_guid)? {
-                Some(superseded_by) => TrackDetailOutcome::Superseded { superseded_by },
-                None => TrackDetailOutcome::NotFound,
-            });
-        };
-        Ok(TrackDetailOutcome::Found(Box::new(build_track_response(
+        read_feed_track(
             &conn,
             group,
             plays_allowed,
-            row,
+            &feed_guid,
+            &track_guid,
             &params,
-        )?)))
+        )
     })
     .await
     .map_err(|e| api::ApiError {
@@ -8734,6 +8867,8 @@ async fn handle_capabilities(
         "host_list",
         // ADR 0124 §5.
         "search_role_filter",
+        // ADR 0127 §5.
+        "track_batch",
     ];
     if podcast_plays_allowed(group, &state.groups) {
         capabilities.push("podcast_plays");
@@ -9339,7 +9474,7 @@ async fn handle_publisher_feeds(
 
 // ── Router builder ──────────────────────────────────────────────────────────
 
-use axum::routing::get;
+use axum::routing::{get, post};
 
 /// The `group` routes of ADR 0110 §6.7, with paths relative to the prefix of
 /// a group, for example `/feeds/{guid}`. [`read_routes`] nests this router
@@ -9347,6 +9482,7 @@ use axum::routing::get;
 /// these routes reads `Extension<MediumGroup>`.
 pub fn group_routes() -> axum::Router<Arc<api::AppState>> {
     axum::Router::new()
+        .route("/track-batch", post(handle_track_batch))
         .route("/feeds/{guid}", get(handle_get_feed))
         .route(
             "/feeds/{guid}/tracks/{track_guid}",
@@ -9435,6 +9571,9 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<PlaylistPublisherRow>(&mut schemas);
     register_schema::<PlaylistPublisherResponse>(&mut schemas);
     register_schema::<TrackResponse>(&mut schemas);
+    register_schema::<TrackBatchRequest>(&mut schemas);
+    register_schema::<TrackBatchPair>(&mut schemas);
+    register_schema::<TrackBatchResult>(&mut schemas);
     register_schema::<CapabilitiesResponse>(&mut schemas);
     register_schema::<PublisherFeedSourceResponse>(&mut schemas);
     register_schema::<PeerResponse>(&mut schemas);

@@ -66,6 +66,9 @@ release, except the work in the next list.
   each listed feed, for part 1 of the orchestrator brief of 2026-12-10
   (`~/build/musicindex-research/research_notes/performance/read-speed-brief.md`).
   The answers do not change. Only the node changes. No candidate holds it.
+- [ADR 0127](docs/adr/0127-a-client-reads-many-tracks-in-one-request.md) adds
+  `POST /v1/track-batch`, for part 2 of the same brief. Only the node changes.
+  No candidate holds it.
 
 ### Open Checks
 
