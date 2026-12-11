@@ -24,7 +24,7 @@ A primary node signs an event for each accepted change. Community nodes copy the
 
 A node holds one or two medium groups:
 
-- `music` admits a feed with `podcast:medium=music` and a `podcast:value` payment route on each item that passes validation.
+- `music` admits a feed with `podcast:medium=music` when each item has a payment route that passes validation. An item without a `podcast:value` block of its own uses the feed-level block. A feed with no items needs a feed-level block that passes validation.
 - `podcast` admits an audio podcast by the songs that it plays. The `music_podcast` verifier shows all episodes or selected episodes, or it refuses the feed. An allow list can admit all episodes of a feed. [ADR 0114](docs/adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) gives the rule.
 
 In the group `podcast`, the `podcast_support` verifier also needs a `podcast:value` block that passes validation or a `podcast:funding` tag.
@@ -79,9 +79,12 @@ cargo build --release
 Local commands:
 
 ```bash
-./target/release/stophammer
-NODE_MODE=community ./target/release/stophammer
+CRAWL_TOKEN=change-me ./target/release/stophammer
+NODE_MODE=community PRIMARY_URL=https://primary.example.org NODE_ADDRESS=https://node.example.org ./target/release/stophammer
 ```
+
+A primary does not start without `CRAWL_TOKEN`. A community node does not start without `PRIMARY_URL` and `NODE_ADDRESS`.
+Without `PRIMARY_PUBKEY`, a community node gets the public key from `GET {PRIMARY_URL}/node/info`. This discovery needs an `https` URL, or `ALLOW_INSECURE_PUBKEY_DISCOVERY=true` for local work.
 
 CI runs these checks:
 
@@ -90,6 +93,7 @@ cargo build
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt -- --check
+cargo deny check advisories
 ```
 
 ## Container Images
@@ -138,7 +142,7 @@ cp packaging/env/crawler-import-wavlake.compose.env.example packaging/env/crawle
 cp packaging/env/crawler-podcastindex.compose.env.example packaging/env/crawler-podcastindex.compose.env
 ```
 
-Primary configuration usually needs:
+Set these values in `packaging/env/primary.compose.env`. The example file has them as comments. The primary does not start without `CRAWL_TOKEN`.
 
 ```bash
 CRAWL_TOKEN=change-me
@@ -158,14 +162,18 @@ The MusicIndex live metadata relay, which serves `/v1/liveitems/*`:
 docker compose up -d --build live-relay
 ```
 
+This build does not make the relay binary. It copies a prebuilt binary `musicindex-live-relay` from the root of the repository.
+[`deploy-live-relay.sh`](deploy-live-relay.sh) makes that binary as a static musl binary.
+
 It publishes on the host loopback at `127.0.0.1:8018`, so that a front-end
 proxy can connect to it. A recreate removes each ephemeral live item and its broadcaster token.
 A reserved live item survives when `ADMIN_TOKEN` is set and a volume holds
 `/var/lib/musicindex-live-relay`. See `docs/operations.md`. Deploy prebuilt binaries
-with [`deploy-live-relay.sh`](deploy-live-relay.sh). The source is in
+with `deploy-live-relay.sh`. The source is in
 [Live-Metadata-Relay](https://github.com/InTheMorning/Live-Metadata-Relay).
 
-Optional bundled crawler services:
+Optional bundled crawler services.
+The `podcastindex` service needs `PODCASTINDEX_API_KEY` and `PODCASTINDEX_API_SECRET` from your PodcastIndex account in `packaging/env/crawler-podcastindex.compose.env`.
 
 ```bash
 docker compose up -d podping-listener gossip

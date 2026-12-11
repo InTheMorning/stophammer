@@ -24,8 +24,10 @@ To install the bundle:
 2. Copy `systemd/*` to `/usr/lib/systemd/system/`.
 3. Copy each `env/*.example` file to `/etc/stophammer/`, and remove `.example` from the name.
 4. Set `CRAWL_TOKEN` and `INGEST_URL` in each environment file.
-5. Copy `sysusers.d/*` to `/usr/lib/sysusers.d/` and `tmpfiles.d/*` to `/usr/lib/tmpfiles.d/`.
-6. Run `systemd-sysusers` and `systemd-tmpfiles --create`.
-7. Start the units that you use.
+5. Set `PODCASTINDEX_API_KEY` and `PODCASTINDEX_API_SECRET` in `crawler-podcastindex.env`.
+6. Copy `sysusers.d/*` to `/usr/lib/sysusers.d/` and `tmpfiles.d/*` to `/usr/lib/tmpfiles.d/`.
+7. Run `systemd-sysusers` and `systemd-tmpfiles --create`.
+8. Make sure that the group `podping` exists. `stophammer-gossip.service` needs it, and the bundle does not make it.
+9. Start the units that you use.
 
 The crawler README gives each mode and each setting: https://github.com/InTheMorning/stophammer-crawler/blob/main/README.md

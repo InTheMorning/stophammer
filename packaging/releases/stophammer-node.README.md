@@ -16,6 +16,7 @@ To install the bundle:
 2. Copy `systemd/*` to `/usr/lib/systemd/system/`.
 3. Copy `env/community.env.example` to `/etc/stophammer/community.env`.
 4. Set `PRIMARY_URL`, `NODE_ADDRESS` and `SYNC_TOKEN` in `/etc/stophammer/community.env`.
+   If `PRIMARY_URL` is not an `https` URL, also set `PRIMARY_PUBKEY` to the public key of the primary.
 5. Copy `sysusers.d/*` to `/usr/lib/sysusers.d/` and `tmpfiles.d/*` to `/usr/lib/tmpfiles.d/`.
 6. Run `systemd-sysusers` and `systemd-tmpfiles --create`.
 7. Start `stophammer-community.service`.
