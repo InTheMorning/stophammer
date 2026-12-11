@@ -2298,6 +2298,47 @@ Lists tracks that have the artist name given in `artist`. The name match ignores
 The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to each row. The node gives these fields only when the music path holds `podcast` (ADR 0115 section 3).
 Without this include, the response has no count fields.
 
+### GET /v1/recent-tracks
+
+Lists the tracks of the path group without the hidden mark, newest first (ADR 0128).
+A community node serves this list.
+The row has the same fields and include names as `GET /v1/tracks`.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `limit` | 50 | Number of rows on each page, from 1 through 200 |
+| `cursor` | none | Cursor from the page before this page |
+| `include` | none | `podcast_plays`, with the rules of `GET /v1/tracks` |
+| `max_per_release` | none | Maximum tracks of each feed in the full filtered list, from 1 through 200 |
+
+- **Authentication:** None
+- **Sequence:** Descending `pub_date`, then `feed_guid`, then `track_guid`.
+- **Missing date:** The date key is `-1`.
+- **Future date:** The track keeps its position from its stated date.
+- **Hidden tracks:** No group gives these tracks.
+
+The filter applies before `max_per_release` and pagination.
+The release limit applies across all pages.
+Keep the same parameters when you use a cursor.
+
+| Row type | Shared filter fields |
+|---|---|
+| `track` | `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `min_duration`, `max_duration`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
+
+Each field reads the same values as `GET /v1/search?type=track`.
+The date fields read `pub_date` of the track.
+A value field also applies to a track with no index row.
+A positive text field excludes such a track. A text exclusion keeps it.
+
+| Code | Meaning |
+|---|---|
+| 200 | Paginated track rows |
+| 400 | Invalid cursor or `max_per_release`, or a shared filter error |
+
+Shared filter errors give `error`, `code` and `filter` (ADR 0126 item 55).
+The code is `invalid_filter` for an invalid value.
+The fields `role` and `not_role` give `unsupported_filter`.
+
 ### GET /v1/feeds/{guid}/tracks/{track_guid}
 
 Canonical track lookup by parent `feed_guid` plus raw source `track_guid`.
@@ -2932,7 +2973,7 @@ The last row needs `type=publisher&include=link_facts`.
 ### GET /v1/node/capabilities
 
 `list_filters` maps each list route to its row types and accepted shared field names (ADR 0126 item 61).
-The route keys are `feeds/recent`, `feeds/by-name`, `feeds/playlist-publishers`, `artist-names`, and `live-items`.
+The route keys are `feeds/recent`, `feeds/by-name`, `feeds/playlist-publishers`, `artist-names`, `live-items`, and `recent-tracks`.
 The artist list gives only the fields that the two row types apply.
 A client sends shared list filters only when this map lists them.
 
@@ -2950,7 +2991,7 @@ index (ADR 0071 section 5).
   "api_version": "v1",
   "node_pubkey": "hex-pubkey",
   "medium_groups": ["music", "podcast"],
-  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "podcast_plays"],
+  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "recent_tracks", "podcast_plays"],
   "entity_types": ["feed", "track", "publisher"],
   "include_params": {
     "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher", "podcast_plays"],
@@ -2959,6 +3000,14 @@ index (ADR 0071 section 5).
     "feed_list": ["link_facts", "named_feeds"],
     "artist_list": ["link_facts"],
     "search": ["link_facts"]
+  },
+  "list_filters": {
+    "feeds/recent": {"feed": ["artist", "..."], "publisher": ["artist", "..."]},
+    "feeds/by-name": {"feed": ["..."], "publisher": ["..."]},
+    "feeds/playlist-publishers": {"publisher": ["..."]},
+    "artist-names": {"feed": ["..."], "publisher": ["..."]},
+    "live-items": {"feed": ["..."]},
+    "recent-tracks": {"track": ["..."]}
   },
   "search_filters": {
     "feed": ["artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "host", "not_host"],
@@ -3016,10 +3065,12 @@ exclusions (ADR 0123 section 1). A node with no such name gives
 name gives `404` for the route.
 
 `track_batch` marks `POST /v1/track-batch` (ADR 0127 section 5).
+`recent_tracks` marks `GET /v1/recent-tracks` (ADR 0128 section 7).
 
 The `podcast_plays` value means that the node serves this read. The music path includes this value only when the node holds `podcast` (ADR 0115 section 3).
 
-The `feed`, `track` and `track_list` entries name the include on feed, track and artist track list reads. The artist track list is `GET /v1/tracks?artist=...&include=podcast_plays`.
+The `feed` and `track` entries name the include on feed and track reads.
+The `track_list` entry gives include names for `GET /v1/tracks` and `GET /v1/recent-tracks`.
 
 `feed_by_url` marks `GET /v1/feeds/by-url` (ADR 0088 section 4). A node with no
 `feed_by_url` answers that path as a feed read of the GUID `by-url`, which gives

@@ -69,6 +69,11 @@ release, except the work in the next list.
 - [ADR 0127](docs/adr/0127-a-client-reads-many-tracks-in-one-request.md) adds
   `POST /v1/track-batch`, for part 2 of the same brief. Only the node changes.
   Only the candidate `v0.26.0-rc.8` holds it.
+- [ADR 0128](docs/adr/0128-a-list-gives-the-newest-tracks.md) adds
+  `GET /v1/recent-tracks`, the list of the newest tracks, for the orchestrator
+  request of 2026-12-10
+  (`~/build/musicindex-research/research_notes/client-apps/browse-tabs-plan.md`).
+  Only the node changes. No candidate holds it.
 
 ### Open Checks
 

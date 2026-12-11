@@ -476,6 +476,13 @@ impl SearchFilters {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+enum FilterRows {
+    Search,
+    Feed,
+    Track,
+}
+
 impl ValueFilters {
     /// Whether a positive value filter is set. ADR 0080 §4 and ADR 0124 §3.
     fn has_positive(&self) -> bool {
@@ -539,7 +546,7 @@ impl ValueFilters {
         &self,
         values: &mut Vec<Value>,
         where_parts: &mut Vec<String>,
-        feed_only: bool,
+        rows: FilterRows,
     ) {
         for (guids, operator) in [
             (self.role_feeds.as_deref(), "IN"),
@@ -550,7 +557,7 @@ impl ValueFilters {
         ] {
             if let Some(guids) = guids {
                 values.push(Value::Text(serde_json::json!(guids).to_string()));
-                let identity = if feed_only {
+                let identity = if matches!(rows, FilterRows::Feed | FilterRows::Track) {
                     "f.feed_guid"
                 } else {
                     "e.entity_id"
@@ -579,11 +586,12 @@ impl ValueFilters {
                 where_parts.push(format!("{column} {op} ?{}", values.len()));
             }
         };
-        // ADR 0126 item 56: list dates read the feed and need no track join.
-        let date_column = if feed_only {
-            "f.newest_item_at"
-        } else {
-            "CASE e.entity_type WHEN 'track' THEN t.pub_date ELSE f.newest_item_at END"
+        let date_column = match rows {
+            FilterRows::Feed => "f.newest_item_at",
+            FilterRows::Track => "t.pub_date",
+            FilterRows::Search => {
+                "CASE e.entity_type WHEN 'track' THEN t.pub_date ELSE f.newest_item_at END"
+            }
         };
         push_limit("f.episode_count", "=", self.tracks);
         push_limit("f.episode_count", ">=", self.min_tracks);
@@ -754,9 +762,10 @@ fn group_condition(group: MediumGroup, values: &mut Vec<Value>) -> String {
     )
 }
 
-/// Writes the list join and conditions for the feed alias `f`
+/// Writes list conditions for feed alias `f` and optional track alias `t`
 ///
-/// ADR 0126 item 56: values read the feed, and text reads its optional index row.
+/// ADR 0126 item 56 and ADR 0128 §5: text reads the optional index row.
+/// Values read the feed or track row.
 /// Parameter numbers follow the existing bound values.
 pub(crate) fn list_filter_conditions(
     filters: &SearchFilters,
@@ -764,10 +773,16 @@ pub(crate) fn list_filter_conditions(
     group: MediumGroup,
     values: &mut Vec<Value>,
 ) -> (String, String) {
-    let join = "LEFT JOIN search_entities e ON e.entity_id = f.feed_guid AND e.entity_type = \
+    let join = if row_type == "track" {
+        "LEFT JOIN search_entities e ON e.entity_type = 'track' AND \
+         e.entity_id = json_array(t.feed_guid, t.track_guid)"
+            .to_owned()
+    } else {
+        "LEFT JOIN search_entities e ON e.entity_id = f.feed_guid AND e.entity_type = \
         CASE WHEN lower(f.raw_medium) = 'publisher' THEN 'publisher' \
         WHEN lower(f.raw_medium) IN ('musicl', 'podcastl') THEN 'playlist' ELSE 'feed' END"
-        .to_owned();
+            .to_owned()
+    };
     let mut parts = Vec::new();
     if row_type == "publisher" {
         // ADR 0126 item 56: a publisher belongs through its links, as in the search.
@@ -778,7 +793,15 @@ pub(crate) fn list_filter_conditions(
         );
     }
     TextFilter::push_conditions(filters, row_type, "e.rowid", values, &mut parts);
-    filters.values.push_conditions(values, &mut parts, true);
+    filters.values.push_conditions(
+        values,
+        &mut parts,
+        if row_type == "track" {
+            FilterRows::Track
+        } else {
+            FilterRows::Feed
+        },
+    );
     // ADR 0126 item 56: role values also apply without an index row.
     let conditions = if parts.is_empty() {
         "1".to_owned()
@@ -1096,7 +1119,7 @@ fn rank_search(
     // ADR 0080 §2: a value filter is a condition on the feed or the track of
     // the hit.  Each value is a bound parameter.
     let vf = &filters.values;
-    vf.push_conditions(&mut values, &mut where_parts, false);
+    vf.push_conditions(&mut values, &mut where_parts, FilterRows::Search);
 
     values.push(Value::Integer(limit));
     let limit_param_idx = values.len();
@@ -1269,7 +1292,7 @@ pub(crate) fn search_by_date_with_medium(
     );
     filters
         .values
-        .push_conditions(&mut values, &mut where_parts, false);
+        .push_conditions(&mut values, &mut where_parts, FilterRows::Search);
 
     values.push(Value::Integer(limit));
     let limit_param_idx = values.len();
@@ -1494,7 +1517,7 @@ pub(crate) fn search_sorted_with_medium(
     );
     filters
         .values
-        .push_conditions(&mut values, &mut where_parts, false);
+        .push_conditions(&mut values, &mut where_parts, FilterRows::Search);
 
     values.push(Value::Integer(limit));
     let limit_param_idx = values.len();

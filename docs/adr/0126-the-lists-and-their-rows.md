@@ -11,6 +11,9 @@ Accepted
   And Their Rows. Items 1 to 52 of this ADR are items 1 to 52 of ADR 0099,
   with the changes of the three ADRs below. ADR 0099 had three "Changed by"
   lines, so the change of items 53 to 62 needs one current ADR for the area.
+- Changed by: [ADR 0128](0128-a-list-gives-the-newest-tracks.md) §5 and §7,
+  for items 53, 54 and 61. Accepted on 2026-12-10. `GET /v1/recent-tracks`
+  takes the filter with the row type `track`.
 - Restates: the change of [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md)
   §6 and §7 to ADR 0099, in item 6. ADR 0110 stays current and owns the
   rules of the groups.
@@ -460,8 +463,8 @@ Accepted
 
     These routes take the filter, in each group path: `GET /v1/feeds/recent`,
     `GET /v1/feeds/by-name`, `GET /v1/feeds/playlist-publishers`,
-    `GET /v1/artist-names` and `GET /v1/live-items`. `GET /v1/search` keeps
-    the rules of ADR 0100 and ADR 0124.
+    `GET /v1/artist-names`, `GET /v1/live-items` and `GET /v1/recent-tracks`
+    (ADR 0128). `GET /v1/search` keeps the rules of ADR 0100 and ADR 0124.
 
     - The value rules of ADR 0100 items 16, 19 and 20, and of ADR 0124 §3,
       apply on each route. The `host` rule is ADR 0100 item 20.
@@ -485,13 +488,13 @@ Accepted
     | `GET /v1/feeds/playlist-publishers` | The publisher feed of the row | `publisher` |
     | `GET /v1/artist-names` | Each release of a `name` row. The feed of a `publisher` row (item 59) | The fields that apply to `feed` and also to `publisher` |
     | `GET /v1/live-items` | The feed of the live item | `feed` |
+    | `GET /v1/recent-tracks` | The track of the row (ADR 0128 §5) | `track` |
 
     - `GET /v1/artist-names` gives two kinds of row in one list. Thus it
       applies only the fields that apply to the two row types: `artist`,
       `title`, `host`, `not_q`, `not_artist`, `not_title` and `not_host`.
     - `role` and `not_role` apply only to the row type `publisher`.
-      `min_duration` and `max_duration` apply to no list, because they read a
-      track.
+      `min_duration` and `max_duration` apply only to the row type `track`.
     - `GET /v1/feeds/recent` and `GET /v1/feeds/by-name` with `medium=all`, or
       with a medium that has no index row type, apply no field.
 55. A list refuses a filter that it cannot apply. The body is the body of
@@ -580,7 +583,8 @@ Accepted
       "feeds/by-name": {"feed": ["..."], "publisher": ["..."]},
       "feeds/playlist-publishers": {"publisher": ["..."]},
       "artist-names": {"feed": ["..."], "publisher": ["..."]},
-      "live-items": {"feed": ["..."]}
+      "live-items": {"feed": ["..."]},
+      "recent-tracks": {"track": ["..."]}
     }
     ```
 

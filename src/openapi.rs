@@ -629,6 +629,31 @@ fn spec_value(mode: DocMode) -> Value {
     paths.insert("/v1/feeds/{guid}".into(), feed_path_item(mode));
     paths.insert("/v1/tracks/{guid}".into(), track_path_item(mode));
     paths.insert(
+        "/v1/recent-tracks".into(),
+        json!({
+            "get": operation(
+                "List the newest tracks",
+                "Lists tracks without the hidden mark from the path group by publication date, feed GUID, then track GUID, in descending order. ADR 0128.",
+                "Tracks",
+                vec![
+                    limit_query_param("Maximum rows to return. The default is 50.", query::LIST_LIMIT_MAX),
+                    query_param("cursor", "string", None, false, "Opaque pagination cursor. Keep the same request parameters between pages."),
+                    include_query_param(query::TRACK_LIST_INCLUDES),
+                    json!({"name": "max_per_release", "in": "query", "required": false,
+                        "schema": {"type": "integer", "minimum": 1, "maximum": 200},
+                        "description": "Maximum tracks of each feed in the full filtered list. Without this parameter, no release limit applies."})
+                ],
+                None,
+                json!({"200": json_response(
+                    "Paginated newest tracks.",
+                    envelope_schema(json!({"type": "array", "items": {"$ref": "#/components/schemas/ArtistTrackItem"}})),
+                    query_envelope_example(json!([]))
+                )}),
+                None
+            )
+        }),
+    );
+    paths.insert(
         "/v1/tracks".into(),
         json!({
             "get": operation(
@@ -1211,7 +1236,11 @@ fn spec_value(mode: DocMode) -> Value {
         operation["responses"]["400"] = json_response(
             "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
             json!({ "$ref": "#/components/schemas/SearchFilterErrorBody" }),
-            json!({"error": "min_duration is not supported for this list", "code": "unsupported_filter", "filter": "min_duration"}),
+            if *route == "recent-tracks" {
+                json!({"error": "role is not supported for this list", "code": "unsupported_filter", "filter": "role"})
+            } else {
+                json!({"error": "min_duration is not supported for this list", "code": "unsupported_filter", "filter": "min_duration"})
+            },
         );
     }
     json!({

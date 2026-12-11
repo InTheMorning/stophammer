@@ -383,6 +383,7 @@ fn list_calls(own: &[&Fixture], own_artist_key: &str) -> Vec<Call> {
         // ADR 0123 §2: the host list of a path gives the host of its own feed.
         Call::found("/hosts", "/hosts", &[own_host]),
         Call::found("/tracks", &format!("/tracks?artist={artist}"), &[own_item]),
+        Call::found("/recent-tracks", "/recent-tracks", &[own_item]),
         Call::found("/search", "/search?q=Crossname", &[own_guid, own_item]),
         Call::found("/search", "/search?q=Crossname&type=track", &[own_item]),
         Call::found(

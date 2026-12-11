@@ -316,6 +316,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0076_recent_feed_and_remote_url_indexes.sql"),
     // Migration 77 keeps each live value of a live item (ADR 0125 section 3).
     include_str!("../migrations/0077_live_event_values.sql"),
+    // Migration 78 indexes the newest tracks (ADR 0128 section 6).
+    include_str!("../migrations/0078_recent_track_index.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement

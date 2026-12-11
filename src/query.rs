@@ -8787,6 +8787,7 @@ pub(crate) fn list_filter_capabilities()
         ("feeds/playlist-publishers", &["publisher"][..]),
         ("artist-names", &["feed", "publisher"][..]),
         ("live-items", &["feed"][..]),
+        ("recent-tracks", &["track"][..]),
     ]
     .into_iter()
     .map(|(route, types)| {
@@ -8869,6 +8870,8 @@ async fn handle_capabilities(
         "search_role_filter",
         // ADR 0127 §5.
         "track_batch",
+        // ADR 0128 §7.
+        "recent_tracks",
     ];
     if podcast_plays_allowed(group, &state.groups) {
         capabilities.push("podcast_plays");
@@ -9195,6 +9198,225 @@ async fn handle_publisher_link_stats(
 
 // ── GET /v1/tracks ──────────────────────────────────────────────────────────
 
+#[derive(Debug, Default, Deserialize)]
+struct RecentTracksQuery {
+    limit: Option<i64>,
+    cursor: Option<String>,
+    include: Option<String>,
+    max_per_release: Option<i64>,
+}
+
+fn recent_tracks_sql(
+    group: MediumGroup,
+    params: &RecentTracksQuery,
+    filters: &crate::search::SearchFilters,
+) -> Result<(String, Vec<rusqlite::types::Value>), api::ApiError> {
+    use rusqlite::types::Value;
+    let invalid = |message: &str| api::ApiError {
+        status: StatusCode::BAD_REQUEST,
+        message: message.to_owned(),
+        www_authenticate: None,
+    };
+    if params
+        .max_per_release
+        .is_some_and(|max| !(1..=200).contains(&max))
+    {
+        return Err(invalid("max_per_release must be from 1 to 200"));
+    }
+    let (date, feed, guid) = if let Some(cursor) = &params.cursor {
+        let decoded = decode_cursor(cursor)?;
+        let parts: Vec<_> = decoded.split('\0').collect();
+        let [date, feed, guid] = parts.as_slice() else {
+            return Err(invalid("invalid cursor format"));
+        };
+        (
+            date.parse::<i64>()
+                .map_err(|_err| invalid("invalid cursor timestamp"))?,
+            Value::Text((*feed).to_owned()),
+            Value::Text((*guid).to_owned()),
+        )
+    } else {
+        (i64::MAX, Value::Null, Value::Null)
+    };
+    let limit = params.limit.unwrap_or(50).clamp(1, LIST_LIMIT_MAX);
+    let mut values = vec![
+        Value::Text(group.name().to_owned()),
+        Value::Integer(date),
+        feed,
+        guid,
+        Value::Integer(limit + 1),
+    ];
+    let (join, conditions) =
+        crate::search::list_filter_conditions(filters, "track", group, &mut values);
+    let from = if filters.include.is_empty() {
+        format!("tracks t CROSS JOIN feeds f ON f.feed_guid = t.feed_guid {join}")
+    } else {
+        "search_entities e CROSS JOIN tracks t ON t.feed_guid = \
+         json_extract(e.entity_id, '$[0]') AND t.track_guid = \
+         json_extract(e.entity_id, '$[1]') CROSS JOIN feeds f ON f.feed_guid = t.feed_guid"
+            .to_owned()
+    };
+    let entity = if filters.include.is_empty() {
+        "1"
+    } else {
+        "e.entity_type = 'track'"
+    };
+    let in_group = db::feed_group_condition("f", 1);
+    // ADR 0128 §6: SQLite examines a bare `IN` before the conditions of the
+    // feed, thus also for each track that they remove. The `CASE` reads a
+    // column of the feed, and SQLite then examines the limit last.
+    let release_limit = if let Some(max) = params.max_per_release {
+        values.push(Value::Integer(max));
+        format!(
+            " AND CASE WHEN {in_group} THEN t.track_guid IN (SELECT t.track_guid FROM tracks t {join} \
+            WHERE t.feed_guid = f.feed_guid AND t.hidden = 0 AND ({conditions}) \
+            ORDER BY COALESCE(t.pub_date, -1) DESC, t.track_guid DESC LIMIT ?{}) ELSE 0 END",
+            values.len()
+        )
+    } else {
+        String::new()
+    };
+    let sql = format!(
+        "SELECT {ARTIST_TRACK_COLUMNS} FROM {from} \
+        WHERE {in_group} AND t.hidden = 0 AND {entity} AND ({conditions}) \
+        AND COALESCE(t.pub_date, -1) <= ?2 \
+        AND (?4 IS NULL OR (COALESCE(t.pub_date, -1), t.feed_guid, t.track_guid) < (?2, ?3, ?4)) \
+        {release_limit} \
+        ORDER BY COALESCE(t.pub_date, -1) DESC, t.feed_guid DESC, t.track_guid DESC LIMIT ?5"
+    );
+    Ok((sql, values))
+}
+
+/// Gives the SQL of `GET /v1/recent-tracks` for a query plan test
+///
+/// # Errors
+/// Returns an error if a cursor or parameter is invalid.
+#[cfg(feature = "test-util")]
+pub fn recent_tracks_sql_for_test(
+    group: MediumGroup,
+    cursor: Option<String>,
+    max_per_release: Option<i64>,
+    filters: &crate::search::SearchFilters,
+) -> Result<(String, Vec<rusqlite::types::Value>), api::ApiError> {
+    recent_tracks_sql(
+        group,
+        &RecentTracksQuery {
+            cursor,
+            max_per_release,
+            ..RecentTracksQuery::default()
+        },
+        filters,
+    )
+}
+
+async fn handle_recent_tracks(
+    State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
+    Query(params): Query<RecentTracksQuery>,
+    RawQuery(raw): RawQuery,
+) -> Result<Response, api::ApiError> {
+    let filters = match parse_list_filters(raw.as_deref(), &["track"]) {
+        Ok(filters) => filters.unwrap_or_default(),
+        Err(response) => return Ok(*response),
+    };
+    let (sql, values) = recent_tracks_sql(group, &params, &filters)?;
+    let plays = include_named(params.include.as_deref(), "podcast_plays")
+        && podcast_plays_allowed(group, &state.groups);
+    let result = tokio::task::spawn_blocking(move || {
+        let conn = state.db.reader().map_err(|e| api::ApiError {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: format!("database reader pool error: {e}"),
+            www_authenticate: None,
+        })?;
+        let mut stmt = conn.prepare(&sql)?;
+        let mut items = stmt
+            .query_map(rusqlite::params_from_iter(values), artist_track_item)?
+            .collect::<Result<Vec<_>, _>>()?;
+        let limit = usize::try_from(params.limit.unwrap_or(50).clamp(1, LIST_LIMIT_MAX))
+            .unwrap_or(usize::MAX);
+        let has_more = items.len() > limit;
+        items.truncate(limit);
+        if plays {
+            add_track_play_counts(&conn, &mut items)?;
+        }
+        let cursor = if has_more {
+            items.last().map(|row| {
+                encode_cursor(&format!(
+                    "{}\0{}\0{}",
+                    row.pub_date.unwrap_or(-1),
+                    row.feed_guid,
+                    row.track_guid
+                ))
+            })
+        } else {
+            None
+        };
+        Ok::<_, api::ApiError>(QueryResponse {
+            data: items,
+            pagination: Pagination { cursor, has_more },
+            meta: meta(&state),
+        })
+    })
+    .await
+    .map_err(|e| api::ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: format!("internal task panic: {e}"),
+        www_authenticate: None,
+    })??;
+    Ok(Json(result).into_response())
+}
+
+const ARTIST_TRACK_COLUMNS: &str = "t.track_guid, t.feed_guid, t.title, t.track_artist, t.track_artist_sort, \
+                 t.pub_date, t.duration_secs, COALESCE(t.image_url, f.image_url), t.track_number, \
+                 COALESCE(f.title, ''), f.release_artist, t.created_at, t.image_url, \
+                 f.image_url, f.release_artist_source";
+
+// ADR 0054 §4: give a track or feed image only when it is a web URL.
+fn artist_track_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<ArtistTrackItem> {
+    let image_url: Option<String> = row.get(7)?;
+    let track_image_url: Option<String> = row.get(12)?;
+    let feed_image_url: Option<String> = row.get(13)?;
+    Ok(ArtistTrackItem {
+        track_guid: row.get(0)?,
+        feed_guid: row.get(1)?,
+        title: row.get(2)?,
+        track_artist: row.get(3)?,
+        track_artist_sort: row.get(4)?,
+        pub_date: row.get(5)?,
+        duration_secs: row.get(6)?,
+        image_url: web_url_or_none(image_url.as_deref()),
+        track_number: row.get(8)?,
+        feed_title: row.get(9)?,
+        release_artist: row.get(10)?,
+        created_at: row.get(11)?,
+        track_image_url: web_url_or_none(track_image_url.as_deref()),
+        feed_image_url: web_url_or_none(feed_image_url.as_deref()),
+        release_artist_source: row.get(14)?,
+        podcast_play_count: None,
+        podcast_count: None,
+    })
+}
+
+fn add_track_play_counts(
+    conn: &rusqlite::Connection,
+    items: &mut [ArtistTrackItem],
+) -> Result<(), api::ApiError> {
+    let songs: Vec<_> = items
+        .iter()
+        .map(|item| (item.feed_guid.clone(), item.track_guid.clone()))
+        .collect();
+    let counts = podcast_plays::play_counts_for(conn, &songs)?;
+    for item in items {
+        let count = counts
+            .get(&(item.feed_guid.clone(), item.track_guid.clone()))
+            .copied()
+            .unwrap_or_default();
+        item.podcast_play_count = Some(count.podcast_play_count);
+        item.podcast_count = Some(count.podcast_count);
+    }
+    Ok(())
+}
+
 async fn handle_artist_tracks(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
@@ -9231,10 +9453,7 @@ async fn handle_artist_tracks(
             // ADR 0110 Context: the read joins the feed of each track and
             // keeps the tracks of the group of the path.
             let mut stmt = conn.prepare(&format!(
-                "SELECT t.track_guid, t.feed_guid, t.title, t.track_artist, t.track_artist_sort, \
-                 t.pub_date, t.duration_secs, COALESCE(t.image_url, f.image_url), t.track_number, \
-                 COALESCE(f.title, ''), f.release_artist, t.created_at, t.image_url, \
-                 f.image_url, f.release_artist_source \
+                "SELECT {ARTIST_TRACK_COLUMNS} \
                  FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
                  WHERE lower(t.track_artist) = ?1 \
                    AND {} \
@@ -9252,40 +9471,12 @@ async fn handle_artist_tracks(
                     limit + 1,
                     group.name()
                 ],
-                |row| {
-                    // ADR 0054 §4: a track or feed image from RSS reaches
-                    // the client only when it is a web URL.
-                    let image_url: Option<String> = row.get(7)?;
-                    let track_image_url: Option<String> = row.get(12)?;
-                    let feed_image_url: Option<String> = row.get(13)?;
-                    Ok(ArtistTrackItem {
-                        track_guid: row.get(0)?,
-                        feed_guid: row.get(1)?,
-                        title: row.get(2)?,
-                        track_artist: row.get(3)?,
-                        track_artist_sort: row.get(4)?,
-                        pub_date: row.get(5)?,
-                        duration_secs: row.get(6)?,
-                        image_url: web_url_or_none(image_url.as_deref()),
-                        track_number: row.get(8)?,
-                        feed_title: row.get(9)?,
-                        release_artist: row.get(10)?,
-                        created_at: row.get(11)?,
-                        track_image_url: web_url_or_none(track_image_url.as_deref()),
-                        feed_image_url: web_url_or_none(feed_image_url.as_deref()),
-                        release_artist_source: row.get(14)?,
-                        podcast_play_count: None,
-                        podcast_count: None,
-                    })
-                },
+                artist_track_item,
             )?
             .collect::<Result<_, _>>()?
         } else {
             let mut stmt = conn.prepare(&format!(
-                "SELECT t.track_guid, t.feed_guid, t.title, t.track_artist, t.track_artist_sort, \
-                 t.pub_date, t.duration_secs, COALESCE(t.image_url, f.image_url), t.track_number, \
-                 COALESCE(f.title, ''), f.release_artist, t.created_at, t.image_url, \
-                 f.image_url, f.release_artist_source \
+                "SELECT {ARTIST_TRACK_COLUMNS} \
                  FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
                  WHERE lower(t.track_artist) = ?1 \
                    AND {} \
@@ -9294,32 +9485,10 @@ async fn handle_artist_tracks(
                  LIMIT ?2",
                 db::feed_group_condition("f", 3)
             ))?;
-            stmt.query_map(params![artist_lower, limit + 1, group.name()], |row| {
-                // ADR 0054 §4: a track or feed image from RSS reaches the
-                // client only when it is a web URL.
-                let image_url: Option<String> = row.get(7)?;
-                let track_image_url: Option<String> = row.get(12)?;
-                let feed_image_url: Option<String> = row.get(13)?;
-                Ok(ArtistTrackItem {
-                    track_guid: row.get(0)?,
-                    feed_guid: row.get(1)?,
-                    title: row.get(2)?,
-                    track_artist: row.get(3)?,
-                    track_artist_sort: row.get(4)?,
-                    pub_date: row.get(5)?,
-                    duration_secs: row.get(6)?,
-                    image_url: web_url_or_none(image_url.as_deref()),
-                    track_number: row.get(8)?,
-                    feed_title: row.get(9)?,
-                    release_artist: row.get(10)?,
-                    created_at: row.get(11)?,
-                    track_image_url: web_url_or_none(track_image_url.as_deref()),
-                    feed_image_url: web_url_or_none(feed_image_url.as_deref()),
-                    release_artist_source: row.get(14)?,
-                    podcast_play_count: None,
-                    podcast_count: None,
-                })
-            })?
+            stmt.query_map(
+                params![artist_lower, limit + 1, group.name()],
+                artist_track_item,
+            )?
             .collect::<Result<_, _>>()?
         };
 
@@ -9330,19 +9499,7 @@ async fn handle_artist_tracks(
             .collect();
 
         if params.includes("podcast_plays") && plays_allowed {
-            let songs: Vec<_> = items
-                .iter()
-                .map(|item| (item.feed_guid.clone(), item.track_guid.clone()))
-                .collect();
-            let counts = podcast_plays::play_counts_for(&conn, &songs)?;
-            for item in &mut items {
-                let count = counts
-                    .get(&(item.feed_guid.clone(), item.track_guid.clone()))
-                    .copied()
-                    .unwrap_or_default();
-                item.podcast_play_count = Some(count.podcast_play_count);
-                item.podcast_count = Some(count.podcast_count);
-            }
+            add_track_play_counts(&conn, &mut items)?;
         }
 
         let next_cursor = if has_more {
@@ -9503,6 +9660,7 @@ pub fn group_routes() -> axum::Router<Arc<api::AppState>> {
         .route("/artist-names", get(handle_get_artist_names))
         .route("/hosts", get(handle_list_hosts))
         .route("/tracks", get(handle_artist_tracks))
+        .route("/recent-tracks", get(handle_recent_tracks))
         .route("/tracks/{guid}", get(handle_get_track))
         .route("/search", get(handle_search))
         .route("/node/capabilities", get(handle_capabilities))
