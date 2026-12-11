@@ -1,46 +1,35 @@
 ## Packaging Assets
 
-This directory holds the shared deployment assets that Phase 1 packaging work
-builds on.
+This directory holds the files that a release installs on a host.
+The release scripts, the Arch packages and the Debian packages read them.
+Git keeps these files. No script makes them.
 
-Layout:
+| Directory | Contents |
+|---|---|
+| `env/` | The environment files. See the next list. |
+| `systemd/` | The systemd units and timers. |
+| `sysusers.d/` | The service users and groups. |
+| `tmpfiles.d/` | The state directories and their owners. |
+| `releases/` | The contents of each release tarball. [releases/README.md](releases/README.md) tells how to make a release. |
+| `arch/` | The Arch Linux `PKGBUILD`. [arch/README.md](arch/README.md) tells how to build it. |
+| `debian/` | The `postinst`, `prerm` and `postrm` scripts of the Debian packages (ADR 0105). `scripts/build-deb-packages.sh` makes the packages from the release tarballs. |
 
-- `env/`
-  - `*.example`: host/systemd `EnvironmentFile=` payloads
-  - `*.compose.env.example`: tracked Docker Compose templates
-  - `*.compose.env`: local ignored Docker Compose env files with container-internal `/data` paths
-- `systemd/`
-  - long-running service units for primary, community, and gossip
-  - example one-shot import/crawl units and timers
-- `arch/`
-  - Arch Linux split-package metadata and install notes
-  - built on top of the versioned assets in this directory
-- `debian/`
-  - the `postinst`, `prerm` and `postrm` scripts of the Debian packages (ADR 0105)
-  - `scripts/build-deb-packages.sh` makes the packages from the role tarballs
-- `sysusers.d/`
-  - service users and groups for packaged installs
-- `tmpfiles.d/`
-  - state-directory ownership and creation rules
+The environment files have three types:
 
-Current intent:
+- `*.env.example` is for a host with systemd. Copy it to `/etc/stophammer/` and remove `.example`. The unit reads it as `EnvironmentFile=`.
+- `*.compose.env.example` is a template for the Docker Compose stack of [docker-compose.yml](../docker-compose.yml).
+- `*.compose.env` is your copy of a template. Git ignores it. It uses the `/data` paths of the container, not the `/var/lib` paths of a host.
 
-- `docker-compose.yml` is the common container-first reference stack
-- `systemd/`, `sysusers.d/`, and `tmpfiles.d/` are the first-party assets for
-  later Arch packaging
-- `arch/` turns those assets into real Arch packages for:
-  - `stophammer-indexer`
-  - `stophammer-node`
-  - `stophammer-crawler`
-- `releases/` defines the package-to-tarball layout for role-specific release
-  bundles
-- `env/*.example` files are copied to `/etc/stophammer/` and edited per host
-- `env/*.compose.env.example` files are copied to `env/*.compose.env` for the
-  reference Docker stack
-- the resulting `env/*.compose.env` files are intentionally Docker-specific,
-  ignored by Git, and should not reuse host `/var/lib/...` path defaults
-- extra tracked compose templates also exist for custom `community` and
-  one-shot `crawl` services, even though the root `docker-compose.yml` does not
-  instantiate those roles by default
+The units in `systemd/` are:
 
-These files are versioned deployment inputs, not generated artifacts.
+| Unit | Role | Start |
+|---|---|---|
+| `stophammer-primary.service` | The primary node | Always on |
+| `stophammer-community.service` | A community node | Always on |
+| `stophammer-gossip.service` | The `gossip` crawler | Always on |
+| `stophammer-podcastindex.service` | The `podcastindex` pass | `stophammer-podcastindex.timer`, each 3 hours |
+| `stophammer-refresh.service` | The `refresh` pass | `stophammer-refresh.timer`, on Sunday at 03:00 |
+| `stophammer-crawl.service` | A `crawl` of the URLs in `FEED_URLS` | `stophammer-crawl.timer`, each hour |
+| `stophammer-import.service` | The `import` pass | The operator starts it (ADR 0118) |
+
+`env/community.compose.env.example` and `env/crawler-feed.compose.env.example` are templates for services that the root `docker-compose.yml` does not define.

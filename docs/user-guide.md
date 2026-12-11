@@ -43,7 +43,7 @@ Stophammer also keeps two types of container feed:
 4. The primary sends each signed event to the community nodes.
 5. A community node examines the signature of each event, applies the event and answers read requests.
 
-A crawler is an independent program. [The crawler README](../stophammer-crawler/README.md) gives its modes.
+A crawler is an independent program. [The crawler README](https://github.com/InTheMorning/stophammer-crawler/blob/main/README.md) gives its modes.
 
 Each group has its own read path:
 
@@ -221,7 +221,7 @@ cargo fmt -- --check
 - Schema: [docs/schema-reference.md](schema-reference.md)
 - Verifiers: [docs/verifier-guide.md](verifier-guide.md)
 - Publisher links: [docs/publisher-links-guide.md](publisher-links-guide.md)
-- Crawler: [stophammer-crawler/README.md](../stophammer-crawler/README.md)
+- Crawler: [stophammer-crawler README](https://github.com/InTheMorning/stophammer-crawler/blob/main/README.md)
 - Security guidelines: [docs/security-guidelines.md](security-guidelines.md)
 - Manual: [man/stophammer.1](../man/stophammer.1)
 - Index of decisions: [docs/adr/README.md](adr/README.md)

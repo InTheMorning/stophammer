@@ -1,28 +1,30 @@
 # stophammer-crawler
 
-Crawler release bundle.
+This bundle runs the Stophammer crawler.
+The crawler fetches feeds and sends them to a primary node.
 
 Contents:
 
-- crawler runtime: `stophammer-crawler`
-- packaged deployment assets for gossip and optional one-shot crawl/import runs
+- `bin/stophammer-crawler`, the crawler.
+- The systemd units and timers in `systemd/`.
+- An environment file for each unit in `env/`.
+- The `sysusers.d` and `tmpfiles.d` files.
 
-Install shape:
+| Unit | Start |
+|---|---|
+| `stophammer-gossip.service` | Always on. It reads the podping stream. |
+| `stophammer-podcastindex.service` | `stophammer-podcastindex.timer`, each 3 hours |
+| `stophammer-crawl.service` | `stophammer-crawl.timer`, each hour, for the URLs in `FEED_URLS` |
+| `stophammer-import.service` | The operator starts it. It has no timer. |
 
-- copy `bin/*` into your binary path
-- copy `systemd/*` into `/usr/lib/systemd/system/`
-- copy `env/*.example` to `/etc/stophammer/` and remove the `.example` suffix
-- copy `sysusers.d/*` and `tmpfiles.d/*` into the matching system locations for
-  packaged installs
+To install the bundle:
 
-The intended long-running unit is:
+1. Copy `bin/*` to `/usr/bin`.
+2. Copy `systemd/*` to `/usr/lib/systemd/system/`.
+3. Copy each `env/*.example` file to `/etc/stophammer/`, and remove `.example` from the name.
+4. Set `CRAWL_TOKEN` and `INGEST_URL` in each environment file.
+5. Copy `sysusers.d/*` to `/usr/lib/sysusers.d/` and `tmpfiles.d/*` to `/usr/lib/tmpfiles.d/`.
+6. Run `systemd-sysusers` and `systemd-tmpfiles --create`.
+7. Start the units that you use.
 
-- `stophammer-gossip.service`
-
-Optional example one-shot units are also included:
-
-- `stophammer-import.service`
-- `stophammer-podcastindex.service`
-- `stophammer-podcastindex.timer`
-- `stophammer-crawl.service`
-- `stophammer-crawl.timer`
+The crawler README gives each mode and each setting: https://github.com/InTheMorning/stophammer-crawler/blob/main/README.md

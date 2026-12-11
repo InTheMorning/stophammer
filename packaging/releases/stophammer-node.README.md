@@ -1,20 +1,24 @@
 # stophammer-node
 
-Community-node release bundle.
+This bundle runs a Stophammer community node.
+A community node copies the signed events of a primary and answers read requests.
 
 Contents:
 
-- node runtime: `stophammer`
-- packaged deployment assets for community-node operation only
+- `bin/stophammer`, the node.
+- `systemd/stophammer-community.service`.
+- `env/community.env.example`.
+- The `sysusers.d` and `tmpfiles.d` files.
 
-Install shape:
+To install the bundle:
 
-- copy `bin/*` into your binary path
-- copy `systemd/*` into `/usr/lib/systemd/system/`
-- copy `env/*.example` to `/etc/stophammer/` and remove the `.example` suffix
-- copy `sysusers.d/*` and `tmpfiles.d/*` into the matching system locations for
-  packaged installs
+1. Copy `bin/*` to `/usr/bin`.
+2. Copy `systemd/*` to `/usr/lib/systemd/system/`.
+3. Copy `env/community.env.example` to `/etc/stophammer/community.env`.
+4. Set `PRIMARY_URL`, `NODE_ADDRESS` and `SYNC_TOKEN` in `/etc/stophammer/community.env`.
+5. Copy `sysusers.d/*` to `/usr/lib/sysusers.d/` and `tmpfiles.d/*` to `/usr/lib/tmpfiles.d/`.
+6. Run `systemd-sysusers` and `systemd-tmpfiles --create`.
+7. Start `stophammer-community.service`.
 
-The intended long-running unit is:
-
-- `stophammer-community.service`
+Do not set `NODE_MEDIUMS`. The node reads its groups from the primary.
+The operations manual of the repository gives each setting: https://github.com/InTheMorning/stophammer/blob/main/docs/operations.md

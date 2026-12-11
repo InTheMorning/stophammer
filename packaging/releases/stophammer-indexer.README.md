@@ -1,20 +1,23 @@
 # stophammer-indexer
 
-Primary/indexer release bundle.
+This bundle runs a Stophammer primary node.
 
 Contents:
 
-- node runtime: `stophammer`
-- packaged deployment assets for primary/index operation
+- `bin/stophammer`, the node.
+- `systemd/stophammer-primary.service`.
+- `env/primary.env.example`.
+- The `sysusers.d` and `tmpfiles.d` files.
 
-Install shape:
+To install the bundle:
 
-- copy `bin/*` into your binary path
-- copy `systemd/*` into `/usr/lib/systemd/system/`
-- copy `env/*.example` to `/etc/stophammer/` and remove the `.example` suffix
-- copy `sysusers.d/*` and `tmpfiles.d/*` into the matching system locations for
-  packaged installs
+1. Copy `bin/*` to `/usr/bin`.
+2. Copy `systemd/*` to `/usr/lib/systemd/system/`.
+3. Copy `env/primary.env.example` to `/etc/stophammer/primary.env`.
+4. Set `CRAWL_TOKEN` and `SYNC_TOKEN` in `/etc/stophammer/primary.env`.
+5. Copy `sysusers.d/*` to `/usr/lib/sysusers.d/` and `tmpfiles.d/*` to `/usr/lib/tmpfiles.d/`.
+6. Run `systemd-sysusers` and `systemd-tmpfiles --create`.
+7. Start `stophammer-primary.service`.
 
-The intended long-running units are:
-
-- `stophammer-primary.service`
+Back up the signing key. The community nodes identify the primary by its key.
+The operations manual of the repository gives each setting: https://github.com/InTheMorning/stophammer/blob/main/docs/operations.md

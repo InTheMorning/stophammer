@@ -18,20 +18,20 @@ Stophammer is a quality-gated V4V index for the `music` and `podcast` medium gro
 
 ## What Stophammer Is
 
-Stophammer accepts RSS feeds from crawlers and checks them before it stores them.
+Stophammer is an index of V4V (Value-for-Value) music.
+It accepts RSS feeds from crawlers and examines each feed before it stores it.
+A primary node signs an event for each accepted change. Community nodes copy these events and answer read requests.
 
-- `music` admits feeds with `podcast:medium=music` and a `podcast:value` payment route that passes validation on each item.
-- `podcast` admits audio podcasts by their known songs. `music_podcast` shows all episodes, selected episodes, or refuses the feed. An allow list can accept all episodes of a feed. [ADR 0114](docs/adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) gives the rule.
+A node holds one or two medium groups:
 
-In the group `podcast`, the `podcast_support` verifier accepts a `podcast:value` block that passes validation or a `podcast:funding` tag.
-Stophammer also keeps `publisher` and `musicL` container feeds.
+- `music` admits a feed with `podcast:medium=music` and a `podcast:value` payment route on each item that passes validation.
+- `podcast` admits an audio podcast by the songs that it plays. The `music_podcast` verifier shows all episodes or selected episodes, or it refuses the feed. An allow list can admit all episodes of a feed. [ADR 0114](docs/adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) gives the rule.
 
-The public model keeps feed and track rows and their source claims, links, IDs, remote items, enclosure variants and transcripts.
+In the group `podcast`, the `podcast_support` verifier also needs a `podcast:value` block that passes validation or a `podcast:funding` tag.
+Stophammer also keeps `publisher` feeds and `musicL` playlist feeds.
 
-- `publisher` means publisher by default, with no host exception (archived ADR 0049 §5, which tests enforce).
-- `publisher_text` is the trimmed `itunes:owner` name.
-- `publisher_feed_title` is the derived title of a named publisher feed.
-- Track rows inherit the publisher in `tracks.publisher`.
+The node keeps each raw source value: feed and track rows, links, IDs, contributors, remote items, enclosure variants and transcripts.
+[The user guide](docs/user-guide.md) describes the data model.
 
 `NODE_MEDIUMS` sets the groups of a primary. The default is `music`.
 Each group has an admission rule, a verifier chain and ingest limits. See [docs/operations.md](docs/operations.md).
@@ -47,11 +47,28 @@ Each group has an admission rule, a verifier chain and ingest limits. See [docs/
 
 - Primary nodes ingest feeds, run verifiers, write SQLite, and sign events.
 - Community nodes replicate the signed event log and serve read APIs.
-- Crawlers are external untrusted processes. This repo does not schedule them.
+- The node does not trust a crawler. It examines each feed that a crawler sends.
 
-The crawler runtime and importer live in the
-[stophammer-crawler](stophammer-crawler/README.md) package directory, which is
-also published as a release artifact.
+## Repositories
+
+Stophammer has three Git repositories. Each one is a separate Cargo crate.
+
+| Directory | Repository | Purpose |
+|---|---|---|
+| `./` | [stophammer](https://github.com/InTheMorning/stophammer) | The node: ingest, signed events, sync and the read API |
+| `./stophammer-crawler/` | [stophammer-crawler](https://github.com/InTheMorning/stophammer-crawler) | The crawler. [Its README](https://github.com/InTheMorning/stophammer-crawler/blob/main/README.md) gives its modes and settings |
+| `./stophammer-parser/` | [stophammer-parser](https://github.com/InTheMorning/stophammer-parser) | The RSS parser. [Its README](https://github.com/InTheMorning/stophammer-parser/blob/main/README.md) gives its use |
+
+The node reads the parser as a Git dependency at a fixed revision.
+The crawler reads the parser from the directory `../stophammer-parser`.
+To build the crawler, clone the two repositories into these directories:
+
+```bash
+git clone https://github.com/InTheMorning/stophammer-crawler stophammer-crawler
+git clone https://github.com/InTheMorning/stophammer-parser stophammer-parser
+```
+
+The units in `packaging/systemd/` start the crawler passes. [docs/operations.md](docs/operations.md) lists the units and their timers.
 
 ## Build From Source
 
@@ -77,7 +94,8 @@ cargo fmt -- --check
 
 ## Container Images
 
-Build the indexer image and the node image:
+Build the indexer image and the node image.
+The indexer image runs a primary. The node image sets `NODE_MODE=community` and runs a community node.
 
 ```bash
 docker buildx build --load --target stophammer-indexer -t stophammer-indexer .
@@ -101,7 +119,11 @@ The root [docker-compose.yml](docker-compose.yml) defines the current packaged s
 - `gossip`
 - `import`
 - `import-wavlake`
+- `podcastindex` (tools profile, one pass of the PodcastIndex music list)
 - `stophammer-crawler` (tools profile, one-shot feed crawl)
+
+The services `import`, `import-wavlake` and `podcastindex` are also in the tools profile.
+The services `crawler-init` and `podping-listener-init` set the owner of the data volumes.
 
 Copy the sample env files you actually use:
 
@@ -149,6 +171,7 @@ Optional bundled crawler services:
 docker compose up -d podping-listener gossip
 docker compose run --rm import
 docker compose run --rm import-wavlake
+docker compose run --rm podcastindex
 docker compose --profile tools run --rm stophammer-crawler feed https://example.com/feed.xml
 ```
 

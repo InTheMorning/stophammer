@@ -1,45 +1,32 @@
 ## Arch Packaging
 
-This directory contains the first distro-specific packaging target from
-[packaging/README.md](../README.md).
+This `PKGBUILD` makes three Arch Linux packages:
 
-Current shape:
+| Package | Contents |
+|---|---|
+| `stophammer-indexer` | The node as a primary, with `stophammer-primary.service` |
+| `stophammer-node` | The node as a community node, with `stophammer-community.service` |
+| `stophammer-crawler` | The crawler, with its units and timers |
 
-- split packages:
-  - `stophammer-indexer`
-  - `stophammer-node`
-  - `stophammer-crawler`
-- the `PKGBUILD` reuses the existing role-tarball assembly flow by calling:
-  - [scripts/publish-release.sh](../../scripts/publish-release.sh)
-- install paths match the packaging asset layout:
-  - binaries under `/usr/bin`
-  - units under `/usr/lib/systemd/system`
-  - env files under `/etc/stophammer`
-  - `sysusers.d` and `tmpfiles.d` data under `/usr/lib`
+`stophammer-indexer` and `stophammer-node` conflict. A host has only one of them.
+`stophammer-crawler` can be on the same host as `stophammer-indexer`.
 
-Notes:
+The `PKGBUILD` calls [scripts/publish-release.sh](../../scripts/publish-release.sh) to make the release tarballs.
+Then it installs the contents of each tarball:
 
-- `stophammer-indexer` and `stophammer-node` conflict intentionally.
-- `stophammer-crawler` is independent and can be installed alongside the
-  indexer package.
-- the env files are installed as real config files, not only as examples:
-  - `primary.env`
-  - `community.env`
-  - `crawler-gossip.env`
-  - `crawler-import.env`
-  - `crawler-podcastindex.env`
-  - `crawler-feed.env`
+- The binaries go to `/usr/bin`.
+- The units go to `/usr/lib/systemd/system`.
+- The `sysusers.d` and `tmpfiles.d` files go to `/usr/lib`.
+- The manual page `stophammer.1` goes into the two node packages.
+- Each `env/*.env.example` file goes to `/etc/stophammer/` without `.example`. The package installs it as a configuration file, not as an example.
 
-Local build:
+`/etc/stophammer/crawler-podcastindex.env` holds the PodcastIndex API secret. Only root can read it (ADR 0081 §2).
+
+To build the packages, put the crawler repository at `../../stophammer-crawler` and the parser repository at `../../stophammer-parser`. Then run:
 
 ```bash
 cd packaging/arch
 makepkg -f
 ```
 
-This `PKGBUILD` assumes the current workspace layout:
-
-- root repo at `../../`
-- crawler repo available at `../../stophammer-crawler`
-
-That matches the release assembly scripts already used by this repo.
+`scripts/build-arch-packages.sh` does the same from the root of the repository.

@@ -1,14 +1,12 @@
 ## Release Assembly
 
-This directory defines the release-tarball layout for the three operator-role
-packages:
+This directory gives the contents of the release tarball of each role:
 
 - `stophammer-indexer`
 - `stophammer-node`
 - `stophammer-crawler`
 
-Each `*.manifest` file maps a built artifact or versioned packaging asset into
-the tarball-relative path that should contain it.
+Each line of a `*.manifest` file gives a source file and its path in the tarball.
 
 The assembly entrypoint is:
 
@@ -57,10 +55,8 @@ Tagged releases also publish GHCR images for the same three operator roles:
 The release workflow also builds and uploads the matching Arch packages and
 Debian packages as release assets, after a separate verification step.
 
-By default it creates versioned tarballs under `dist/` using:
-
-- the main workspace release binaries from `target/release`
-- the crawler binary from `stophammer-crawler/target/release`
+By default, `assemble-release.sh` writes the tarballs to `dist/`.
+It reads the node binary from `target/release` and the crawler binary from `stophammer-crawler/target/release`.
 
 Expected tarball structure:
 
@@ -75,5 +71,5 @@ stophammer-indexer-<version>/
   LICENSE
 ```
 
-These manifests are the shared source of truth for tarball packaging, while the
-release workflow now layers OCI image publishing on top of the same role model.
+The manifests are the one source of the tarball contents.
+The release workflow uses the same three roles for the container images.
