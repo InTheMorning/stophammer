@@ -98,8 +98,6 @@ release, except the work in the next list.
 
 Each line gives the owner, the condition and the next action.
 
-- `v0.26.0-rc.11`: check that the primary log has the summary lines of
-  `src/request_timing.rs`.
 - ADR 0122: count the `ADR 0067` lines of the primary log of the `refresh` of
   2026-12-06, to see how many feeds the first pass under ADR 0122 counted.
 - ADR 0098 §2: count the feeds with a recipient of `type="lightning"` in the
@@ -138,15 +136,12 @@ Each line gives the owner, the condition and the next action.
   a build of the artist list after a change.
 - First requests: a first search or title filter is slow when its database
   pages are not in the file cache
-  ([measurement](docs/reviews/first-request-page-reads.md)). Up to
-  `v0.26.0-rc.10`, each `podcastindex` pass reads the full
-  `import_feed_memory` table, and it is probable that this read removes those
-  pages. `v0.26.0-rc.11` corrects the read and holds migration 0080. Examine
-  the second `podcastindex` pass on `v0.26.0-rc.11`, because the first pass
-  makes the index. Then measure the first requests. Measure them again after
-  the operator step "Compact the database of the primary" of
-  `docs/operations.md`. The title filter itself has no change, and the operator
-  has not decided on one.
+  ([measurement](docs/reviews/first-request-page-reads.md)). On
+  `v0.26.0-rc.11`, the second `podcastindex` pass gave `import_gap=0`, and a
+  first search took 945 ms in the node 24 minutes after that pass. Thus other
+  work also removes the pages, and its cause is not known. To find it, record
+  the cache of the database file with `fincore` before a first request. The
+  title filter itself has no change, and the operator has not decided on one.
 - ADR 0076: the HitIt operator checks its two visual criteria.
 - ADR 0069 §1a follows podcast-namespace PR #793, which is open.
   [The guide](docs/publisher-links-guide.md) tells a feed author how to write

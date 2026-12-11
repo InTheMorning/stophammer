@@ -91,3 +91,37 @@ separate. The record of changes 1 and 2 is
 
 A task that reads the search pages again and again is not recommended. It hides
 the cause, and it holds memory that other processes need.
+
+## Result On The Primary With `v0.26.0-rc.11`
+
+The orchestrator session measured the public API on 2026-12-11 with one new
+connection for each request (musicindex-research
+`research_notes/performance/README.md`, commit `678b611`). The primary log
+gave the node time of each slow request. The operator compacted the database
+at 16:15 UTC (11:15 EST). The first `podcastindex` pass on `v0.26.0-rc.11`
+ran before the request of 18:52 UTC.
+
+| Time (UTC) | Request | First | Second |
+| --- | --- | --- | --- |
+| 18:52 | search `love` | 0.13 s | 0.11 s |
+| 18:52 | title `love` | 0.36 s | 0.18 s |
+| 21:54 | search `love` | 1.08 s (node: 945 ms) | 0.12 s |
+| 21:54 | title `love` | 0.64 s (node: 547 ms) | 0.16 s |
+| 21:54 | search `night` | 0.24 s | 0.10 s |
+
+The client times include approximately 40 to 80 ms for TLS.
+
+- The `podcastindex` pass of 21:30 UTC ran for 31 s and ended at 21:30:54
+  UTC. It gave `import_gap=0`. The pass ended 24 minutes before the slow
+  requests, so it did not cause them.
+- The crawler sent `POST /ingest/feed` during this period. No write was slow
+  near 21:54:46 UTC, and a write does not stop a read in WAL mode.
+- Inference, not proved: the two slow requests read pages that were not in
+  the file cache. Other disk work removed the pages in the 3 hours after the
+  request of 18:52 UTC. Nobody recorded the contents of the cache at 21:54
+  UTC, so this cannot be proved now.
+
+Thus the scan of the `import` gap is not the only work that removes these
+pages. The cause of the removal is not known. A proof needs `fincore` or `vmtouch` on the
+database file before a first request, and the time of that request in the
+primary log.

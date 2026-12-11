@@ -5,7 +5,15 @@ Accepted on 2026-11-17. The operator selected options A and B of the
 proposal, and asked that the crawler avoids `429` answers of feed hosts (§6).
 Release 0.21.1 holds it. "Open Questions" gives the values that the operator
 did not set. The first `podcastindex` pass of release 0.21.1 gave
-`url_differences=71`, and no row was a move to make. §5 uses this count.
+`url_differences=71`, and no row was a move to make.
+
+The pass of 2026-12-11 21:30 UTC gave `url_differences=452`. No row is a known
+move to make. Of these rows, 373 are Wavlake records with a self link of the
+type `https://feeds.wavlake.com/v1/album/naddr...`. The list gives the earlier
+Wavlake URL of these records. The other 79 rows are mostly one album on two
+hosts. The four rows to `new.musicsideproject.com` did not pass check 2 of §5:
+each earlier URL gives `200` and does not name the new URL. §5 uses the count
+452.
 
 - Bar: crosses repositories. This repository holds the schedule and the
   runbook, and `stophammer-crawler` holds the report of §2.
