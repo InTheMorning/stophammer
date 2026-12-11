@@ -80,6 +80,11 @@ release, except the work in the next list.
   bodies of the six lists with a filter. The record is
   `docs/tasks/adr-0128-task-001.md`. Only the node changes. Only the
   candidate `v0.26.0-rc.9` holds it.
+- The archive queries of the `gossip` crawler use the index of the listener,
+  for the orchestrator request of 2026-12-11. `rank_search` in `src/search.rs`
+  logs the length of the search text, not the text. The record is
+  `docs/tasks/archive-scan-task-001.md`. The crawler and the node change. No
+  candidate holds it.
 
 ### Open Checks
 
@@ -126,13 +131,11 @@ Each line gives the owner, the condition and the next action.
 - First requests: on 2026-12-11, a search, a title filter and the podcast list
   of `GET /v1/recent-tracks` took 0.4 to 3 s on the primary after 30 s or more
   with no such request, and usually 0.07 to 0.2 s directly after that. The
-  probable cause is database pages that are not in the file cache, and a
-  restart is not necessary for it. The operator measures the memory and the
-  disk reads of the host. Then select a correction.
-- The search log: `rank_search` in `src/search.rs` writes the text of a search
-  to the log. The operator choice of 2026-11-17 in
-  [the search request](docs/plans/research-search-index-request.md) permits
-  only its length. Remove the text in the next change of the node.
+  probable cause is database pages that are not in the file cache. Up to
+  `v0.26.0-rc.9`, the `gossip` crawler reads the full podping archive at each
+  reconciliation, and it is probable that this read removes those pages. After
+  a deploy of the correction, measure the disk reads of the host and the
+  first requests again (`docs/tasks/archive-scan-task-001.md`).
 - ADR 0076: the HitIt operator checks its two visual criteria.
 - ADR 0069 §1a follows podcast-namespace PR #793, which is open.
   [The guide](docs/publisher-links-guide.md) tells a feed author how to write
@@ -168,8 +171,6 @@ Each line gives the owner, the condition and the next action.
   mode replay a cached body with no fetch. `--copies` gives the copy rows.
   `--value-blocks` gives the refill pass of ADR 0098 §6. The default gives the
   source URLs.
-- A restart of the gossip crawler reads many cold pages of the podping archive
-  in its first seconds. This costs only disk reads.
 
 ### Client Requests
 

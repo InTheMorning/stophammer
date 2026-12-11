@@ -1024,7 +1024,7 @@ fn rank_search(
 ) -> Result<Vec<SearchResult>, DbError> {
     let RankRows { scope, group } = rows;
     let safe_query = fts5_query_from_words(query);
-    tracing::info!(original_query = ?query, safe_query = ?safe_query, ?scope, "search called");
+    tracing::info!(q_chars = query.chars().count(), ?scope, "search called");
     if safe_query.trim().is_empty() {
         tracing::warn!("search query has no word");
         return Ok(Vec::new());
