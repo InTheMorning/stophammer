@@ -318,6 +318,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0077_live_event_values.sql"),
     // Migration 78 indexes the newest tracks (ADR 0128 section 6).
     include_str!("../migrations/0078_recent_track_index.sql"),
+    // Migration 79 indexes the tracks of an artist name for GET /v1/tracks.
+    include_str!("../migrations/0079_artist_track_index.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement

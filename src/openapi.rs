@@ -1234,8 +1234,11 @@ fn spec_value(mode: DocMode) -> Value {
             parameters.push(parameter);
         }
         operation["responses"]["400"] = json_response(
-            "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
-            json!({ "$ref": "#/components/schemas/SearchFilterErrorBody" }),
+            "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
+            json!({ "anyOf": [
+                { "$ref": "#/components/schemas/SearchFilterErrorBody" },
+                { "$ref": "#/components/schemas/ErrorBody" }
+            ] }),
             if *route == "recent-tracks" {
                 json!({"error": "role is not supported for this list", "code": "unsupported_filter", "filter": "role"})
             } else {

@@ -93,6 +93,7 @@ CREATE TABLE IF NOT EXISTS tracks (
 CREATE INDEX IF NOT EXISTS idx_tracks_guid     ON tracks(track_guid);
 CREATE INDEX IF NOT EXISTS idx_tracks_recent ON tracks(COALESCE(pub_date, -1) DESC, feed_guid DESC, track_guid DESC);
 CREATE INDEX IF NOT EXISTS idx_tracks_release_recent ON tracks(feed_guid, COALESCE(pub_date, -1) DESC, track_guid DESC) WHERE hidden = 0;
+CREATE INDEX IF NOT EXISTS idx_tracks_artist_created ON tracks(lower(track_artist), created_at DESC, track_guid DESC);
 
 -- Track-level payment routes
 -- NOTE (SG-04/SG-05): CHECK constraints apply to new inserts only on existing

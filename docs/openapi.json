@@ -338,11 +338,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -765,11 +772,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -1116,11 +1130,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -1450,11 +1471,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -2492,11 +2520,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -3278,11 +3313,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -4442,11 +4484,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -4869,11 +4918,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -5220,11 +5276,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -5554,11 +5617,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -6498,11 +6568,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -7284,11 +7361,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -8470,11 +8554,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -8897,11 +8988,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -9248,11 +9346,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -9582,11 +9687,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -10624,11 +10736,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",
@@ -11441,11 +11560,18 @@
             }
           },
           "400": {
-            "description": "A filter is unsupported or invalid. Other list validation errors can omit code and filter. ADR 0126 item 55.",
+            "description": "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SearchFilterErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
                   "code": "unsupported_filter",

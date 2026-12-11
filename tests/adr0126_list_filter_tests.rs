@@ -553,3 +553,44 @@ async fn artist_names_skip_a_release_that_left_its_medium() {
     let releases = get(&st, "/v1/feeds/recent?artist_key=moved&host=keep.example").await;
     assert!(rows(&releases).is_empty());
 }
+
+// A list gives two bodies with `400`. The document names the two, and each body
+// has the required fields of its own schema.
+#[tokio::test]
+async fn the_400_schema_of_each_list_describes_each_400_body() {
+    let st = setup().await;
+    let spec = serde_json::to_value(stophammer::openapi::readonly_document()).expect("OpenAPI");
+    let caps = get(&st, "/v1/node/capabilities").await;
+    let routes = caps["list_filters"].as_object().expect("list filters");
+    assert_eq!(routes.len(), 6);
+    for route in routes.keys() {
+        let schemas = &spec["paths"][format!("/v1/{route}")]["get"]["responses"]["400"]["content"]
+            ["application/json"]["schema"]["anyOf"];
+        for (parameter, schema) in [
+            ("tracks=no", "SearchFilterErrorBody"),
+            ("cursor=no", "ErrorBody"),
+        ] {
+            let uri = format!("/v1/{route}?{parameter}");
+            let (status, body) = request(&st, &uri, None).await;
+            assert_eq!(status, 400, "{uri}: {body}");
+            let reference = format!("#/components/schemas/{schema}");
+            assert!(
+                schemas
+                    .as_array()
+                    .is_some_and(|list| list.iter().any(|item| item["$ref"] == reference)),
+                "ADR 0126 item 55: the 400 response of {route} must name {schema}"
+            );
+            let declared = &spec["components"]["schemas"][schema];
+            for field in declared["required"].as_array().expect("required") {
+                let name = field.as_str().expect("field name");
+                assert!(body.get(name).is_some(), "{uri} has no {name}: {body}");
+            }
+            for name in body.as_object().expect("body").keys() {
+                assert!(
+                    declared["properties"].get(name).is_some(),
+                    "{uri}: {schema} does not declare {name}"
+                );
+            }
+        }
+    }
+}

@@ -9417,6 +9417,40 @@ fn add_track_play_counts(
     Ok(())
 }
 
+/// Gives the SQL of `GET /v1/tracks?artist=`.
+///
+/// The parameters are the artist name in lowercase, the group name and the
+/// limit. A subsequent page also has the time and the track GUID of the cursor.
+/// `idx_tracks_artist_created` holds the expression and the sequence, so a
+/// change here also needs a change of that index.
+fn artist_tracks_sql(after_cursor: bool) -> String {
+    let after = if after_cursor {
+        "AND (t.created_at, t.track_guid) < (?4, ?5) "
+    } else {
+        ""
+    };
+    // ADR 0110 Context: the read joins the feed of each track and keeps the
+    // tracks of the group of the path.
+    format!(
+        "SELECT {ARTIST_TRACK_COLUMNS} \
+         FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
+         WHERE lower(t.track_artist) = ?1 \
+           AND {} \
+           AND (?2 != 'podcast' OR t.hidden = 0) \
+           {after}\
+         ORDER BY t.created_at DESC, t.track_guid DESC \
+         LIMIT ?3",
+        db::feed_group_condition("f", 2)
+    )
+}
+
+/// Gives the SQL of `GET /v1/tracks?artist=` for a query plan test.
+#[cfg(feature = "test-util")]
+#[must_use]
+pub fn artist_tracks_sql_for_test(after_cursor: bool) -> String {
+    artist_tracks_sql(after_cursor)
+}
+
 async fn handle_artist_tracks(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
@@ -9450,43 +9484,22 @@ async fn handle_artist_tracks(
             })?;
             let cursor_guid = parts[1];
 
-            // ADR 0110 Context: the read joins the feed of each track and
-            // keeps the tracks of the group of the path.
-            let mut stmt = conn.prepare(&format!(
-                "SELECT {ARTIST_TRACK_COLUMNS} \
-                 FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
-                 WHERE lower(t.track_artist) = ?1 \
-                   AND {} \
-                   AND (?5 != 'podcast' OR t.hidden = 0) \
-                   AND (t.created_at, t.track_guid) < (?2, ?3) \
-                 ORDER BY t.created_at DESC, t.track_guid DESC \
-                 LIMIT ?4",
-                db::feed_group_condition("f", 5)
-            ))?;
+            let mut stmt = conn.prepare(&artist_tracks_sql(true))?;
             stmt.query_map(
                 params![
                     artist_lower,
-                    cursor_ts,
-                    cursor_guid,
+                    group.name(),
                     limit + 1,
-                    group.name()
+                    cursor_ts,
+                    cursor_guid
                 ],
                 artist_track_item,
             )?
             .collect::<Result<_, _>>()?
         } else {
-            let mut stmt = conn.prepare(&format!(
-                "SELECT {ARTIST_TRACK_COLUMNS} \
-                 FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
-                 WHERE lower(t.track_artist) = ?1 \
-                   AND {} \
-                   AND (?3 != 'podcast' OR t.hidden = 0) \
-                 ORDER BY t.created_at DESC, t.track_guid DESC \
-                 LIMIT ?2",
-                db::feed_group_condition("f", 3)
-            ))?;
+            let mut stmt = conn.prepare(&artist_tracks_sql(false))?;
             stmt.query_map(
-                params![artist_lower, limit + 1, group.name()],
+                params![artist_lower, group.name(), limit + 1],
                 artist_track_item,
             )?
             .collect::<Result<_, _>>()?

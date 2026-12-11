@@ -182,7 +182,13 @@ fn each_json_response_names_its_fields() {
             };
             let named = schema.get("$ref").is_some()
                 || schema.get("properties").is_some()
-                || schema.get("items").and_then(|i| i.get("$ref")).is_some();
+                || schema.get("items").and_then(|i| i.get("$ref")).is_some()
+                || schema
+                    .get("anyOf")
+                    .and_then(Value::as_array)
+                    .is_some_and(|list| {
+                        !list.is_empty() && list.iter().all(|s| s.get("$ref").is_some())
+                    });
             if !named {
                 assert!(
                     PLAIN_OBJECT_ROUTES.contains(&route.as_str()),

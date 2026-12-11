@@ -522,6 +522,48 @@ async fn the_read_uses_the_date_index() {
 }
 
 #[tokio::test]
+async fn the_artist_list_reads_its_index_in_sequence() {
+    let st = state(common::test_db_arc());
+    feed(&st, "r0", json!([track("alpha", Some(100))])).await;
+    let conn = st.db.reader().expect("reader");
+    for (after_cursor, search) in [
+        (
+            false,
+            "SEARCH t USING INDEX idx_tracks_artist_created (<expr>=?)",
+        ),
+        (
+            true,
+            "SEARCH t USING INDEX idx_tracks_artist_created (<expr>=? AND (created_at,track_guid)<(?,?))",
+        ),
+    ] {
+        let sql = stophammer::query::artist_tracks_sql_for_test(after_cursor);
+        let mut values: Vec<rusqlite::types::Value> = vec![
+            "singer".to_owned().into(),
+            "music".to_owned().into(),
+            51.into(),
+        ];
+        if after_cursor {
+            values.extend([100.into(), "alpha".to_owned().into()]);
+        }
+        let plan = conn
+            .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+            .expect("plan")
+            .query_map(rusqlite::params_from_iter(values), |row| {
+                row.get::<_, String>(3)
+            })
+            .expect("rows")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("plan rows")
+            .join("\n");
+        assert!(
+            plan.starts_with(search) && !plan.contains("SCAN") && !plan.contains("TEMP B-TREE"),
+            "migration 0079: the SQL of GET /v1/tracks?artist= must agree with \
+             idx_tracks_artist_created, or each request reads all tracks:\n{plan}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn the_capabilities_name_the_list() {
     let st = state(common::test_db_arc());
     let caps = get(&st, "/v1/node/capabilities").await;
