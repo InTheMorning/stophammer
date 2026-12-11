@@ -1,107 +1,169 @@
 # User Guide
 
-This guide describes Stophammer and gives links for each task.
+This guide tells what Stophammer is and how its parts work together.
+It gives the first steps for each type of user, and links to the reference documents.
 
 ## What Stophammer Is
 
-Stophammer accepts RSS feeds from crawlers, checks them and stores accepted data in SQLite.
-The primary signs events for accepted changes.
+Stophammer is an index of V4V (Value-for-Value) music.
+It accepts RSS feeds from crawlers and examines each feed before it stores it.
+It stores the accepted data in SQLite.
 
-- `music` admits feeds with `podcast:medium=music` and a `podcast:value` payment route that passes validation on each item.
-- `podcast` admits audio podcasts by their known songs. `music_podcast` shows all episodes, selected episodes, or refuses the feed. An allow list can accept all episodes of a feed. [ADR 0114](adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) gives the rule.
+A node holds one or two medium groups:
 
-In the group `podcast`, the `podcast_support` verifier accepts a `podcast:value` block that passes validation or a `podcast:funding` tag.
-Stophammer also keeps `publisher` and `musicL` container feeds.
-`publisher` means publisher by default, with no host exception (archived ADR 0049 §5).
-`publisher_text` is the trimmed `itunes:owner` name.
-`publisher_feed_title` is the derived title of a named publisher feed.
-Track rows inherit the publisher in `tracks.publisher`.
+- `music` admits a feed with `podcast:medium=music` and a `podcast:value` payment route on each item that passes validation.
+- `podcast` admits an audio podcast by the songs that it plays. The `music_podcast` verifier shows all episodes or selected episodes, or it refuses the feed. An allow list can admit all episodes of a feed. [ADR 0114](adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) gives the rule.
+
+In the group `podcast`, the `podcast_support` verifier also needs a `podcast:value` block that passes validation or a `podcast:funding` tag.
+
+Stophammer also keeps two types of container feed:
+
+- A `publisher` feed lists the albums of one publisher or artist. [The publisher links guide](publisher-links-guide.md) tells a feed author how to write these links.
+- A `musicL` feed is a playlist. Search gives it as a `playlist` row.
 
 ## Who Should Read What
 
-- App developers: read [API.md](API.md).
-- Node operators: read [operations.md](operations.md).
-- Data reviewers: read [schema-reference.md](schema-reference.md).
-- Verifier maintainers: read [verifier-guide.md](verifier-guide.md).
+| Reader | Document |
+|---|---|
+| A developer of a client app | [API.md](API.md), and the section [Build a client](#build-a-client) |
+| An operator of a node | [operations.md](operations.md) |
+| A reviewer of stored data | [schema-reference.md](schema-reference.md) |
+| A maintainer of a verifier | [verifier-guide.md](verifier-guide.md) |
+| An author of a feed | [publisher-links-guide.md](publisher-links-guide.md) |
 
-## The Basic Mental Model
+## How Stophammer Works
 
-1. Crawlers find or replay feeds and submit them to a primary node.
-2. The primary checks and stores accepted feeds and signs events.
-3. Community nodes replicate signed events and serve read requests.
+```text
+[crawler] -> POST /ingest/feed -> [primary] -> POST /sync/push -> [community nodes]
+```
 
-A node can hold the `music` and `podcast` groups.
-The read path `/v1` gives `music` rows. `/podcast/v1` gives `podcast` rows and only shown episodes.
-Each path gives only rows of its group.
-The database keeps feed and track rows and source data such as links, IDs, contributors and transcripts.
+1. A crawler finds a feed, fetches it and sends it to the primary node.
+2. The primary runs its verifier chain on the feed. A verifier is one check, for example the check of the payment route.
+3. The primary stores an accepted feed and signs an event for each change.
+4. The primary sends each signed event to the community nodes.
+5. A community node examines the signature of each event, applies the event and answers read requests.
 
-## Common Roles and Workflows
+A crawler is an independent program. [The crawler README](../stophammer-crawler/README.md) gives its modes.
 
-### I want to run a primary
+Each group has its own read path:
 
-Read [README.md](../README.md) and [operations.md](operations.md).
-Set `NODE_MEDIUMS` to select the groups. The default is `music`.
-Set `MEDIUM_ADMISSION_<GROUP>` to `open` or `list` for each group.
-Each group has a verifier chain and ingest limits. The operations guide gives the settings.
+- `/v1` gives the rows of `music`. `/music/v1` gives the same answers.
+- `/podcast/v1` gives the rows of `podcast`. It gives only the shown episodes.
 
-The settings are:
+A path gives only the rows of its group.
 
-- `DB_PATH` and `KEY_PATH` on storage that keeps data after a restart.
-- `CRAWL_TOKEN` and `SYNC_TOKEN`.
-- `ADMIN_TOKEN`, if necessary.
+## The Data Model
 
-The primary accepts `POST /ingest/feed`, signs events and sends them to community nodes.
-To remove a feed, use `DELETE /v1/feeds/{guid}`.
-To block a feed, use `POST /v1/blocks`.
-The primary checks blocks before the verifier chain (ADR 0053 §1).
-See [operations.md](operations.md) for block settings and counted refusals.
+The data has these types:
 
-### I want to run a community replica
+- A **feed** is one RSS feed, usually one album.
+- A **track** is one item of a feed. The node identifies a track by its feed GUID and its track GUID.
+- A **live item** is a `podcast:liveItem` of a feed. `GET /v1/live-items` lists them.
+- A **source claim** is a value that the node read from the RSS of a feed or a track. Source claims include links, IDs, contributors, release claims, platform claims, enclosure variants and transcripts.
 
-Read [README.md](../README.md) and [operations.md](operations.md).
-A community node gets its groups from its primary. Do not set `NODE_MEDIUMS` on a community node.
+Stophammer keeps each raw source value ([ADR 0025](adr/0025-source-claims-and-canonical-music-layers.md)).
+It does not make one artist profile or one contributor profile from these values.
+A client can connect the values itself.
+[artist-source-evidence.md](schema/artist-source-evidence.md) tells how the node stores artist data and contributor data.
 
-The settings are:
+The feed and track rows give the most frequent values directly:
 
-- `NODE_MODE=community`, `PRIMARY_URL`, `NODE_ADDRESS` and `SYNC_TOKEN`.
-- `DB_PATH` and `KEY_PATH` on storage that keeps data after a restart.
+- `release_artist` and `track_artist` give the artist names.
+- `publisher_text` gives the trimmed `itunes:owner` name.
+- `publisher_feed_title` gives the title of the feed that this feed names as its publisher. It is null when the node cannot find that feed.
+- `source_ids` gives each npub from `podcast:txt purpose="npub"`.
+- `source_contributors` gives the name, role, `href`, `img` and `npub` of each `podcast:person`.
 
-The community node replicates signed events and serves read requests.
+When a feed changes its GUID, a read of the previous GUID gives `404` with `superseded_by`.
+`superseded_by` gives the new GUID.
 
-### I want to build a client
+## Common Tasks
 
-Read [API.md](API.md). Read `mediums` from `GET /node/info` to find the groups of the node.
-Use `/v1` for `music` and `/podcast/v1` for `podcast`.
+### Run a primary node
 
-`GET /v1/feeds/{guid}?include=remote_items,publisher` gives RSS data for publisher links.
-The `publisher` include gives direction, resolution and reciprocal validation from RSS.
-The API also gives source claims, platform links and contributor data.
+Read [README.md](../README.md) and [operations.md](operations.md) first.
 
-The feed and track rows hold `release_artist`, `track_artist` and the images.
-`source_ids` gives each npub from `podcast:txt purpose="npub"`.
-`source_contributors` gives the name, role, `href`, `img` and `npub` of each `podcast:person`.
-Stophammer does not make one artist or contributor profile from these rows.
+Set these values:
 
-## The Data Model in One Page
+- `DB_PATH` and `KEY_PATH`. Put the two files on storage that keeps data after a restart.
+- `CRAWL_TOKEN`. A crawler sends this token with each feed. The primary does not start without it.
+- `SYNC_TOKEN`. A community node sends this token. Without it, the sync routes give `403`.
+- `ADMIN_TOKEN`, if you use the admin routes.
+- `NODE_MEDIUMS`, to select the groups. The default is `music`.
+- `MEDIUM_ADMISSION_<GROUP>`, to set `open` or `list` for each group. The default is `open`.
 
-The source entities include `feed`, `track` and source claims.
-Source claims include links, IDs, contributors, release claims, platform claims, enclosure variants and transcripts.
-See [artist-source-evidence.md](schema/artist-source-evidence.md) for artist and contributor storage.
+Each group has a verifier chain and ingest limits.
+[The environment variables reference](operations.md#environment-variables-reference) gives each setting.
 
-1. Find a feed or track through search, recent feeds, publisher facets or a GUID.
-2. Examine the source data and payment routes.
-3. Examine source claims when the data is incorrect.
+Back up the signing key. Community nodes identify the primary by its public key.
 
-## Everyday Commands
+The admin routes need the `X-Admin-Token` header:
 
-### Build the main binary
+- `DELETE /v1/feeds/{guid}` retires a feed. By default, it also blocks the feed GUID and the feed URL.
+- `POST /v1/blocks` blocks one feed GUID or one feed URL.
+- `GET /v1/blocks` lists the blocks. `DELETE /v1/blocks/{block_id}` removes one block.
+
+The primary examines the blocks before the verifier chain (ADR 0053 §1).
+[operations.md](operations.md) gives the block settings and the counted refusals.
+
+### Run a community node
+
+Read [README.md](../README.md) and [operations.md](operations.md) first.
+
+Set these values:
+
+- `NODE_MODE=community`.
+- `PRIMARY_URL`, the URL of the primary.
+- `NODE_ADDRESS`, the public URL of this node. The primary sends events to this URL.
+- `SYNC_TOKEN`, the same token as the primary.
+- `PRIMARY_PUBKEY`, if `PRIMARY_URL` does not use HTTPS. With HTTPS, the node can read the key from the primary.
+- `DB_PATH` and `KEY_PATH`, on storage that keeps data after a restart.
+
+Do not set `NODE_MEDIUMS` on a community node. If you set it, the node does not start.
+A community node reads its groups from its primary.
+
+### Build a client
+
+Read [API.md](API.md). Open `GET /api` on a node to try each read route.
+`GET /openapi.json` gives the OpenAPI document.
+
+Do these steps first:
+
+1. Read `mediums` from `GET /node/info` to find the groups of the node.
+2. Read `GET /v1/node/capabilities` to find the features of the node. Send a list filter only when `list_filters` names it.
+3. Use `/v1` for `music` and `/podcast/v1` for `podcast`.
+
+Each list answer has the fields `data`, `pagination` and `meta`.
+To get the next page, send `pagination.cursor` as `cursor`, with the same parameters.
+The `include` parameter adds data to a row, for example `include=payment_routes`.
+Each read route is public. The node limits each IP address to 50 requests each second, with a burst of 100.
+
+These routes are frequently necessary:
+
+| Task | Route |
+|---|---|
+| Search feeds, tracks or publishers | `GET /v1/search?q=...` |
+| List the newest feeds | `GET /v1/feeds/recent` |
+| List the newest tracks | `GET /v1/recent-tracks` |
+| Read one feed | `GET /v1/feeds/{guid}` |
+| Read one track | `GET /v1/feeds/{guid}/tracks/{track_guid}` |
+| Read a maximum of 100 tracks in one request | `POST /v1/track-batch` |
+| List the tracks of an artist name | `GET /v1/tracks?artist=...` |
+| List the live items | `GET /v1/live-items` |
+| List the hosts of the feeds | `GET /v1/hosts` |
+
+`GET /v1/feeds/{guid}?include=remote_items,publisher` gives the publisher links from the RSS.
+The `publisher` include gives the direction of each link, its resolution and its two-way check.
+
+## Commands
+
+### Build the node
 
 ```bash
 cargo build --release
-./target/release/stophammer
 ```
 
-### Start a primary locally
+### Start a primary on your computer
 
 ```bash
 DB_PATH=./stophammer.db \
@@ -112,20 +174,35 @@ BIND=127.0.0.1:8008 \
 ./target/release/stophammer
 ```
 
-### Inspect the node pubkey
+The node makes `signing.key` at the first start.
+
+### Examine the node
 
 ```bash
 curl http://127.0.0.1:8008/node/info
 ```
 
-### Run a load check
+The answer gives the public key, the revision, the build time and the groups of the node.
+
+### Read data
+
+```bash
+curl 'http://127.0.0.1:8008/v1/feeds/recent?limit=5'
+curl 'http://127.0.0.1:8008/v1/search?q=guitar&type=track'
+```
+
+### Run a load test
+
+The load test needs the `hey` program.
 
 ```bash
 FEED_GUID=feed-guid-here ./tests/load_test.sh
 FEED_GUID=feed-guid-here SEARCH_QUERY=artist-name ./tests/load_test.sh
 ```
 
-### Run the strict local quality gate
+### Run the gate before a commit
+
+CI runs the same four steps.
 
 ```bash
 cargo build
@@ -140,10 +217,11 @@ cargo fmt -- --check
 - User guide: [docs/user-guide.md](user-guide.md)
 - Deployment and maintenance: [docs/operations.md](operations.md)
 - HTTP API: [docs/API.md](API.md)
-- Runtime API explorer: `GET /api`, with `GET /openapi.json`
+- API explorer of a node: `GET /api`, with `GET /openapi.json`
 - Schema: [docs/schema-reference.md](schema-reference.md)
 - Verifiers: [docs/verifier-guide.md](verifier-guide.md)
 - Publisher links: [docs/publisher-links-guide.md](publisher-links-guide.md)
+- Crawler: [stophammer-crawler/README.md](../stophammer-crawler/README.md)
 - Security guidelines: [docs/security-guidelines.md](security-guidelines.md)
 - Manual: [man/stophammer.1](../man/stophammer.1)
 - Index of decisions: [docs/adr/README.md](adr/README.md)
