@@ -11,6 +11,7 @@ Optional one-shot/timer units:
   - stophammer-import.service (no timer, ADR 0118)
   - stophammer-podcastindex.service / stophammer-podcastindex.timer
   - stophammer-crawl.service / stophammer-crawl.timer
+  - stophammer-refresh.service / stophammer-refresh.timer (reads crawler-feed.env)
 
 If you use archive-backed gossip, ensure the service user can read the archive DB.
 The packaged unit expects SupplementaryGroups=podping, but it does not create that

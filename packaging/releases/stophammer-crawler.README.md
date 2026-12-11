@@ -14,6 +14,7 @@ Contents:
 |---|---|
 | `stophammer-gossip.service` | Always on. It reads the podping stream. |
 | `stophammer-podcastindex.service` | `stophammer-podcastindex.timer`, each 3 hours |
+| `stophammer-refresh.service` | `stophammer-refresh.timer`, on Sunday at 03:00. It reads `crawler-feed.env`. |
 | `stophammer-crawl.service` | `stophammer-crawl.timer`, each hour, for the URLs in `FEED_URLS` |
 | `stophammer-import.service` | The operator starts it. It has no timer. |
 

@@ -56,6 +56,8 @@ verify_package() {
       check_file "$package_root/systemd/stophammer-gossip.service"
       check_file "$package_root/systemd/stophammer-import.service"
       check_file "$package_root/systemd/stophammer-crawl.service"
+      check_file "$package_root/systemd/stophammer-refresh.service"
+      check_file "$package_root/systemd/stophammer-refresh.timer"
       "$package_root/bin/stophammer-crawler" --help >/dev/null
       ;;
     *)

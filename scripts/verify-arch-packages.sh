@@ -75,6 +75,8 @@ verify_package() {
       check_archive_member "$pkg" 'usr/lib/systemd/system/stophammer-gossip.service'
       check_archive_member "$pkg" 'usr/lib/systemd/system/stophammer-import.service'
       check_archive_member "$pkg" 'usr/lib/systemd/system/stophammer-crawl.service'
+      check_archive_member "$pkg" 'usr/lib/systemd/system/stophammer-refresh.service'
+      check_archive_member "$pkg" 'usr/lib/systemd/system/stophammer-refresh.timer'
       check_archive_member "$pkg" 'etc/stophammer/crawler-gossip.env'
       ;;
     *)

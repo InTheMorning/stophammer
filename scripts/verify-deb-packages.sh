@@ -99,6 +99,8 @@ verify_package() {
       check_member "$deb" 'usr/lib/systemd/system/stophammer-gossip.service'
       check_member "$deb" 'usr/lib/systemd/system/stophammer-import.service'
       check_member "$deb" 'usr/lib/systemd/system/stophammer-crawl.service'
+      check_member "$deb" 'usr/lib/systemd/system/stophammer-refresh.service'
+      check_member "$deb" 'usr/lib/systemd/system/stophammer-refresh.timer'
       check_member "$deb" 'usr/lib/sysusers.d/stophammer-crawler.conf'
       check_member "$deb" 'usr/lib/tmpfiles.d/stophammer-crawler.conf'
       check_member "$deb" 'etc/stophammer/crawler-gossip.env'

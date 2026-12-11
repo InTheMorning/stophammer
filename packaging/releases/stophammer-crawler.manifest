@@ -5,6 +5,8 @@
 @ROOT@/packaging/systemd/stophammer-podcastindex.timer|systemd/stophammer-podcastindex.timer
 @ROOT@/packaging/systemd/stophammer-crawl.service|systemd/stophammer-crawl.service
 @ROOT@/packaging/systemd/stophammer-crawl.timer|systemd/stophammer-crawl.timer
+@ROOT@/packaging/systemd/stophammer-refresh.service|systemd/stophammer-refresh.service
+@ROOT@/packaging/systemd/stophammer-refresh.timer|systemd/stophammer-refresh.timer
 @ROOT@/packaging/env/crawler-gossip.env.example|env/crawler-gossip.env.example
 @ROOT@/packaging/env/crawler-import.env.example|env/crawler-import.env.example
 @ROOT@/packaging/env/crawler-podcastindex.env.example|env/crawler-podcastindex.env.example
