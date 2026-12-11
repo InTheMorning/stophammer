@@ -3796,12 +3796,12 @@
           "Tracks"
         ],
         "summary": "List tracks by artist",
-        "description": "Returns all tracks whose `track_artist` matches the given name (case-insensitive). Paginated newest-first.",
+        "description": "Returns all tracks whose `track_artist` matches the given name. Only ASCII letters match without regard to case. Paginated newest-first.",
         "parameters": [
           {
             "name": "artist",
             "in": "query",
-            "description": "Artist name to filter by (case-insensitive exact match).",
+            "description": "The full artist name. Only ASCII letters match without regard to case: `øystein` does not find `Øystein`.",
             "required": true,
             "schema": {
               "type": "string"
@@ -7844,12 +7844,12 @@
           "Tracks"
         ],
         "summary": "List tracks by artist",
-        "description": "Returns all tracks whose `track_artist` matches the given name (case-insensitive). Paginated newest-first.",
+        "description": "Returns all tracks whose `track_artist` matches the given name. Only ASCII letters match without regard to case. Paginated newest-first.",
         "parameters": [
           {
             "name": "artist",
             "in": "query",
-            "description": "Artist name to filter by (case-insensitive exact match).",
+            "description": "The full artist name. Only ASCII letters match without regard to case: `øystein` does not find `Øystein`.",
             "required": true,
             "schema": {
               "type": "string"
@@ -12043,12 +12043,12 @@
           "Tracks"
         ],
         "summary": "List tracks by artist",
-        "description": "Returns all tracks whose `track_artist` matches the given name (case-insensitive). Paginated newest-first.",
+        "description": "Returns all tracks whose `track_artist` matches the given name. Only ASCII letters match without regard to case. Paginated newest-first.",
         "parameters": [
           {
             "name": "artist",
             "in": "query",
-            "description": "Artist name to filter by (case-insensitive exact match).",
+            "description": "The full artist name. Only ASCII letters match without regard to case: `øystein` does not find `Øystein`.",
             "required": true,
             "schema": {
               "type": "string"

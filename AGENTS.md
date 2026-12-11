@@ -75,8 +75,9 @@ release, except the work in the next list.
   (`~/build/musicindex-research/research_notes/client-apps/browse-tabs-plan.md`).
   Only the node changes. No candidate holds it.
 - Migration 0079 indexes the artist name of the tracks, so
-  `GET /v1/tracks?artist=` does not read all tracks. The OpenAPI document names
-  the two `400` bodies of the six lists with a filter. The record is
+  `GET /v1/tracks?artist=` does not read all tracks. The route finds a name with
+  a capital letter that is not ASCII. The OpenAPI document names the two `400`
+  bodies of the six lists with a filter. The record is
   `docs/tasks/adr-0128-task-001.md`. Only the node changes. No candidate holds
   it.
 

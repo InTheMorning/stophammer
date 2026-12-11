@@ -9457,7 +9457,9 @@ async fn handle_artist_tracks(
     Query(params): Query<ArtistTracksQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let plays_allowed = podcast_plays_allowed(group, &state.groups);
-    let artist_lower = params.artist.to_lowercase();
+    // SQLite `lower()` in the SQL and in the index changes only ASCII letters.
+    // The Unicode rule gives "øystein", which is not the key of "Øystein".
+    let artist_lower = params.artist.to_ascii_lowercase();
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
         let conn = state2.db.reader().map_err(|e| api::ApiError {

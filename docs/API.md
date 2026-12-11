@@ -2289,7 +2289,7 @@ relay means the event is dead: the stream ended, or the relay never held it.
 
 ### GET /v1/tracks
 
-Lists tracks that have the artist name given in `artist`. The name match ignores capitalization. The response is paginated newest first.
+Lists tracks that have the artist name given in `artist`. The name match ignores the case of ASCII letters only: `øystein` does not find `Øystein`. The response is paginated newest first.
 
 - **Authentication:** None
 - **Parameters:** `artist`, `limit`, `cursor`, `include`

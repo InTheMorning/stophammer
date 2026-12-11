@@ -521,6 +521,27 @@ async fn the_read_uses_the_date_index() {
     assert!(!plan.contains("idx_tracks_recent"), "{plan}");
 }
 
+// SQLite `lower()` changes only ASCII letters, so the node must do the same.
+#[tokio::test]
+async fn the_artist_list_finds_a_name_with_a_capital_that_is_not_ascii() {
+    let st = state(common::test_db_arc());
+    let mut song = track("alpha", Some(100));
+    song["author_name"] = json!("Øystein Berge");
+    feed(&st, "r0", json!([song])).await;
+    for (artist, count) in [
+        ("%C3%98ystein%20Berge", 1),
+        ("%C3%98YSTEIN%20berge", 1),
+        ("%C3%B8ystein%20berge", 0),
+    ] {
+        let page = get(&st, &format!("/v1/tracks?artist={artist}")).await;
+        assert_eq!(
+            page["data"].as_array().expect("data").len(),
+            count,
+            "{artist}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn the_artist_list_reads_its_index_in_sequence() {
     let st = state(common::test_db_arc());

@@ -658,10 +658,10 @@ fn spec_value(mode: DocMode) -> Value {
         json!({
             "get": operation(
                 "List tracks by artist",
-                "Returns all tracks whose `track_artist` matches the given name (case-insensitive). Paginated newest-first.",
+                "Returns all tracks whose `track_artist` matches the given name. Only ASCII letters match without regard to case. Paginated newest-first.",
                 "Tracks",
                 vec![
-                    query_param("artist", "string", None, true, "Artist name to filter by (case-insensitive exact match)."),
+                    query_param("artist", "string", None, true, "The full artist name. Only ASCII letters match without regard to case: `øystein` does not find `Øystein`."),
                     limit_query_param("Maximum rows to return.", query::LIST_LIMIT_MAX),
                     query_param("cursor", "string", None, false, "Opaque pagination cursor."),
                     include_query_param(query::TRACK_LIST_INCLUDES)
