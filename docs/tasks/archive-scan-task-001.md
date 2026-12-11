@@ -16,7 +16,7 @@ each 60 to 300 seconds. `get_archive_oldest_cursor` had the same fault, but
 only a first start used it.
 
 The disk reads and the lost file cache pages of the primary are a probable
-effect. The check after the deploy must prove it.
+effect. "Acceptance Criteria" gives the result of the check after the deploy.
 
 ## Correction
 
@@ -55,12 +55,15 @@ Mechanical:
 - `oldest_and_newest_created_at_give_the_limits_of_the_archive`: the two
   functions give the limits, and no value for an empty archive.
 
-Manual, open until a candidate with this change runs on the primary:
+Manual, with the candidate `v0.26.0-rc.10` on the primary on 2026-12-11:
 
-- The disk reads of the host fall after the catch-up of the `gossip` crawler.
-  A test cannot prove this, because the result depends on the live archive
-  and on the memory of the host.
-- The first search after 2 minutes with no search is faster than before.
+- Met: after the catch-up, the disk reads of the `gossip` crawler fell by more
+  than 99 %. A test cannot prove this, because the result depends on the live
+  archive.
+- Not met: the first search after 2 minutes with no search is faster than
+  before. A different read is the probable cause
+  ([import gap scan](import-gap-scan-task-001.md)). The open check "First
+  requests" of `AGENTS.md` continues this point.
 
 ## Review Findings
 
