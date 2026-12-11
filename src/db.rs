@@ -320,6 +320,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0078_recent_track_index.sql"),
     // Migration 79 indexes the tracks of an artist name for GET /v1/tracks.
     include_str!("../migrations/0079_artist_track_index.sql"),
+    // Migration 80 makes `entity_quality` a WITHOUT ROWID table.
+    include_str!("../migrations/0080_entity_quality_without_rowid.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement

@@ -2,7 +2,7 @@
 //!
 //! The node never runs `src/schema.sql`. Only the migrations build a database,
 //! so this file can become false with no failure at start. The test compares
-//! the tables, the columns, the indexes and the triggers of the two shapes. An
+//! the tables, their form, the columns, the indexes and the triggers of the two shapes. An
 //! index compares by its table and columns, because a migration can give the
 //! same index a different name.
 
@@ -48,6 +48,22 @@ fn columns(conn: &Connection, table: &str) -> String {
     .join(", ")
 }
 
+/// Tells if `table` is `WITHOUT ROWID` and if it is `STRICT`.
+fn table_form(conn: &Connection, table: &str) -> String {
+    conn.query_row(
+        "SELECT wr, strict FROM pragma_table_list WHERE schema = 'main' AND name = ?1",
+        [table],
+        |row| {
+            Ok(format!(
+                "without_rowid={} strict={}",
+                row.get::<_, i64>(0)?,
+                row.get::<_, i64>(1)?
+            ))
+        },
+    )
+    .expect("read the table form")
+}
+
 /// Reads the shape of `conn`. The migration runner owns `schema_migrations`,
 /// and `SQLite` owns each `sqlite_` object, so the shape leaves them out.
 fn shape(conn: &Connection) -> Shape {
@@ -72,7 +88,10 @@ fn shape(conn: &Connection) -> Shape {
     objects
         .into_iter()
         .map(|(kind, name, sql)| match kind.as_str() {
-            "table" => (format!("table {name}"), columns(conn, &name)),
+            "table" => (
+                format!("table {name}"),
+                format!("{} {}", table_form(conn, &name), columns(conn, &name)),
+            ),
             "index" => {
                 let sql = normalized(&sql);
                 let unique = if sql.starts_with("create unique") {

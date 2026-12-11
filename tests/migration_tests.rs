@@ -72,6 +72,10 @@ const ALLOWED_DROP_TABLE_LINES: &[&str] = &[
     "DROP TABLE IF EXISTS search_index;",
     // Migration 0066 (ADR 0106 §4): the pending GUID changes.
     "DROP TABLE IF EXISTS feed_guid_changes;",
+    // Migration 0080 makes entity_quality again WITHOUT ROWID. The rows wait
+    // in a temporary table.
+    "DROP TABLE main.entity_quality;",
+    "DROP TABLE temp.entity_quality_rows_0080;",
 ];
 
 // ---------------------------------------------------------------------------
@@ -1039,8 +1043,8 @@ fn open_db_runs_feed_url_observations_migration_at_the_adr_0046_watermark() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 73,
-        "the runner records version 73 after migration 0079"
+        recorded_version, 74,
+        "the runner records version 74 after migration 0080"
     );
 }
 
@@ -1158,8 +1162,8 @@ fn open_db_runs_feed_release_artist_source_migration_at_the_adr_0046_watermark()
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 73,
-        "the runner records version 73 after migration 0079"
+        recorded_version, 74,
+        "the runner records version 74 after migration 0080"
     );
 }
 
@@ -1214,8 +1218,8 @@ fn open_db_runs_source_gone_answers_migration_at_position_39() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 73,
-        "the runner records version 73 after migration 0079"
+        recorded_version, 74,
+        "the runner records version 74 after migration 0080"
     );
 }
 
@@ -1278,8 +1282,8 @@ fn open_db_runs_drop_proof_tables_migration_at_position_40() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 73,
-        "the runner records version 73 after migration 0079"
+        recorded_version, 74,
+        "the runner records version 74 after migration 0080"
     );
 
     let trigger_sql: String = conn
@@ -1655,7 +1659,7 @@ fn migration_0071_adds_the_source_answer_kind_and_0072_runs_after_it() {
             row.get(0)
         })
         .expect("read migration version");
-    assert_eq!(version, 73);
+    assert_eq!(version, 74);
 }
 
 #[test]
@@ -1687,4 +1691,114 @@ fn adr0125_migration_fills_live_values() {
         ],
         "ADR 0125: fill only rows with a non-empty URI"
     );
+}
+
+const MIGRATION_0080: &str = include_str!("../migrations/0080_entity_quality_without_rowid.sql");
+
+/// A database before migration 0080, with one feed, one track and scores.
+fn database_before_0080() -> rusqlite::Connection {
+    let conn = rusqlite::Connection::open_in_memory().expect("open database");
+    apply_migration_files_through(&conn, "0079_artist_track_index.sql");
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (
+             version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL);
+         INSERT INTO feeds (feed_guid, feed_url, title, title_lower, created_at, updated_at)
+         VALUES ('feed-b', 'https://example.com/b.xml', 'B', 'b', 1, 1);
+         INSERT INTO tracks (track_guid, feed_guid, title, title_lower, created_at, updated_at)
+         VALUES ('track-b', 'feed-b', 'T', 't', 1, 1);
+         INSERT INTO entity_quality (entity_type, entity_id, score, computed_at) VALUES
+             ('track', json_array('feed-b', 'track-b'), 7, 70),
+             ('feed', 'feed-b', -3, 30),
+             ('feed', 'feed-a', 0, 10);",
+    )
+    .expect("add the rows");
+    conn
+}
+
+fn quality_rows(conn: &rusqlite::Connection) -> Vec<(String, String, i64, i64)> {
+    conn.prepare(
+        "SELECT entity_type, entity_id, score, computed_at FROM main.entity_quality
+         ORDER BY entity_type, entity_id",
+    )
+    .expect("prepare the quality rows")
+    .query_map([], |row| {
+        Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+    })
+    .expect("read the quality rows")
+    .collect::<Result<_, _>>()
+    .expect("decode the quality rows")
+}
+
+fn quality_table_has_no_rowid(conn: &rusqlite::Connection) -> bool {
+    conn.query_row(
+        "SELECT wr FROM pragma_table_list WHERE schema = 'main' AND name = 'entity_quality'",
+        [],
+        |row| row.get(0),
+    )
+    .expect("read the table form")
+}
+
+#[test]
+fn migration_0080_keeps_the_rows_the_constraints_and_the_triggers() {
+    let mut conn = database_before_0080();
+    let before = quality_rows(&conn);
+    assert!(!quality_table_has_no_rowid(&conn));
+
+    stophammer::db::run_one_migration_for_test(&mut conn, MIGRATION_0080, 74)
+        .expect("run migration 0080");
+
+    assert!(quality_table_has_no_rowid(&conn));
+    assert_eq!(quality_rows(&conn), before, "migration 0080 keeps each row");
+
+    for (refused, reason) in [
+        ("('feed', 'feed-b', 1, 1)", "a second row with the same key"),
+        ("(NULL, 'x', 1, 1)", "a row with no type"),
+        ("('feed', NULL, 1, 1)", "a row with no entity"),
+        ("('feed', 'x', NULL, 1)", "a row with no score"),
+        ("('feed', 'x', 'text', 1)", "a score that is text"),
+        ("('feed', 'x', 1, NULL)", "a row with no time"),
+    ] {
+        let insert = format!(
+            "INSERT INTO entity_quality (entity_type, entity_id, score, computed_at) \
+             VALUES {refused}"
+        );
+        assert!(
+            conn.execute(&insert, []).is_err(),
+            "the table must refuse {reason}"
+        );
+    }
+    conn.execute(
+        "INSERT INTO entity_quality (entity_type, entity_id, computed_at) VALUES ('feed', 'd', 1)",
+        [],
+    )
+    .expect("the score has a default");
+
+    conn.execute("DELETE FROM feeds WHERE feed_guid = 'feed-b'", [])
+        .expect("delete the feed");
+    assert_eq!(
+        quality_rows(&conn),
+        vec![
+            ("feed".into(), "d".into(), 0, 1),
+            ("feed".into(), "feed-a".into(), 0, 10),
+        ],
+        "the delete triggers of feeds and tracks must remove their scores"
+    );
+}
+
+#[test]
+fn migration_0080_changes_nothing_when_it_fails_and_then_runs_again() {
+    let mut conn = database_before_0080();
+    let before = quality_rows(&conn);
+
+    // The error comes after the last statement and before the commit.
+    let failing = format!("{MIGRATION_0080}\nSELECT no_such_column FROM main.entity_quality;");
+    stophammer::db::run_one_migration_for_test(&mut conn, &failing, 74)
+        .expect_err("the migration must fail");
+    assert!(!quality_table_has_no_rowid(&conn));
+    assert_eq!(quality_rows(&conn), before, "a failure must keep each row");
+
+    stophammer::db::run_one_migration_for_test(&mut conn, MIGRATION_0080, 74)
+        .expect("run migration 0080 again");
+    assert!(quality_table_has_no_rowid(&conn));
+    assert_eq!(quality_rows(&conn), before);
 }

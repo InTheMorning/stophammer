@@ -845,6 +845,161 @@ The Wavlake album fetches took about 2 hours 46 minutes at the default host
 delay, on the first pass after the crawler gained this feature. This time is a
 measured fact from that one pass, not a guarantee for a later pass.
 
+### Compact the database of the primary
+
+`VACUUM` writes the database again and puts the pages of each table together.
+A first request then reads fewer separate parts of the disk. The record is
+`docs/reviews/first-request-page-reads.md`. This step is for the Docker Compose
+stack. It is not necessary for a correct answer. New rows slowly mix the pages
+again, so the step can be of use again after some months.
+
+Use `VACUUM INTO`, which writes a second file while `primary` is stopped. Do
+not run a plain `VACUUM` in the container:
+
+| | `VACUUM INTO` and a new file | `VACUUM` in the live database |
+| --- | --- | --- |
+| Free space | The size of the database | Two times the size: one temporary file and the `-wal` file |
+| Temporary file | None | In `/tmp`, which is memory in this container, unless `SQLITE_TMPDIR` names a folder in `/data` |
+| API | No answer during the step | Answers reads |
+| Writes | None, because `primary` is stopped | Each write waits for the lock and fails after its time limit |
+| After a stop | The old file is not changed | SQLite returns to the old state |
+| Return | The old file stays until you delete it | Only a backup |
+
+The API gives no answer from step 2 to step 4. The time depends on the disk:
+the step reads the full database two times and writes it one time. Do each
+command in the Stophammer folder on the VPS.
+
+1. Show the size of the database and the free disk space. This command changes
+   nothing. The free space must be larger than the database and 512 MiB.
+
+   ```bash
+   docker compose exec -T primary /bin/sh -c 'ls -l "${DB_PATH:-/data/stophammer.db}"*; df -h /data' </dev/null
+   ```
+
+2. Stop `gossip` before `primary` (ADR 0062 section 8).
+
+   ```bash
+   docker compose stop gossip
+   docker compose stop primary
+   ```
+
+3. Write the new file, examine it and put it in the place of the old file. The
+   command must show `integrity_check of the new file: ok`, two equal groups of
+   row counts, and `DONE`. If it shows `STOP: no database`, do not start
+   `primary`, because it makes an empty database. Find the correct path first.
+   If it shows a different `STOP`, the old database is in its place. Then go to
+   step 4. If it ends with no `STOP` and no `DONE`, do "After an interruption"
+   below before step 4.
+
+   ```bash
+   docker compose run -T --rm --no-deps --entrypoint /bin/sh primary -c '
+       set -eu
+       db="${DB_PATH:-/data/stophammer.db}"
+       new="$db.vacuum"
+       old="$db.before-vacuum"
+       [ -s "$db" ] || { echo "STOP: no database at $db"; exit 1; }
+       [ ! -e "$new" ] && [ ! -e "$old" ] || { echo "STOP: $new or $old exists"; exit 1; }
+       sqlite3 "$db" "PRAGMA wal_checkpoint(TRUNCATE);"
+       [ ! -e "$db-shm" ] || { echo "STOP: a process uses the database"; exit 1; }
+       size=$(($(wc -c < "$db") / 1024))
+       free=$(df -Pk "$(dirname "$db")" | tail -n1 | tr -s " " | cut -d" " -f4)
+       echo "database ${size} KiB, free ${free} KiB"
+       [ "$free" -gt $((size + 524288)) ] || { echo "STOP: not enough free space"; exit 1; }
+       sqlite3 "$db" "VACUUM INTO '\''$new'\'';"
+       check=$(sqlite3 "$new" "PRAGMA integrity_check;")
+       echo "integrity_check of the new file: $check"
+       [ "$check" = ok ] || { rm -f "$new"; echo "STOP: the new file is not correct"; exit 1; }
+       count="SELECT (SELECT COUNT(*) FROM feeds), (SELECT COUNT(*) FROM tracks), (SELECT COUNT(*) FROM events), (SELECT COUNT(*) FROM entity_quality), (SELECT COUNT(*) FROM search_entities), (SELECT MAX(version) FROM schema_migrations);"
+       before=$(sqlite3 "$db" "$count")
+       after=$(sqlite3 "$new" "$count")
+       echo "rows before $before, after $after"
+       [ "$before" = "$after" ] || { rm -f "$new"; echo "STOP: the row counts are different"; exit 1; }
+       for f in "$db-wal" "$db-shm" "$new-wal" "$new-shm" "$new-journal"; do
+           [ ! -e "$f" ] || { rm -f "$new"; echo "STOP: $f exists"; exit 1; }
+       done
+       chmod "$(stat -c %a "$db")" "$new"
+       sync
+       ln "$db" "$old"
+       mv -f "$new" "$db"
+       sync
+       ls -l "$db"*
+       echo "DONE"
+   ' </dev/null
+   ```
+
+   The container user of `primary` writes the new file, so the owner is
+   correct. The command gives the new file the mode of the old file. The old
+   file stays as `stophammer.db.before-vacuum`. The command stops if a `-wal` or
+   `-shm` file is there, because such a file belongs to the old database or
+   shows that a process uses the database.
+
+4. Start `primary` before `gossip`.
+
+   ```bash
+   docker compose up -d --no-build primary
+   docker compose up -d --no-build gossip
+   ```
+
+5. Examine the database that runs. The first line must be `ok`.
+
+   ```bash
+   docker compose exec -T primary /bin/sh -c 'sqlite3 -readonly "${DB_PATH:-/data/stophammer.db}" "PRAGMA integrity_check;"; ls -l "${DB_PATH:-/data/stophammer.db}"*' </dev/null
+   docker compose logs --no-color --since 10m primary | grep -E "opened the database|ERROR"
+   ```
+
+6. Delete the old file only when step 5 is correct and the API answers.
+
+   ```bash
+   docker compose exec -T primary /bin/sh -c 'rm -v "${DB_PATH:-/data/stophammer.db}.before-vacuum"' </dev/null
+   ```
+
+To go back before step 6, stop the two services as in step 2. Then run this
+command and do step 4. It removes each write that came after step 4.
+
+```bash
+docker compose run -T --rm --no-deps --entrypoint /bin/sh primary -c '
+    set -eu
+    db="${DB_PATH:-/data/stophammer.db}"
+    old="$db.before-vacuum"
+    [ -s "$db" ] && [ -s "$old" ] || { echo "STOP: a file is missing"; exit 1; }
+    [ "$(stat -c %i "$db")" != "$(stat -c %i "$old")" ] || { echo "STOP: the two names give one file"; exit 1; }
+    sqlite3 "$db" "PRAGMA wal_checkpoint(TRUNCATE);"
+    for f in "$db-wal" "$db-shm"; do
+        [ ! -e "$f" ] || { echo "STOP: $f exists"; exit 1; }
+    done
+    mv -f "$old" "$db"
+    sync
+    ls -l "$db"*
+    echo "DONE"
+' </dev/null
+```
+
+#### After an interruption
+
+If step 3 ends with no `STOP` and no `DONE`, the file `stophammer.db` is
+complete: it is the old file or the new file. But `stophammer.db.before-vacuum`
+can be a second name of the same file, and then it is not a copy. Run this
+command while `primary` is stopped. It deletes an incomplete new file and a
+second name. Then do step 4.
+
+```bash
+docker compose run -T --rm --no-deps --entrypoint /bin/sh primary -c '
+    set -eu
+    db="${DB_PATH:-/data/stophammer.db}"
+    old="$db.before-vacuum"
+    [ -s "$db" ] || { echo "STOP: no database at $db"; exit 1; }
+    rm -fv "$db.vacuum" "$db.vacuum-journal"
+    if [ -e "$old" ] && [ "$(stat -c %i "$db")" = "$(stat -c %i "$old")" ]; then
+        rm -v "$old"
+        echo "DONE: the old database is in its place"
+    elif [ -e "$old" ]; then
+        echo "DONE: the new database is in its place"
+    else
+        echo "DONE: the old database is in its place"
+    fi
+' </dev/null
+```
+
 ### Fetch Cache
 
 `stophammer-crawler` keeps validators and the last body of each fetched feed

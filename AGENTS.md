@@ -89,6 +89,10 @@ release, except the work in the next list.
 - The count of the `import` gap uses an index, for the orchestrator request of
   2026-12-11. The record is `docs/tasks/import-gap-scan-task-001.md`. Only the
   crawler changes. No candidate holds it.
+- Migration 0080 makes `entity_quality` a `WITHOUT ROWID` table, so a first
+  search reads fewer pages, for the orchestrator request of 2026-12-11. The
+  record is `docs/tasks/entity-quality-without-rowid-task-001.md`. Only the node
+  changes. No candidate holds it.
 
 ### Open Checks
 
@@ -133,12 +137,16 @@ Each line gives the owner, the condition and the next action.
 - ADR 0126 item 36: when the gossip crawler sends changes, measure the time of
   a build of the artist list after a change.
 - First requests: a first search or title filter is slow when its database
-  pages are not in the file cache. Up to `v0.26.0-rc.10`, each `podcastindex`
-  pass reads the full `import_feed_memory` table, and it is probable that this
-  read removes those pages. After a deploy of the correction
-  (`docs/tasks/import-gap-scan-task-001.md`), measure the first requests
-  again. [The measurement of the page reads](docs/reviews/first-request-page-reads.md)
-  proposes the next changes. The operator has not decided on them.
+  pages are not in the file cache
+  ([measurement](docs/reviews/first-request-page-reads.md)). Up to
+  `v0.26.0-rc.10`, each `podcastindex` pass reads the full
+  `import_feed_memory` table, and it is probable that this read removes those
+  pages. The next candidate corrects the read and holds migration 0080. After
+  its deploy, examine the second `podcastindex` pass, because the first pass
+  makes the index. Then measure the first requests. Measure them again after
+  the operator step "Compact the database of the primary" of
+  `docs/operations.md`. The title filter itself has no change, and the operator
+  has not decided on one.
 - ADR 0076: the HitIt operator checks its two visual criteria.
 - ADR 0069 §1a follows podcast-namespace PR #793, which is open.
   [The guide](docs/publisher-links-guide.md) tells a feed author how to write

@@ -316,6 +316,10 @@ Purpose: promoted external IDs that the system has chosen to store outside raw s
 ### `entity_quality`
 Purpose: cached quality scores for internal entity/search workflows.
 
+Notes:
+- the table is `WITHOUT ROWID` (migration 0080). The score is in the primary
+  key index, so a search reads one page for each hit and not two
+
 ### `search_index`
 Purpose: FTS5 search index backing `/v1/search`.
 Columns:

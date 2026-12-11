@@ -561,7 +561,7 @@ CREATE TABLE IF NOT EXISTS entity_quality (
     score       INTEGER NOT NULL DEFAULT 0,
     computed_at INTEGER NOT NULL,
     PRIMARY KEY (entity_type, entity_id)
-) STRICT;
+) STRICT, WITHOUT ROWID;
 
 -- ---------------------------------------------------------------------------
 -- FTS5 SEARCH (virtual table, no STRICT mode)

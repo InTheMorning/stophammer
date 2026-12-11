@@ -60,19 +60,34 @@ Time of the first request in ms, with the memory map of today:
    `love` needs 3.7 MiB and not 5.7 MiB. No query and no answer changes. A
    covering index has a similar effect, but SQLite did not select it in each
    test.
-2. `VACUUM` puts the pages of each table together. It is one operator step, and
-   it needs free disk space for one more copy of the database. It holds the
-   write lock for its full time. New rows slowly mix the pages again.
+2. `VACUUM` puts the pages of each table together. It is one operator step.
+   New rows slowly mix the pages again. The two forms need different space. The
+   measurement used the production copy, and `strace` gave the size of each file
+   that a smaller test database wrote:
+
+   | | `VACUUM` in WAL mode | `VACUUM INTO` |
+   | --- | --- | --- |
+   | Free space, in copies of the new database | 2 | 1 |
+   | Files | One copy in a temporary file, and one copy in the `-wal` file | The new file |
+   | Time on the production copy | 364 s | 43 to 50 s |
+   | Peak memory of `sqlite3` | 18 MiB | 18 MiB |
+
+   Other work ran on the test host, so use the times only as an indication. In
+   the container of `primary`, the temporary file of `VACUUM` goes to `/tmp`,
+   which is memory. Thus the operator step in `docs/operations.md`, "Compact the database of the primary", uses
+   `VACUUM INTO` while `primary` is stopped.
 3. The title filter starts from the matches of the word. In a test query with
    one word, it gave the same 51 rows. The first request took 308 ms and not
    434 ms, and a repeated request took 4 ms and not 26 ms. The query must also
    support more than one word, the other filters and the exclusions.
 
-Recommendation: first put the correction of the
-[import gap scan](../tasks/import-gap-scan-task-001.md) on the primary, and
-measure again. That scan is the only known regular read that removes these
-pages from the file cache. Then do change 1, and after it change 2. Change 3 is
-of use also for a repeated request, and can be separate.
+Recommendation: one candidate holds the correction of the
+[import gap scan](../tasks/import-gap-scan-task-001.md) and change 1. After its
+deploy, the operator does change 2, so one new file also puts the new table in
+sequence. That scan is the only known regular read that removes these pages
+from the file cache. Change 3 is of use also for a repeated request, and can be
+separate. The record of changes 1 and 2 is
+`docs/tasks/entity-quality-without-rowid-task-001.md`.
 
 A task that reads the search pages again and again is not recommended. It hides
 the cause, and it holds memory that other processes need.
