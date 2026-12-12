@@ -7,6 +7,9 @@
 // (`GET /v1/feeds/by-name?medium=publisher&include=link_facts`). A `feed`
 // row and a `track` row give none of them. Without the include, a
 // `publisher` row gives none of them.
+//
+// The last two tests use the same setup for `one_way_link_count` (ADR 0126
+// item 14) and for the conflict rule of ADR 0061 §1.
 
 mod common;
 
@@ -334,5 +337,175 @@ async fn capabilities_list_the_search_include() {
         body["include_params"]["search"],
         json!(["link_facts"]),
         "ADR 0076 §3: capabilities list the include of /v1/search: {body}"
+    );
+}
+
+/// Three publisher feeds for `one_way_link_count` (ADR 0126 item 14) and for
+/// the conflict rule of ADR 0061 §1:
+///
+/// - `pub-marrow` lists `album-marrow-claim`, which names no publisher. That
+///   link is one-way.
+/// - `pub-quarrel` lists `album-quarrel` as `label`, and the album names it as
+///   `artist`. That link is two-way with a role conflict.
+/// - `pub-hollow` lists no album. It lists one playlist, because a publisher
+///   feed that lists no held feed is in no group (ADR 0110 §7.6). A playlist
+///   link changes no album count (ADR 0126 item 14).
+async fn stored_claim_conflict_and_no_link() -> Arc<stophammer::api::AppState> {
+    let st = state(common::test_db_arc());
+    ingest(
+        &st,
+        "album-marrow-claim",
+        "music",
+        "Marrow Claim Album",
+        json!([]),
+    )
+    .await;
+    ingest(
+        &st,
+        "pub-marrow",
+        "publisher",
+        "Marrow Publisher",
+        json!([lists(0, "album-marrow-claim", None)]),
+    )
+    .await;
+    ingest(
+        &st,
+        "album-quarrel",
+        "music",
+        "Quarrel Album",
+        json!([names(0, "pub-quarrel", Some("artist"))]),
+    )
+    .await;
+    ingest(
+        &st,
+        "pub-quarrel",
+        "publisher",
+        "Quarrel Publisher",
+        json!([lists(0, "album-quarrel", Some("label"))]),
+    )
+    .await;
+    ingest(
+        &st,
+        "playlist-hollow",
+        "musicL",
+        "Hollow Playlist",
+        json!([]),
+    )
+    .await;
+    ingest(
+        &st,
+        "pub-hollow",
+        "publisher",
+        "Hollow Publisher",
+        json!([{
+            "position": 0,
+            "medium": "musicL",
+            "remote_feed_guid": "playlist-hollow",
+            "remote_feed_url": "https://example.com/playlist-hollow.xml",
+        }]),
+    )
+    .await;
+    st
+}
+
+async fn data_row(st: &Arc<stophammer::api::AppState>, uri: &str, key: &str, guid: &str) -> Value {
+    let body = send(st, "GET", uri, None).await;
+    body["data"]
+        .as_array()
+        .expect("data is an array")
+        .iter()
+        .find(|row| row[key] == guid)
+        .unwrap_or_else(|| panic!("no row for {guid} in {body} ({uri})"))
+        .clone()
+}
+
+#[tokio::test]
+async fn one_way_link_count_tells_a_claim_from_a_conflict_and_from_no_link() {
+    let st = stored_claim_conflict_and_no_link().await;
+    // (feed, title word, two-way count, one-way count)
+    let cases = [
+        ("pub-marrow", "Marrow", 0, 1),
+        ("pub-quarrel", "Quarrel", 0, 0),
+        ("pub-hollow", "Hollow", 0, 0),
+    ];
+    for (guid, word, two_way, one_way) in cases {
+        let rows = [
+            data_row(
+                &st,
+                &format!("/v1/search?type=publisher&q={word}&include=link_facts"),
+                "entity_id",
+                guid,
+            )
+            .await,
+            by_name_row(&st, guid).await,
+            data_row(
+                &st,
+                "/v1/feeds/recent?medium=publisher&include=link_facts&limit=200",
+                "feed_guid",
+                guid,
+            )
+            .await,
+            data_row(
+                &st,
+                "/v1/artist-names?include=link_facts&limit=200",
+                "key",
+                guid,
+            )
+            .await,
+        ];
+        for row in rows {
+            assert_eq!(
+                row["two_way_link_count"], two_way,
+                "ADR 0126 item 14: `two_way_link_count` of {guid}: {row}"
+            );
+            assert_eq!(
+                row["one_way_link_count"], one_way,
+                "ADR 0126 item 14: `one_way_link_count` counts the `publisher_to_music` rows \
+                 with `two_way_validated` false, and no conflict row. Feed {guid}: {row}"
+            );
+        }
+    }
+
+    let without = data_row(
+        &st,
+        "/v1/search?type=publisher&q=Marrow",
+        "entity_id",
+        "pub-marrow",
+    )
+    .await;
+    assert!(
+        without.get("one_way_link_count").is_none(),
+        "ADR 0126 item 16: without `include=link_facts`, no row gives the field: {without}"
+    );
+}
+
+#[tokio::test]
+async fn a_conflict_row_is_in_no_release_artist_list() {
+    let st = stored_claim_conflict_and_no_link().await;
+    let conflict = send(&st, "GET", "/v1/feeds/pub-quarrel?include=publisher", None).await;
+    let feed = &conflict["data"];
+    assert_eq!(
+        feed["publisher"][0]["role_agreement"], "conflict",
+        "the fixture gives one conflict row: {feed}"
+    );
+    for field in ["confirmed_release_artists", "unconfirmed_release_artists"] {
+        assert_eq!(
+            feed[field],
+            json!([]),
+            "ADR 0061 §1: the artist of a conflict row is not in `{field}`. Skip the row in \
+             `confirmed_and_unconfirmed_release_artists`: {feed}"
+        );
+    }
+    assert_eq!(
+        feed["unconfirmed_release_artist_count"], 0,
+        "ADR 0061 §1: a conflict row is not in the count: {feed}"
+    );
+    assert_eq!(feed["confirmed_release_artist_count"], 0, "{feed}");
+
+    let claim = send(&st, "GET", "/v1/feeds/pub-marrow", None).await;
+    assert_eq!(
+        claim["data"]["unconfirmed_release_artists"],
+        json!(["Artist album-marrow-claim"]),
+        "ADR 0061 §1: a one-way listed album stays in the unconfirmed list: {claim}"
     );
 }

@@ -764,6 +764,12 @@ struct FeedResponse {
     /// ADR 0049 §6a.
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_link_count: Option<i64>,
+    /// The count of the one-way album links of a publisher feed: the
+    /// `publisher_to_music` rows of the `publisher` view with
+    /// `two_way_validated` false. The field is only on the row with
+    /// `two_way_link_count`. ADR 0126 item 14.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    one_way_link_count: Option<i64>,
     /// Confirmed playlist links. ADR 0102 §3.
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_playlist_link_count: Option<i64>,
@@ -1431,6 +1437,12 @@ struct SearchResponseItem {
     /// row does. ADR 0076 §3.
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_link_count: Option<i64>,
+    /// The count of the one-way album links of a publisher feed: the
+    /// `publisher_to_music` rows of the `publisher` view with
+    /// `two_way_validated` false. The field is only on the row with
+    /// `two_way_link_count`. ADR 0126 item 14.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    one_way_link_count: Option<i64>,
     /// Confirmed playlist links. ADR 0102 §3.
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_playlist_link_count: Option<i64>,
@@ -2528,9 +2540,10 @@ fn publisher_artist_count(
 /// A row counts only when its `direction` is `publisher_to_music` and its
 /// `publisher_link_resolution` is not `unresolved` (a listed album). A row
 /// counts as confirmed when it is a confirmed link ([`is_confirmed_link`],
-/// ADR 0049 §6a), else as unconfirmed. A row gives no artist, and is skipped, when
-/// `remote_release_artist` is null or `remote_release_artist_source` is
-/// `placeholder`. Two artists are the same value when
+/// ADR 0049 §6a). A two-way row with `role_agreement` `conflict` is in
+/// neither list (ADR 0061 §1). Each other row counts as unconfirmed. A row
+/// gives no artist, and is skipped, when `remote_release_artist` is null or
+/// `remote_release_artist_source` is `placeholder`. Two artists are the same value when
 /// [`sort_key`] gives the same result; the raw value kept is
 /// the first row's, in row order. An artist counted as confirmed is removed
 /// from the unconfirmed list.
@@ -2547,6 +2560,12 @@ fn confirmed_and_unconfirmed_release_artists(
             continue;
         }
         if row.remote_release_artist_source.as_deref() == Some("placeholder") {
+            continue;
+        }
+        // ADR 0061 §1: the album of a conflict row names this publisher, so
+        // it is not unconfirmed. It is not a confirmed link, so it is not
+        // confirmed.
+        if row.role_agreement.as_deref() == Some("conflict") {
             continue;
         }
         let Some(artist) = row.remote_release_artist.as_deref() else {
@@ -2575,6 +2594,8 @@ fn confirmed_and_unconfirmed_release_artists(
 #[derive(Debug, Clone)]
 struct LinkFacts {
     two_way_link_count: i64,
+    /// ADR 0126 item 14: the `publisher_to_music` rows that are not two-way.
+    one_way_link_count: i64,
     two_way_playlist_link_count: i64,
     stated_rels: Vec<String>,
     agreed_roles: Vec<String>,
@@ -2595,6 +2616,16 @@ fn link_facts(rows: &[PublisherResponse]) -> LinkFacts {
         .iter()
         .filter(|row| row.direction == "publisher_to_music" && is_confirmed_link(row))
         .collect();
+    // ADR 0126 item 14: a one-way link has one side only. A conflict row is
+    // two-way, so it is in neither count.
+    let one_way = rows
+        .iter()
+        .filter(|row| {
+            row.direction == "publisher_to_music"
+                && !row.two_way_validated
+                && row.role_agreement.as_deref() != Some("conflict")
+        })
+        .count();
     // ADR 0102 §3: playlist links stay separate from album link facts.
     let confirmed_playlists = rows
         .iter()
@@ -2624,6 +2655,7 @@ fn link_facts(rows: &[PublisherResponse]) -> LinkFacts {
     }
     LinkFacts {
         two_way_link_count: i64::try_from(confirmed.len()).unwrap_or(i64::MAX),
+        one_way_link_count: i64::try_from(one_way).unwrap_or(i64::MAX),
         two_way_playlist_link_count: i64::try_from(confirmed_playlists).unwrap_or(i64::MAX),
         first_named_count: i64::try_from(first_named).unwrap_or(i64::MAX),
         stated_rels: stated_rels.into_iter().collect(),
@@ -2914,6 +2946,7 @@ fn build_feed_response(
         unconfirmed_release_artist_count: None,
         unconfirmed_release_artists: None,
         two_way_link_count: None,
+        one_way_link_count: None,
         two_way_playlist_link_count: None,
         confirmed_publisher: None,
         unconfirmed_publisher: None,
@@ -6373,15 +6406,17 @@ fn feed_list_row_to_response(
     };
     let (
         two_way_link_count,
+        one_way_link_count,
         two_way_playlist_link_count,
         stated_rels,
         agreed_roles,
         listed_confirmed,
         first_named_count,
         release_track_counts,
-    ) = facts.map_or((None, None, None, None, None, None, None), |facts| {
+    ) = facts.map_or((None, None, None, None, None, None, None, None), |facts| {
         (
             Some(facts.two_way_link_count),
+            Some(facts.one_way_link_count),
             Some(facts.two_way_playlist_link_count),
             Some(facts.stated_rels),
             Some(facts.agreed_roles),
@@ -6420,6 +6455,7 @@ fn feed_list_row_to_response(
         unconfirmed_release_artist_count: None,
         unconfirmed_release_artists: None,
         two_way_link_count,
+        one_way_link_count,
         two_way_playlist_link_count,
         confirmed_publisher,
         unconfirmed_publisher,
@@ -7177,6 +7213,12 @@ struct ArtistNameRow {
     /// Absent on a `name` row. ADR 0071 §2.
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_link_count: Option<i64>,
+    /// The count of the one-way album links of a publisher feed: the
+    /// `publisher_to_music` rows of the `publisher` view with
+    /// `two_way_validated` false. The field is only on the row with
+    /// `two_way_link_count`. ADR 0126 item 14.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    one_way_link_count: Option<i64>,
     /// Confirmed playlist links with `include=link_facts`. ADR 0102 §3.
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_playlist_link_count: Option<i64>,
@@ -7228,6 +7270,7 @@ impl ArtistNameRow {
     /// Sets the link facts of a `publisher` row. ADR 0071 §2.
     fn with_link_facts(mut self, facts: LinkFacts) -> Self {
         self.two_way_link_count = Some(facts.two_way_link_count);
+        self.one_way_link_count = Some(facts.one_way_link_count);
         self.two_way_playlist_link_count = Some(facts.two_way_playlist_link_count);
         self.stated_rels = Some(facts.stated_rels);
         self.agreed_roles = Some(facts.agreed_roles);
@@ -7240,6 +7283,7 @@ impl ArtistNameRow {
     /// Removes the link facts, for a page with no `include=link_facts`.
     fn without_link_facts(mut self) -> Self {
         self.two_way_link_count = None;
+        self.one_way_link_count = None;
         self.two_way_playlist_link_count = None;
         self.stated_rels = None;
         self.agreed_roles = None;
@@ -7456,6 +7500,7 @@ fn build_artist_name_list(
                 release_count: None,
                 newest_release_at,
                 two_way_link_count: None,
+                one_way_link_count: None,
                 two_way_playlist_link_count: None,
                 stated_rels: None,
                 agreed_roles: None,
@@ -7501,6 +7546,7 @@ fn build_artist_name_list(
             release_count: Some(release_count),
             newest_release_at: newest_of(&artist.feed_guids),
             two_way_link_count: None,
+            one_way_link_count: None,
             two_way_playlist_link_count: None,
             stated_rels: None,
             agreed_roles: None,
@@ -8897,6 +8943,7 @@ async fn handle_search(
                     // `feed` row and a `track` row give none of them.
                     let (
                         two_way_link_count,
+                        one_way_link_count,
                         two_way_playlist_link_count,
                         stated_rels,
                         agreed_roles,
@@ -8907,6 +8954,7 @@ async fn handle_search(
                         let facts = link_facts(&load_publisher(&conn, group, &entity_id)?);
                         (
                             Some(facts.two_way_link_count),
+                            Some(facts.one_way_link_count),
                             Some(facts.two_way_playlist_link_count),
                             Some(facts.stated_rels),
                             Some(facts.agreed_roles),
@@ -8915,7 +8963,7 @@ async fn handle_search(
                             Some(facts.release_track_counts),
                         )
                     } else {
-                        (None, None, None, None, None, None, None)
+                        (None, None, None, None, None, None, None, None)
                     };
 
                     Ok(SearchResponseItem {
@@ -8945,6 +8993,7 @@ async fn handle_search(
                         track_artist: summary.track_artist,
                         duration_secs: summary.duration_secs,
                         two_way_link_count,
+                        one_way_link_count,
                         two_way_playlist_link_count,
                         stated_rels,
                         agreed_roles,

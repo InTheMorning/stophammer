@@ -12825,6 +12825,14 @@
             "format": "int64",
             "description": "The newest `newest_item_at` of the releases of the row, in Unix\nseconds: the releases that a `name` row counts, or the music releases\nthat name a `publisher` feed. Null when no such release has a date.\nADR 0089 §2."
           },
+          "one_way_link_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The count of the one-way album links of a publisher feed: the\n`publisher_to_music` rows of the `publisher` view with\n`two_way_validated` false. The field is only on the row with\n`two_way_link_count`. ADR 0126 item 14."
+          },
           "release_artist": {
             "type": [
               "string",
@@ -13955,6 +13963,14 @@
               "null"
             ],
             "format": "int64"
+          },
+          "one_way_link_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The count of the one-way album links of a publisher feed: the\n`publisher_to_music` rows of the `publisher` view with\n`two_way_validated` false. The field is only on the row with\n`two_way_link_count`. ADR 0126 item 14."
           },
           "payment_routes": {
             "type": [
@@ -15744,6 +15760,14 @@
             ],
             "format": "int64",
             "description": "The `newest_item_at` of a `feed` or `publisher` row. ADR 0094 §3."
+          },
+          "one_way_link_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The count of the one-way album links of a publisher feed: the\n`publisher_to_music` rows of the `publisher` view with\n`two_way_validated` false. The field is only on the row with\n`two_way_link_count`. ADR 0126 item 14."
           },
           "pub_date": {
             "type": [

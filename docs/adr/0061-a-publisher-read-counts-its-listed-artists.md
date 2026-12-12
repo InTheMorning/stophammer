@@ -6,6 +6,11 @@ credit only for the albums that confirm it. An album read shows only the
 publisher links that the album states. Section 5 makes that a rule of ADR 0049
 §4.
 
+- Revised: 2026-12-12, on the request of the orchestrator for the operator
+  (musicindex ADR 0132 item 84). In §1, a listed album with `role_agreement`
+  `conflict` is in neither list. This replaces the last sentence of archived
+  ADR 0049 §6a, which put its artist in `unconfirmed_release_artists`.
+
 ## Date
 2026-09-26
 
@@ -62,9 +67,12 @@ A feed read of a publisher feed adds four fields:
 | `unconfirmed_release_artist_count` | The count of `unconfirmed_release_artists` |
 
 A listed album is a row of the direction `publisher_to_music` that does not
-resolve to `unresolved` (ADR 0049 §3). It is confirmed when
-`music_names_publisher` is true. An album whose `release_artist_source` is
-`placeholder` gives no value. Two values are the same when they are equal
+resolve to `unresolved` (ADR 0049 §3). It is confirmed when its row is a
+confirmed link: `two_way_validated` is true and `role_agreement` is not
+`conflict` (ADR 0049 §6a). An album with `role_agreement` `conflict` names
+this publisher with a different role set. It is not confirmed and it is not
+unconfirmed, so it gives no value to the four fields. An album whose
+`release_artist_source` is `placeholder` gives no value. Two values are the same when they are equal
 after the normalization of ADR 0049 §7. An artist of a confirmed album is not
 also in the unconfirmed list.
 
@@ -143,5 +151,9 @@ label. Rejected.
 - A listed album with a `placeholder` artist is not counted.
 - Two listed albums by "Ann Lee" and " ann  lee " count as one artist.
 - An unresolved listed album is not counted.
+- A listed album with `role_agreement` `conflict` gives no value to
+  `confirmed_release_artists` and none to `unconfirmed_release_artists`
+  (`tests/adr0049_pr793_link_rules_tests.rs`,
+  `tests/adr0076_search_link_facts_tests.rs`).
 - The read of an album that a publisher lists, and that does not name the
   publisher, gives no `publisher` row for that publisher.

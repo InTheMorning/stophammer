@@ -14,6 +14,10 @@ Accepted
 - Changed by: [ADR 0128](0128-a-list-gives-the-newest-tracks.md) §5 and §7,
   for items 53, 54 and 61. Accepted on 2026-12-10. `GET /v1/recent-tracks`
   takes the filter with the row type `track`.
+- Revised: 2026-12-12, on the request of the orchestrator for the operator
+  (musicindex-lib `docs/tasks/api-task-032.md` open choice 6, musicindex ADR
+  0143 state 3). Item 14 adds `one_way_link_count`. It is a `v1` addition
+  (ADR 0044 §4).
 - Restates: the change of [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md)
   §6 and §7 to ADR 0099, in item 6. ADR 0110 stays current and owns the
   rules of the groups.
@@ -153,16 +157,24 @@ Accepted
 
 14. The include name `link_facts` gives these fields on each row of a feed with
     the medium `publisher`. Each field counts only the confirmed links (ADR 0049
-    §6a):
+    §6a), except `one_way_link_count`:
 
     | Field | Value |
     |---|---|
     | `two_way_link_count` | The count of the confirmed links |
+    | `one_way_link_count` | The count of the `publisher_to_music` rows with `two_way_validated` false |
     | `stated_rels` | The different role tokens of `publisher_rel` over the confirmed links, normalized as ADR 0049 §6 gives, and sorted |
     | `agreed_roles` | The different role tokens of the confirmed links with `role_agreement` `both`, sorted |
     | `confirmed_release_artists` | The value of ADR 0061 §1, over the confirmed links |
     | `release_track_counts` | Item 17 |
     | `two_way_playlist_link_count` | The count of the confirmed `publisher_to_playlist` rows (ADR 0102 §1 and §3) |
+
+    A one-way link has one side only. The feed lists an album, and the album
+    does not name the feed or the node does not hold the album. A row with
+    `role_agreement` `conflict` is two-way, so it is in neither count. Thus a
+    row with the two counts at 0 has no album link, or only conflict rows.
+    Some albums name the feed, and the feed does not list them. Such an album
+    gives no row to the `publisher` view of the feed and is not in the count.
 
     A playlist is not a release. A `publisher_to_playlist` row changes no other
     field of this table, no field of items 15 and 17, and no `release_count` or
@@ -686,7 +698,7 @@ These tests prove the items. Each file keeps the name of the ADR that added it.
 |---|---|
 | 1, 3, 22 | `tests/adr0071_row_link_guard_tests.rs` |
 | 7 to 12 | Unit tests of `order_key` in `src/model.rs`, `tests/adr0090_order_key_tests.rs` |
-| 14 to 16 | `tests/adr0068_link_facts_tests.rs`, `tests/adr0102_playlist_counts_tests.rs`, `tests/adr0071_artist_list_link_facts_tests.rs`, `tests/adr0091_role_filters_and_row_date_tests.rs` |
+| 14 to 16 | `tests/adr0068_link_facts_tests.rs`, `tests/adr0076_search_link_facts_tests.rs`, `tests/adr0102_playlist_counts_tests.rs`, `tests/adr0071_artist_list_link_facts_tests.rs`, `tests/adr0091_role_filters_and_row_date_tests.rs` |
 | 17, 18 | `tests/adr0092_release_track_counts_tests.rs` |
 | 19 to 21 | `tests/adr0070_release_list_tests.rs`, `tests/adr0070_artist_list_tests.rs`, `tests/adr0090_order_key_tests.rs` |
 | 23 | `tests/adr0071_named_feeds_tests.rs` |

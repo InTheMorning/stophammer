@@ -1224,8 +1224,9 @@ is null and `role_source` is `"default"`. ADR 0049 §6.
 
 A row with `"conflict"` is not a confirmed link. It stays in the `publisher`
 view with `two_way_validated` and each raw value, but no count uses it:
-`confirmed_release_artists`, `co_credited_feeds`, and the link facts of
-`GET /v1/feeds/recent`. Its artist goes into `unconfirmed_release_artists`.
+`confirmed_release_artists`, `unconfirmed_release_artists`,
+`co_credited_feeds`, and the link facts of `GET /v1/feeds/recent`. Its artist
+is in no artist list of the link (ADR 0061 §1).
 
 `album_names_as` tells how the album names the publisher feed of the row
 (ADR 0069 §1a and §3):
@@ -1413,7 +1414,8 @@ the albums that this feed **lists**, and that also name it: a confirmed link.
 A confirmed link is two-way, and its `role_agreement` is not `"conflict"`.
 `unconfirmed_release_artist_count` and `unconfirmed_release_artists` give the
 same count for a listed album that does not name this feed: a one-way link
-from the publisher's side.
+from the publisher's side. A listed album with `role_agreement` `"conflict"`
+names this feed, so it is in none of the four fields.
 
 A listed album that does not resolve to an indexed feed is in no list. An
 album that has `release_artist_source` set to `placeholder` gives no value to
@@ -1532,7 +1534,8 @@ Lists source feeds in recent-source order for provenance/debugging workflows.
 | Field | Value |
 |---|---|
 | `two_way_link_count` | The count of confirmed links: the `publisher_to_music` rows of the `publisher` view with `two_way_validated` true and a `role_agreement` that is not `"conflict"` |
-| `stated_rels` | The role tokens of the `publisher_rel` values of those rows: lowercased, different values only, sorted. `"artist producer"` gives `"artist"` and `"producer"`. Empty when no such row states one |
+| `one_way_link_count` | The count of one-way links: the `publisher_to_music` rows of the `publisher` view with `two_way_validated` false. The album does not name this feed, or the node does not hold the album. A row with `"conflict"` is two-way, so it is in neither count. A playlist row and an album that names this feed without a row in its list are not in the count (ADR 0126 item 14) |
+| `stated_rels` | The role tokens of the `publisher_rel` values of the rows of `two_way_link_count`: lowercased, different values only, sorted. `"artist producer"` gives `"artist"` and `"producer"`. Empty when no such row states one |
 | `agreed_roles` | The role tokens of the rows with `role_agreement` `"both"`, sorted. A role that only one side states is not in it |
 | `confirmed_release_artists` | The same list as a read of that feed (ADR 0061 §1) |
 | `first_named_count` | The count of the confirmed links whose album names this feed first, with `album_names_rank` 1. A fallback for a feed with an empty `agreed_roles`. The node derives no artist from it (ADR 0069 §3a, ADR 0071 §2) |
@@ -2858,7 +2861,7 @@ needs no call for each hit. ADR 0042 owns these fields.
   the full record.
 
 - **Include `link_facts`:** each `publisher` row gives `two_way_link_count`,
-  `stated_rels`, `agreed_roles`, `confirmed_release_artists` and
+  `one_way_link_count`, `stated_rels`, `agreed_roles`, `confirmed_release_artists` and
   `first_named_count`, and `release_track_counts` (ADR 0092). The node
   calculates each value with the functions of
   `GET /v1/feeds/by-name?medium=publisher&include=link_facts`, over the same
@@ -3069,6 +3072,7 @@ positive filter and no exclusion gives `missing_positive_term`, whatever its
       "quality_score": 0,
       "title": "Publisher Name",
       "two_way_link_count": 3,
+      "one_way_link_count": 1,
       "stated_rels": ["label"],
       "agreed_roles": ["label"],
       "confirmed_release_artists": ["Artist Name"],

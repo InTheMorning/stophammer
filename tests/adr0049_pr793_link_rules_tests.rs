@@ -422,8 +422,9 @@ async fn different_role_sets_are_not_a_confirmed_link() {
     );
     assert_eq!(
         label["unconfirmed_release_artists"],
-        json!(["Artist One"]),
-        "ADR 0049 §6a: {label}"
+        json!([]),
+        "ADR 0061 §1: the artist of a conflict row is in no artist list. Skip the row in \
+         `confirmed_and_unconfirmed_release_artists`: {label}"
     );
     assert_eq!(
         label["co_credited_feeds"],
@@ -433,6 +434,10 @@ async fn different_role_sets_are_not_a_confirmed_link() {
 
     let row = facts(&st, "label").await;
     assert_eq!(row["two_way_link_count"], 0, "ADR 0049 §6a: {row}");
+    assert_eq!(
+        row["one_way_link_count"], 0,
+        "ADR 0126 item 14: a conflict row is two-way, so it is not a one-way link: {row}"
+    );
     assert_eq!(row["stated_rels"], json!([]), "ADR 0049 §6a: {row}");
     assert_eq!(row["agreed_roles"], json!([]), "ADR 0049 §6a: {row}");
 

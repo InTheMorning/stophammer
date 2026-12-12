@@ -88,6 +88,13 @@ release, except the work in the next list.
   are one kind of problem. The records are `docs/tasks/adr-0129-task-001.md`
   and `docs/tasks/adr-0129-task-002.md`. Only the node changes. No candidate
   holds it.
+- Each row with `two_way_link_count` also gives `one_way_link_count`
+  ([ADR 0126](docs/adr/0126-the-lists-and-their-rows.md) item 14), and a
+  listed album with a role conflict is in no artist list of a publisher feed
+  ([ADR 0061](docs/adr/0061-a-publisher-read-counts-its-listed-artists.md)
+  §1), for the orchestrator requests of 2026-12-12. The record is
+  `docs/tasks/publisher-link-counts-task-001.md`. Only the node changes. No
+  candidate holds it.
 - The archive queries of the `gossip` crawler use the index of the listener,
   for the orchestrator request of 2026-12-11. `rank_search` in `src/search.rs`
   logs the length of the search text, not the text. The record is
