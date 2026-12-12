@@ -709,8 +709,10 @@ no `podcast:medium` tag. Most podcast feeds have no such tag.
    [ADR 0111](0111-the-publisher-links-of-a-feed-and-its-tracks.md) restates
    the live rules of ADR 0038 with the change of section 7.4, and ADR 0038 is
    in the archive.
-3. **An artist with no release.** ADR 0103 (Proposed) accepts a marked
-   person publisher feed with no release. The operator keeps the refusal of
+3. **An artist with no release.** Archived ADR 0103 accepted a marked
+   person publisher feed with no release. Musicindex ADR 0144 superseded it
+   on 2026-12-12, and [ADR 0130](0130-the-index-holds-person-feeds-and-their-links.md)
+   admits a person feed that a held feed names. The operator keeps the refusal of
    2026-11-16 of each publisher feed with no release. Section 7.2a refuses a
    marked feed that no held music feed names. The path for an artist with no
    release needs its own answer, and this record does not decide it.

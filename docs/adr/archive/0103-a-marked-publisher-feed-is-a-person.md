@@ -1,11 +1,18 @@
 # ADR 0103: A Marked Publisher Feed Is A Person
 
 ## Status
-Proposed on 2026-11-16. No release holds it.
+Superseded on 2026-12-12 by musicindex ADR 0144 "Person Feeds And The Link
+Grammar Of People In RSS" (musicindex commit `aef94c9`). The operator decided
+on 2026-12-12 that the suite uses person feeds. A person feed gives the second
+half of a credit, and a mark does not. The index rules are in
+[ADR 0130](../0130-the-index-holds-person-feeds-and-their-links.md). No code
+held this record. Read it for history only.
+
+Proposed on 2026-11-16.
 
 - Bar: crosses repositories. The parser, the node verifier, the read view,
   musicindex-studio and the Publisher Feed Generator plugin change together.
-- Changes: [ADR 0101](0101-a-publisher-feed-can-list-playlists.md) §1
+- Changes: [ADR 0101](../0101-a-publisher-feed-can-list-playlists.md) §1
 - Uses: ADR 0044 §4 for a `v1` addition.
 
 ## Date

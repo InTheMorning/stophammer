@@ -122,8 +122,10 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0107](docs/adr/0107-a-feed-keeps-its-podroll.md): release 0.24.0 holds
   it. The refill pass and the refill check of its "Consequences" are open
   until the check passes (ADR 0077 §2).
-- [ADR 0103](docs/adr/0103-a-marked-publisher-feed-is-a-person.md) is
-  Proposed. No code is written.
+- [ADR 0130](docs/adr/0130-the-index-holds-person-feeds-and-their-links.md)
+  is Accepted. No code is written. The task is
+  `docs/tasks/person-feeds-task-001.md`: the parser, then the node, then the
+  crawler. Its "Open Points" 1 to 4 are open for the operator.
 - [ADR 0116](docs/adr/0116-a-replace-event-with-no-change-is-not-written.md)
   is Proposed. No code is written. Its "Open Points For The Operator" give
   the two decisions.
