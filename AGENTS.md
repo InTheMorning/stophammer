@@ -81,6 +81,13 @@ release, except the work in the next list.
   bodies of the six lists with a filter. The record is
   `docs/tasks/adr-0128-task-001.md`. Only the node changes. Only the
   candidates `v0.26.0-rc.9` to `v0.26.0-rc.11` hold it.
+- [ADR 0129](docs/adr/0129-a-feed-url-gets-its-list-of-problems.md) adds
+  `GET /v1/feed-problems`, the list of the problems that the node detects for
+  a feed URL, a feed GUID or a host, for the orchestrator request of
+  2026-12-12 (Studio ADR 0330). The links that wait for the side of a feed
+  are one kind of problem. The records are `docs/tasks/adr-0129-task-001.md`
+  and `docs/tasks/adr-0129-task-002.md`. Only the node changes. No candidate
+  holds it.
 - The archive queries of the `gossip` crawler use the index of the listener,
   for the orchestrator request of 2026-12-11. `rank_search` in `src/search.rs`
   logs the length of the search text, not the text. The record is

@@ -337,8 +337,10 @@ fn a_database_past_migration_0057_with_no_feed_host_column_is_repaired() {
         seed_hosts(&conn);
         // The watermark records version 51 (migration 0057) already, and the
         // column is missing (ADR 0046).
-        conn.execute_batch("ALTER TABLE feeds DROP COLUMN feed_host;")
-            .expect("drop the column");
+        conn.execute_batch(
+            "DROP INDEX IF EXISTS idx_feeds_host_guid; ALTER TABLE feeds DROP COLUMN feed_host;",
+        )
+        .expect("drop the column");
         let version: i64 = conn
             .query_row("SELECT MAX(version) FROM schema_migrations", [], |r| {
                 r.get(0)

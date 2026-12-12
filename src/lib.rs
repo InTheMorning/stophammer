@@ -60,6 +60,7 @@ pub mod music_podcast;
 pub mod node_mediums;
 pub mod openapi;
 pub mod podcast_plays;
+mod problems;
 pub mod quality;
 pub mod query;
 pub mod request_timing;

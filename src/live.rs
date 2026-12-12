@@ -39,12 +39,8 @@ pub fn select_live_values(item: &IngestLiveItemData) -> (Vec<LiveValue>, Option<
             })
             .collect()
     };
-    let warning = (item.live_values.len() > MAX_LIVE_VALUES).then(|| {
-        format!(
-            "live item {}: kept the first {MAX_LIVE_VALUES} live values (ADR 0125 section 2)",
-            item.live_item_guid
-        )
-    });
+    let warning = (item.live_values.len() > MAX_LIVE_VALUES)
+        .then(|| crate::problems::live_values_cut(&item.live_item_guid, MAX_LIVE_VALUES));
     (values, warning)
 }
 
@@ -143,9 +139,10 @@ pub fn select_live_items(items: &[IngestLiveItemData]) -> (Vec<&IngestLiveItemDa
         ) {
             known_status.push(item);
         } else {
-            warnings.push(format!(
-                "dropped live item {}: unknown status {} (ADR 0064 section 4)",
-                item.live_item_guid, item.status
+            warnings.push(crate::problems::live_dropped(
+                &item.live_item_guid,
+                "unknown_status",
+                &item.status,
             ));
         }
     }
@@ -157,9 +154,10 @@ pub fn select_live_items(items: &[IngestLiveItemData]) -> (Vec<&IngestLiveItemDa
         if seen_guids.insert(item.live_item_guid.as_str()) {
             deduped.push(item);
         } else {
-            warnings.push(format!(
-                "dropped duplicate live_item_guid {} (ADR 0064 section 4)",
-                item.live_item_guid
+            warnings.push(crate::problems::live_dropped(
+                &item.live_item_guid,
+                "duplicate_guid",
+                "",
             ));
         }
     }
@@ -168,11 +166,10 @@ pub fn select_live_items(items: &[IngestLiveItemData]) -> (Vec<&IngestLiveItemDa
     let mut survivors: Vec<&IngestLiveItemData> = Vec::with_capacity(deduped.len());
     for item in deduped {
         if is_banned_live_item(item) {
-            let hours = MAX_UNRELAYED_LIVE_SECS / 3600;
-            warnings.push(format!(
-                "dropped live item {}: no relay link and no start/end window of at most \
-                 {hours} hours (ADR 0064 section 4)",
-                item.live_item_guid
+            warnings.push(crate::problems::live_dropped(
+                &item.live_item_guid,
+                "no_relay_or_window",
+                "",
             ));
         } else {
             survivors.push(item);
@@ -191,10 +188,10 @@ pub fn select_live_items(items: &[IngestLiveItemData]) -> (Vec<&IngestLiveItemDa
             kept_guids.insert(item.live_item_guid.as_str());
             active_kept += 1;
         } else {
-            warnings.push(format!(
-                "dropped live item {}: more than {MAX_ACTIVE_LIVE_ROWS} pending or live items \
-                 (ADR 0064 section 4)",
-                item.live_item_guid
+            warnings.push(crate::problems::live_dropped(
+                &item.live_item_guid,
+                "too_many_active",
+                "",
             ));
         }
     }
@@ -216,10 +213,10 @@ pub fn select_live_items(items: &[IngestLiveItemData]) -> (Vec<&IngestLiveItemDa
         if index < MAX_ENDED_LIVE_ROWS {
             kept_guids.insert(item.live_item_guid.as_str());
         } else {
-            warnings.push(format!(
-                "dropped live item {}: more than {MAX_ENDED_LIVE_ROWS} ended items \
-                 (ADR 0064 section 4)",
-                item.live_item_guid
+            warnings.push(crate::problems::live_dropped(
+                &item.live_item_guid,
+                "too_many_ended",
+                "",
             ));
         }
     }

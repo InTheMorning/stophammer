@@ -322,6 +322,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0079_artist_track_index.sql"),
     // Migration 80 makes `entity_quality` a WITHOUT ROWID table.
     include_str!("../migrations/0080_entity_quality_without_rowid.sql"),
+    include_str!("../migrations/0081_problem_read_indexes.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -6169,6 +6170,63 @@ fn feed_indexed_by_stored_url(
         .map_err(Into::into)
 }
 
+/// Reads the warnings of the newest content event of a feed (ADR 0129 §5).
+///
+/// An ingest writes its warnings on each content event. The first query
+/// names the content event types that have the feed as their subject. It
+/// does not read a different type, for two reasons. A URL observation after
+/// a feed event must not hide the warnings of that ingest. A track event has
+/// the track GUID as its subject, and a track of a different feed can have
+/// the GUID of this feed. The second query reads the track events by their
+/// parent feed.
+///
+/// `+seq` keeps each read on the index of its condition. Without it, the
+/// planner can read `events` in `seq` sequence, which reads the full table
+/// for a feed with no matching event.
+///
+/// # Errors
+/// Returns an error if the database read fails.
+pub(crate) fn newest_feed_warnings(
+    conn: &Connection,
+    guid: &str,
+) -> Result<Option<(Vec<String>, i64)>, DbError> {
+    let mut newest: Option<(i64, i64, String)> = None;
+    for sql in [
+        "SELECT seq, created_at, warnings_json FROM events WHERE subject_guid = ?1 \
+         AND +event_type IN ('feed_upserted', 'feed_routes_replaced', \
+         'feed_list_value_replaced', 'feed_remote_items_replaced', 'live_events_replaced', \
+         'source_contributor_claims_replaced', 'source_entity_ids_replaced', \
+         'source_entity_links_replaced', 'source_release_claims_replaced', \
+         'source_item_enclosures_replaced', 'source_item_transcripts_replaced', \
+         'source_platform_claims_replaced') \
+         ORDER BY +seq DESC LIMIT 1",
+        "SELECT seq, created_at, warnings_json FROM events WHERE event_type = 'track_upserted' AND json_extract(payload_json, '$.track.feed_guid') = ?1 ORDER BY +seq DESC LIMIT 1",
+    ] {
+        let row = conn
+            .prepare_cached(sql)?
+            .query_row([guid], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })
+            .optional()?;
+        if let Some(row) = row
+            && newest.as_ref().is_none_or(|old| row.0 > old.0)
+        {
+            newest = Some(row);
+        }
+    }
+    newest
+        .map(|(_, time, text)| {
+            serde_json::from_str(&text)
+                .map(|warnings| (warnings, time))
+                .map_err(Into::into)
+        })
+        .transpose()
+}
+
 // ── source_gone_answers (ADR 0067 §2) ───────────────────────────────────────
 
 /// A row of `source_gone_answers`: the count of a gone answer from the
@@ -6551,6 +6609,108 @@ pub fn resolve_listed_feed_with_known(
 
 // ── publisher album release artists (ADR 0049 §7) ──────────────────────────
 
+/// A remote item that can name a feed
+#[derive(Debug)]
+pub(crate) struct ListedFeedCandidate {
+    pub feed_guid: String,
+    pub track_guid: Option<String>,
+    pub position: i64,
+    pub medium: Option<String>,
+    pub remote_feed_guid: String,
+    pub remote_feed_url: Option<String>,
+    pub rel: Option<String>,
+    pub source: String,
+}
+
+/// Finds candidate items by GUID and by observed or stored URL
+///
+/// # Errors
+/// Returns an error if the database read fails.
+pub(crate) fn listed_feed_candidates(
+    conn: &Connection,
+    feed_guid: &str,
+    include_tracks: bool,
+) -> Result<Vec<ListedFeedCandidate>, DbError> {
+    let mut items = std::collections::BTreeMap::new();
+    let tables = if include_tracks {
+        &[
+            ("feed_remote_items_raw", "NULL"),
+            ("track_remote_items_raw", "track_guid"),
+        ][..]
+    } else {
+        &[("feed_remote_items_raw", "NULL")][..]
+    };
+    for &(table, track) in tables {
+        for condition in [
+            "remote_feed_guid = ?1",
+            "remote_feed_url IN (SELECT url FROM feed_url_observations WHERE feed_guid = ?1 \
+             UNION SELECT feed_url FROM feeds WHERE feed_guid = ?1)",
+        ] {
+            let sql = format!(
+                "SELECT feed_guid, {track}, position, medium, remote_feed_guid, remote_feed_url, rel, source \
+                 FROM {table} WHERE feed_guid IS NOT NULL AND {condition}"
+            );
+            let mut stmt = conn.prepare_cached(&sql)?;
+            let rows = stmt.query_map([feed_guid], |row| {
+                Ok(ListedFeedCandidate {
+                    feed_guid: row.get(0)?,
+                    track_guid: row.get(1)?,
+                    position: row.get(2)?,
+                    medium: row.get(3)?,
+                    remote_feed_guid: row.get(4)?,
+                    remote_feed_url: row.get(5)?,
+                    rel: row.get(6)?,
+                    source: row.get(7)?,
+                })
+            })?;
+            for row in rows {
+                let item = row?;
+                items.insert(
+                    (
+                        item.feed_guid.clone(),
+                        item.track_guid.clone(),
+                        item.position,
+                    ),
+                    item,
+                );
+            }
+        }
+    }
+    Ok(items.into_values().collect())
+}
+
+/// Gives the time of the newest remote items event, or the feed creation
+/// time (ADR 0129 §4).
+///
+/// The subject of a track event is the track GUID, and two feeds can hold
+/// one track GUID. Thus the payload must name `feed`. An event that names no
+/// feed is from before the payload had that field, and it is accepted. The
+/// `+` keeps the read on `idx_events_subject`.
+///
+/// # Errors
+/// Returns an error if the database read fails.
+pub(crate) fn remote_items_seen_at(
+    conn: &Connection,
+    feed: &Feed,
+    track_guid: Option<&str>,
+) -> Result<i64, DbError> {
+    let (subject, event_type) = track_guid.map_or(
+        (feed.feed_guid.as_str(), "feed_remote_items_replaced"),
+        |track| (track, "track_remote_items_replaced"),
+    );
+    let latest: Option<i64> = conn
+        .prepare_cached(
+            "SELECT created_at FROM events WHERE subject_guid = ?1 AND +event_type = ?2 \
+             AND COALESCE(json_extract(payload_json, '$.feed_guid'), ?3) = ?3 \
+             ORDER BY +seq DESC LIMIT 1",
+        )?
+        .query_row(params![subject, event_type, feed.feed_guid], |row| {
+            row.get(0)
+        })
+        .optional()?;
+    Ok(latest.unwrap_or(feed.created_at))
+}
+
 /// One album's `release_artist`, given by [`get_publisher_album_release_artists`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PublisherAlbumArtist {
@@ -6575,10 +6735,7 @@ pub struct PublisherAlbumArtist {
 ///    URLs, read with `idx_feed_url_observations_guid`, plus the feed's own
 ///    stored `feeds.feed_url` (task 004b, so a node with no observation still
 ///    finds the match), deduplicated. Each is matched against
-///    `remote_feed_url`. No index covers `remote_feed_url`, so this second
-///    query scans `feed_remote_items_raw`. Task 008 of the ADR 0049 phase
-///    plan names this scan as a point to report, not to fix with a new
-///    index, because an index is a migration.
+///    `remote_feed_url` through `idx_feed_remote_items_url`.
 ///
 /// Only an album with `release_artist_source = "itunes_author"` is included.
 /// A candidate that the GUID step and the URL step both name is included
@@ -6594,65 +6751,18 @@ pub fn get_publisher_album_release_artists(
     let mut candidate_feed_guids: std::collections::HashSet<String> =
         std::collections::HashSet::new();
 
-    // GUID step: SEARCH feed_remote_items_raw USING INDEX
-    // idx_feed_remote_items_guid (remote_feed_guid=?).
-    let mut guid_stmt = conn.prepare(
-        "SELECT feed_guid, remote_feed_guid, remote_feed_url \
-         FROM feed_remote_items_raw \
-         WHERE medium = 'publisher' AND source = 'podcast_publisher' \
-           AND remote_feed_guid = ?1",
-    )?;
-    let guid_candidates = guid_stmt.query_map(params![publisher_feed_guid], |row| {
-        Ok((
-            row.get::<_, String>(0)?,
-            row.get::<_, String>(1)?,
-            row.get::<_, Option<String>>(2)?,
-        ))
-    })?;
-    for candidate in guid_candidates {
-        let (feed_guid, remote_feed_guid, remote_feed_url) = candidate?;
-        if resolve_listed_feed(conn, &remote_feed_guid, remote_feed_url.as_deref())?.feed_guid()
-            == Some(publisher_feed_guid)
-        {
-            candidate_feed_guids.insert(feed_guid);
-        }
-    }
-
-    // URL step: the URLs the node has observed for `publisher_feed_guid`
-    // (SEARCH feed_url_observations USING INDEX
-    // idx_feed_url_observations_guid), plus the feed's own stored
-    // `feeds.feed_url` (task 004b), deduplicated. Then a match against
-    // `remote_feed_url` (SCAN feed_remote_items_raw; see the function doc).
-    let mut observation_stmt =
-        conn.prepare("SELECT url FROM feed_url_observations WHERE feed_guid = ?1")?;
-    let mut observed_urls: std::collections::HashSet<String> = observation_stmt
-        .query_map(params![publisher_feed_guid], |row| row.get(0))?
-        .collect::<Result<_, _>>()?;
-    if let Some(publisher_feed) = get_feed(conn, publisher_feed_guid)? {
-        observed_urls.insert(publisher_feed.feed_url);
-    }
-
-    for url in &observed_urls {
-        let mut url_stmt = conn.prepare(
-            "SELECT feed_guid, remote_feed_guid, remote_feed_url \
-             FROM feed_remote_items_raw \
-             WHERE medium = 'publisher' AND source = 'podcast_publisher' \
-               AND remote_feed_url = ?1",
-        )?;
-        let url_candidates = url_stmt.query_map(params![url], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, Option<String>>(2)?,
-            ))
-        })?;
-        for candidate in url_candidates {
-            let (feed_guid, remote_feed_guid, remote_feed_url) = candidate?;
-            if resolve_listed_feed(conn, &remote_feed_guid, remote_feed_url.as_deref())?.feed_guid()
+    for item in listed_feed_candidates(conn, publisher_feed_guid, false)? {
+        if item.medium.as_deref() == Some("publisher")
+            && item.source == "podcast_publisher"
+            && resolve_listed_feed(
+                conn,
+                &item.remote_feed_guid,
+                item.remote_feed_url.as_deref(),
+            )?
+            .feed_guid()
                 == Some(publisher_feed_guid)
-            {
-                candidate_feed_guids.insert(feed_guid);
-            }
+        {
+            candidate_feed_guids.insert(item.feed_guid);
         }
     }
 

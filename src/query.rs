@@ -3999,22 +3999,14 @@ struct PublisherRowItem<'a> {
     position: i64,
 }
 
-/// Builds one `publisher` view row for a remote item of `current_feed`, or
-/// `None` when this feed does not accept the item's medium. ADR 0102 §1.
-///
-/// `current_feed_remote_items` is the full feed-level remote-item list of
-/// `current_feed` itself, in `position` order, as the caller already holds
-/// it. It gives the rank of a `music_to_publisher` row: `item.position` is
-/// this row's own item in that same list. An empty slice is safe: it only
-/// ever gives a null rank, which a `publisher_to_music` row or a track-level
-/// item (never ranked, ADR 0069 §3a) needs anyway. ADR 0049 §3, §4 and §6.
-fn build_publisher_row(
+type PublisherRowTarget = (&'static str, db::ListedFeedResolution, Option<NamedFeedRow>);
+
+fn publisher_row_target(
     conn: &rusqlite::Connection,
     group: MediumGroup,
     current_feed: &Feed,
-    current_feed_remote_items: &[crate::model::FeedRemoteItemRaw],
     item: &PublisherRowItem<'_>,
-) -> Result<Option<PublisherResponse>, api::ApiError> {
+) -> Result<Option<PublisherRowTarget>, api::ApiError> {
     let is_publisher_feed = medium::is_publisher(current_feed.raw_medium.as_deref());
     if !is_publisher_feed && publisher_direction(current_feed, item.medium).is_none() {
         return Ok(None);
@@ -4037,19 +4029,46 @@ fn build_publisher_row(
     {
         return Ok(None);
     }
-    let remote_feed_medium = remote_feed
-        .as_ref()
-        .and_then(|feed| feed.raw_medium.clone());
     let Some(direction) = publisher_direction(
         current_feed,
         if is_publisher_feed {
-            remote_feed_medium.as_deref()
+            remote_feed
+                .as_ref()
+                .and_then(|feed| feed.raw_medium.as_deref())
         } else {
             item.medium
         },
     ) else {
         return Ok(None);
     };
+
+    Ok(Some((direction, resolution, remote_feed)))
+}
+
+/// Builds one `publisher` view row for a remote item of `current_feed`, or
+/// `None` when this feed does not accept the item's medium. ADR 0102 §1.
+///
+/// `current_feed_remote_items` is the full feed-level remote-item list of
+/// `current_feed` itself, in `position` order, as the caller already holds
+/// it. It gives the rank of a `music_to_publisher` row: `item.position` is
+/// this row's own item in that same list. An empty slice is safe: it only
+/// ever gives a null rank, which a `publisher_to_music` row or a track-level
+/// item (never ranked, ADR 0069 §3a) needs anyway. ADR 0049 §3, §4 and §6.
+fn build_publisher_row(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    current_feed: &Feed,
+    current_feed_remote_items: &[crate::model::FeedRemoteItemRaw],
+    item: &PublisherRowItem<'_>,
+) -> Result<Option<PublisherResponse>, api::ApiError> {
+    let Some((direction, resolution, remote_feed)) =
+        publisher_row_target(conn, group, current_feed, item)?
+    else {
+        return Ok(None);
+    };
+    let remote_feed_medium = remote_feed
+        .as_ref()
+        .and_then(|feed| feed.raw_medium.clone());
 
     let listed = ListedFeed {
         declared_guid: item.remote_feed_guid,
@@ -4921,6 +4940,422 @@ fn build_feed_copy_response(
         remote_items,
         resolution,
     })
+}
+
+/// The other feed of a waiting link
+#[derive(Debug, Serialize, ToSchema)]
+struct WaitingLinkProblem {
+    feed_guid: String,
+    feed_url: Option<String>,
+    feed_title: String,
+    feed_medium: Option<String>,
+    track_guid: Option<String>,
+    /// Known values: `music_to_publisher`, `publisher_to_music`, `publisher_to_playlist`. An open set.
+    direction: String,
+    rel: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct WarningProblem {
+    text: String,
+    field: Option<String>,
+    target_url: Option<String>,
+    live_item_guid: Option<String>,
+    /// Known values: `unknown_status`, `duplicate_guid`, `no_relay_or_window`, `too_many_active`, `too_many_ended`. An open set.
+    reason: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct SourceAnswerProblem {
+    source_url: Option<String>,
+    status: i64,
+    last_seen_at: i64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+struct FeedProblemResponse {
+    /// The problem kind is an open set. The capabilities give the known values.
+    kind: String,
+    #[serde(skip)]
+    row_key: String,
+    feed_guid: String,
+    feed_url: Option<String>,
+    feed_title: String,
+    seen_at: i64,
+    waiting_link: Option<WaitingLinkProblem>,
+    warning: Option<WarningProblem>,
+    source_answer: Option<SourceAnswerProblem>,
+}
+
+#[derive(Debug)]
+struct WaitingLinkRow {
+    link: WaitingLinkProblem,
+    seen_at: i64,
+}
+
+#[derive(Debug, Deserialize)]
+struct FeedProblemsQuery {
+    url: Option<String>,
+    guid: Option<String>,
+    host: Option<String>,
+    limit: Option<i64>,
+    cursor: Option<String>,
+}
+
+type FeedProblemKey = (String, std::cmp::Reverse<i64>, String, String);
+
+impl FeedProblemResponse {
+    fn sort_key(&self) -> FeedProblemKey {
+        (
+            self.feed_guid.clone(),
+            std::cmp::Reverse(self.seen_at),
+            self.kind.clone(),
+            self.row_key.clone(),
+        )
+    }
+}
+
+/// ADR 0129 §7 item 4: the number of feeds that one `host` request examines.
+const HOST_FEEDS_PER_REQUEST: usize = 500;
+
+fn problem_bad_request(message: &str) -> api::ApiError {
+    api::ApiError {
+        status: StatusCode::BAD_REQUEST,
+        message: message.into(),
+        www_authenticate: None,
+    }
+}
+
+fn decode_problem_cursor(cursor: &str) -> Result<FeedProblemKey, api::ApiError> {
+    let key: FeedProblemKey = serde_json::from_str(&decode_cursor(cursor)?)
+        .map_err(|_err| problem_bad_request("invalid cursor format"))?;
+    // An empty kind is the cursor of a host page that stopped before a feed
+    // (ADR 0129 §7 item 4).
+    if key.0.is_empty() {
+        return Err(problem_bad_request("invalid cursor format"));
+    }
+    Ok(key)
+}
+
+fn load_waiting_links(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    feed_guid: &str,
+) -> Result<Vec<WaitingLinkRow>, api::ApiError> {
+    if !db::feed_in_group(conn, group, feed_guid)? {
+        return Err(api::ApiError {
+            status: StatusCode::NOT_FOUND,
+            message: "feed not found".into(),
+            www_authenticate: None,
+        });
+    }
+    let target = db::get_feed(conn, feed_guid)?.ok_or_else(|| api::ApiError {
+        status: StatusCode::NOT_FOUND,
+        message: "feed not found".into(),
+        www_authenticate: None,
+    })?;
+    let mut all_links = BTreeSet::new();
+    let mut publisher_links = BTreeSet::new();
+    for item in db::get_feed_remote_items_for_feed(conn, &target.feed_guid)? {
+        let resolution = db::resolve_listed_feed(
+            conn,
+            &item.remote_feed_guid,
+            item.remote_feed_url.as_deref(),
+        )?;
+        if let Some(guid) = resolution.feed_guid() {
+            all_links.insert(guid.to_string());
+            if item.medium.as_deref() == Some("publisher") && is_album_publisher_link(&item.source)
+            {
+                publisher_links.insert(guid.to_string());
+            }
+        }
+    }
+    let mut feeds = HashMap::new();
+    let mut kept = BTreeSet::new();
+    let mut rows = Vec::new();
+    for item in db::listed_feed_candidates(conn, feed_guid, true)? {
+        if item.feed_guid == feed_guid {
+            continue;
+        }
+        if !feeds.contains_key(&item.feed_guid) {
+            let feed = if db::feed_in_group(conn, group, &item.feed_guid)? {
+                db::get_feed(conn, &item.feed_guid)?
+            } else {
+                None
+            };
+            feeds.insert(item.feed_guid.clone(), feed);
+        }
+        let Some(other) = feeds.get(&item.feed_guid).and_then(Option::as_ref) else {
+            continue;
+        };
+        if item.track_guid.is_none()
+            && item.medium.as_deref() == Some("publisher")
+            && !is_album_publisher_link(&item.source)
+        {
+            continue;
+        }
+        let Some((direction, resolution, _)) = publisher_row_target(
+            conn,
+            group,
+            other,
+            &PublisherRowItem {
+                medium: item.medium.as_deref(),
+                remote_feed_guid: &item.remote_feed_guid,
+                remote_feed_url: item.remote_feed_url.as_deref(),
+                rel: item.rel.as_deref(),
+                source: &item.source,
+                position: item.position,
+            },
+        )?
+        else {
+            continue;
+        };
+        if resolution.feed_guid() != Some(feed_guid) {
+            continue;
+        }
+        let confirmed = if direction == "music_to_publisher" {
+            all_links.contains(&item.feed_guid)
+        } else {
+            publisher_links.contains(&item.feed_guid)
+        };
+        if confirmed || !kept.insert((item.feed_guid.clone(), item.track_guid.clone(), direction)) {
+            continue;
+        }
+        rows.push(WaitingLinkRow {
+            seen_at: db::remote_items_seen_at(conn, other, item.track_guid.as_deref())?,
+            link: WaitingLinkProblem {
+                feed_guid: other.feed_guid.clone(),
+                feed_url: web_url_or_none(Some(&other.feed_url)),
+                feed_title: other.title.clone(),
+                feed_medium: other.raw_medium.clone(),
+                track_guid: item.track_guid,
+                direction: direction.into(),
+                rel: item.rel,
+            },
+        });
+    }
+    Ok(rows)
+}
+
+fn load_feed_problems(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    guid: &str,
+) -> Result<Vec<FeedProblemResponse>, api::ApiError> {
+    let links = load_waiting_links(conn, group, guid)?;
+    let feed = db::get_feed(conn, guid)?.ok_or_else(|| api::ApiError {
+        status: StatusCode::NOT_FOUND,
+        message: "feed not found".into(),
+        www_authenticate: None,
+    })?;
+    let make_row = |kind: &str, seen_at| FeedProblemResponse {
+        kind: kind.into(),
+        row_key: String::new(),
+        feed_guid: feed.feed_guid.clone(),
+        feed_url: web_url_or_none(Some(&feed.feed_url)),
+        feed_title: feed.title.clone(),
+        seen_at,
+        waiting_link: None,
+        warning: None,
+        source_answer: None,
+    };
+    let mut rows = Vec::new();
+    for link in links {
+        let mut row = make_row(crate::problems::KINDS[0], link.seen_at);
+        row.row_key = serde_json::to_string(&(
+            &link.link.feed_guid,
+            &link.link.track_guid,
+            &link.link.direction,
+        ))
+        .expect("string tuple serializes");
+        row.waiting_link = Some(link.link);
+        rows.push(row);
+    }
+    if let Some((warnings, time)) = db::newest_feed_warnings(conn, guid)? {
+        for (position, text) in warnings.into_iter().enumerate() {
+            if let Some(kind) = crate::problems::classify(&text) {
+                let mut row = make_row(kind.kind, time);
+                row.row_key =
+                    serde_json::to_string(&(&text, position)).expect("warning key serializes");
+                // ADR 0054 §4: the node gives no URL that is not a web URL.
+                let target_url = web_url_or_none(kind.target_url.as_deref());
+                let text = match &kind.target_url {
+                    Some(target) if target_url.is_none() => {
+                        text.replace(target.as_str(), "[not a web URL]")
+                    }
+                    _ => text,
+                };
+                row.warning = Some(WarningProblem {
+                    text,
+                    field: kind.field,
+                    target_url,
+                    live_item_guid: kind.live_item_guid,
+                    reason: kind.reason,
+                });
+                rows.push(row);
+            }
+        }
+    }
+    if let Some(answer) = db::get_source_gone_answer(conn, guid)? {
+        let mut row = make_row(
+            crate::problems::KINDS[if answer.kind == "gone" { 6 } else { 7 }],
+            answer.first_gone_at,
+        );
+        row.source_answer = Some(SourceAnswerProblem {
+            source_url: web_url_or_none(Some(&answer.source_url)),
+            // A refusal has no HTTP status. A row that was `gone` before
+            // keeps its old status in the table.
+            status: if answer.kind == "gone" {
+                answer.last_status
+            } else {
+                0
+            },
+            last_seen_at: answer.last_gone_at,
+        });
+        rows.push(row);
+    }
+    rows.sort_by_key(FeedProblemResponse::sort_key);
+    Ok(rows)
+}
+
+async fn handle_get_feed_problems(
+    State(state): State<Arc<api::AppState>>,
+    Extension(group): Extension<MediumGroup>,
+    Query(params): Query<FeedProblemsQuery>,
+) -> Result<Response, api::ApiError> {
+    if [
+        params.url.is_some(),
+        params.guid.is_some(),
+        params.host.is_some(),
+    ]
+    .into_iter()
+    .filter(|v| *v)
+    .count()
+        != 1
+    {
+        return Err(problem_bad_request(
+            "exactly one of url, guid and host is required",
+        ));
+    }
+    let forms = params
+        .url
+        .as_deref()
+        .map(|url| {
+            feed_url_forms(url).ok_or_else(|| {
+                problem_bad_request(&format!(
+                    "url must be an absolute http or https URL of at most {FEED_URL_MAX_LEN} bytes"
+                ))
+            })
+        })
+        .transpose()?;
+    let after = params
+        .cursor
+        .as_deref()
+        .map(decode_problem_cursor)
+        .transpose()?;
+    let limit = usize::try_from(params.limit.unwrap_or(50).clamp(1, LIST_LIMIT_MAX)).unwrap_or(50);
+    tokio::task::spawn_blocking(move || {
+        let conn = state.db.reader().map_err(|error| api::ApiError {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            message: format!("database reader pool error: {error}"),
+            www_authenticate: None,
+        })?;
+        let guid = if let Some(forms) = forms {
+            match find_feed_by_url(&conn, group, &forms)? {
+                FeedByUrlOutcome::Found(feed) => Some(feed.feed_guid),
+                FeedByUrlOutcome::NotFound => {
+                    return Err(api::ApiError {
+                        status: StatusCode::NOT_FOUND,
+                        message: "feed not found".into(),
+                        www_authenticate: None,
+                    });
+                }
+                FeedByUrlOutcome::Superseded { superseded_by } => {
+                    return Ok((
+                        StatusCode::NOT_FOUND,
+                        Json(FeedSupersededBody {
+                            error: "feed not found".into(),
+                            superseded_by,
+                        }),
+                    )
+                        .into_response());
+                }
+            }
+        } else {
+            params.guid
+        };
+        let mut data = Vec::new();
+        let mut resume_at = None;
+        if let Some(guid) = guid {
+            data = load_feed_problems(&conn, group, &guid)?;
+            if let Some(after) = &after {
+                data.retain(|row| row.sort_key() > *after);
+            }
+        } else if let Some(host) = params.host {
+            let host = host.trim().to_ascii_lowercase();
+            let sql = format!(
+                "SELECT feed_guid FROM feeds WHERE feed_host = ?1 AND feed_guid >= ?2 \
+                 AND {} ORDER BY feed_guid",
+                db::feed_path_condition("feeds", 3)
+            );
+            let mut stmt = conn.prepare_cached(&sql)?;
+            let feeds = stmt.query_map(
+                rusqlite::params![
+                    host,
+                    after.as_ref().map_or("", |key| key.0.as_str()),
+                    group.name()
+                ],
+                |row| row.get::<_, String>(0),
+            )?;
+            for (examined, guid) in feeds.enumerate() {
+                let guid = guid?;
+                if examined == HOST_FEEDS_PER_REQUEST {
+                    resume_at = Some(guid);
+                    break;
+                }
+                let mut rows = load_feed_problems(&conn, group, &guid)?;
+                if let Some(after) = &after {
+                    rows.retain(|row| row.sort_key() > *after);
+                }
+                data.extend(rows);
+                if data.len() > limit {
+                    break;
+                }
+            }
+        }
+        let full = data.len() > limit;
+        data.truncate(limit);
+        let cursor_key = if full {
+            data.last().map(FeedProblemResponse::sort_key)
+        } else {
+            // The request stopped at its feed limit. This key is before each
+            // row of the next feed, so the next page starts with that feed.
+            resume_at.map(|guid| {
+                (
+                    guid,
+                    std::cmp::Reverse(i64::MAX),
+                    String::new(),
+                    String::new(),
+                )
+            })
+        };
+        let has_more = cursor_key.is_some();
+        let cursor = cursor_key.map(|key| {
+            encode_cursor(&serde_json::to_string(&key).expect("cursor tuple serializes"))
+        });
+        Ok(Json(QueryResponse {
+            data,
+            pagination: Pagination { cursor, has_more },
+            meta: meta(&state),
+        })
+        .into_response())
+    })
+    .await
+    .map_err(|error| api::ApiError {
+        status: StatusCode::INTERNAL_SERVER_ERROR,
+        message: format!("internal task panic: {error}"),
+        www_authenticate: None,
+    })?
 }
 
 async fn handle_get_feed_copies(
@@ -8775,6 +9210,7 @@ struct CapabilitiesResponse {
     search_filters: BTreeMap<&'static str, Vec<&'static str>>,
     /// ADR 0126 item 61: accepted filter fields for each list and row type.
     list_filters: BTreeMap<&'static str, BTreeMap<&'static str, Vec<&'static str>>>,
+    feed_problem_kinds: Vec<&'static str>,
     medium_groups: Vec<&'static str>,
 }
 
@@ -8872,6 +9308,7 @@ async fn handle_capabilities(
         "track_batch",
         // ADR 0128 §7.
         "recent_tracks",
+        "feed_problems",
     ];
     if podcast_plays_allowed(group, &state.groups) {
         capabilities.push("podcast_plays");
@@ -8889,6 +9326,7 @@ async fn handle_capabilities(
         include_params,
         search_filters,
         list_filters: list_filter_capabilities(),
+        feed_problem_kinds: crate::problems::KINDS.to_vec(),
         medium_groups: state
             .groups
             .held_groups()
@@ -9662,6 +10100,7 @@ pub fn group_routes() -> axum::Router<Arc<api::AppState>> {
         )
         .route("/feeds/{guid}/route-history", get(handle_get_route_history))
         .route("/feeds/{guid}/copies", get(handle_get_feed_copies))
+        .route("/feed-problems", get(handle_get_feed_problems))
         .route("/copies", get(handle_list_copy_records))
         .route("/guid-changes", get(handle_list_guid_changes))
         .route("/live-items", get(handle_list_live_items))
@@ -9757,6 +10196,10 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<PublisherLinkStatsResponse>(&mut schemas);
     register_schema::<RouteHistoryEntry>(&mut schemas);
     register_schema::<FeedCopiesResponse>(&mut schemas);
+    register_schema::<FeedProblemResponse>(&mut schemas);
+    register_schema::<WaitingLinkProblem>(&mut schemas);
+    register_schema::<WarningProblem>(&mut schemas);
+    register_schema::<SourceAnswerProblem>(&mut schemas);
     register_schema::<PodcastPlaysResponse>(&mut schemas);
     register_schema::<PodcastPlayItem>(&mut schemas);
     register_schema::<CopyRecordResponse>(&mut schemas);

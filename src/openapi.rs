@@ -517,6 +517,37 @@ fn spec_value(mode: DocMode) -> Value {
         }),
     );
     paths.insert(
+        "/v1/feed-problems".into(),
+        json!({
+            "get": operation(
+                "Get feed problems",
+                &format!("Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: {}. A client ignores an unknown kind.", crate::problems::KINDS.join(", ")),
+                "Feeds",
+                vec![
+                    query_param("url", "string", None, false, "Feed URL, including an observed URL before a move."),
+                    query_param("guid", "string", None, false, "Feed GUID."),
+                    query_param("host", "string", None, false, "Stored host, with ASCII case ignored."),
+                    limit_query_param("Maximum rows. The default is 50.", query::LIST_LIMIT_MAX),
+                    query_param("cursor", "string", None, false, "Cursor of the previous page.")
+                ],
+                None,
+                json!({
+                    "200": json_response(
+                        "Problems in feed GUID sequence, then newest first. One host request examines a maximum of 500 feeds, so a host page can have fewer rows than the limit, or no row, while has_more is true.",
+                        envelope_schema(json!({
+                            "type": "array",
+                            "items": { "$ref": "#/components/schemas/FeedProblemResponse" }
+                        })),
+                        query_envelope_example(json!([]))
+                    ),
+                    "400": error_response("Incorrect selector, URL or cursor."),
+                    "404": json_response("Feed not found. A superseded feed can give superseded_by.", json!({"$ref": "#/components/schemas/FeedSupersededBody"}), json!({"error": "feed not found"}))
+                }),
+                None
+            )
+        }),
+    );
+    paths.insert(
         "/v1/copies".into(),
         json!({
             "get": operation(

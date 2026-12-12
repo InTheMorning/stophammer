@@ -456,6 +456,11 @@ fn single_calls(own: &[&Fixture], foreign: &[&Fixture], own_copy_url: &str) -> V
             &[own_copy_url],
         ),
         Call::found(
+            "/feed-problems",
+            &format!("/feed-problems?guid={own_guid}"),
+            &[],
+        ),
+        Call::found(
             "/tracks/{guid}",
             &format!("/tracks/{own_item}"),
             &[own_item],
@@ -472,6 +477,10 @@ fn single_calls(own: &[&Fixture], foreign: &[&Fixture], own_copy_url: &str) -> V
         Call::absent(
             "/feeds/{guid}/copies",
             &format!("/feeds/{foreign_guid}/copies"),
+        ),
+        Call::absent(
+            "/feed-problems",
+            &format!("/feed-problems?guid={foreign_guid}"),
         ),
         Call::absent("/tracks/{guid}", &format!("/tracks/{foreign_item}")),
     ]

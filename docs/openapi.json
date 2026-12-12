@@ -445,6 +445,133 @@
         }
       }
     },
+    "/music/v1/feed-problems": {
+      "get": {
+        "tags": [
+          "Feeds"
+        ],
+        "summary": "Get feed problems",
+        "description": "Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: waiting_link, non_web_url, move_refused, live_item_dropped, video_enclosure, ingest_warning, source_gone, source_refused. A client ignores an unknown kind.",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "description": "Feed URL, including an observed URL before a move.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "guid",
+            "in": "query",
+            "description": "Feed GUID.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Stored host, with ASCII case ignored.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum rows. The default is 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Problems in feed GUID sequence, then newest first. One host request examines a maximum of 500 feeds, so a host page can have fewer rows than the limit, or no row, while has_more is true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FeedProblemResponse"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                },
+                "example": {
+                  "data": [],
+                  "meta": {
+                    "api_version": "v1",
+                    "node_pubkey": "hex-pubkey"
+                  },
+                  "pagination": {
+                    "cursor": null,
+                    "has_more": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Incorrect selector, URL or cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "error": "Incorrect selector, URL or cursor."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Feed not found. A superseded feed can give superseded_by.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSupersededBody"
+                },
+                "example": {
+                  "error": "feed not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/music/v1/feeds/by-name": {
       "get": {
         "tags": [
@@ -4591,6 +4718,133 @@
         }
       }
     },
+    "/podcast/v1/feed-problems": {
+      "get": {
+        "tags": [
+          "Feeds"
+        ],
+        "summary": "Get feed problems",
+        "description": "Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: waiting_link, non_web_url, move_refused, live_item_dropped, video_enclosure, ingest_warning, source_gone, source_refused. A client ignores an unknown kind.",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "description": "Feed URL, including an observed URL before a move.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "guid",
+            "in": "query",
+            "description": "Feed GUID.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Stored host, with ASCII case ignored.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum rows. The default is 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Problems in feed GUID sequence, then newest first. One host request examines a maximum of 500 feeds, so a host page can have fewer rows than the limit, or no row, while has_more is true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FeedProblemResponse"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                },
+                "example": {
+                  "data": [],
+                  "meta": {
+                    "api_version": "v1",
+                    "node_pubkey": "hex-pubkey"
+                  },
+                  "pagination": {
+                    "cursor": null,
+                    "has_more": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Incorrect selector, URL or cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "error": "Incorrect selector, URL or cursor."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Feed not found. A superseded feed can give superseded_by.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSupersededBody"
+                },
+                "example": {
+                  "error": "feed not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/podcast/v1/feeds/by-name": {
       "get": {
         "tags": [
@@ -8661,6 +8915,133 @@
         }
       }
     },
+    "/v1/feed-problems": {
+      "get": {
+        "tags": [
+          "Feeds"
+        ],
+        "summary": "Get feed problems",
+        "description": "Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: waiting_link, non_web_url, move_refused, live_item_dropped, video_enclosure, ingest_warning, source_gone, source_refused. A client ignores an unknown kind.",
+        "parameters": [
+          {
+            "name": "url",
+            "in": "query",
+            "description": "Feed URL, including an observed URL before a move.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "guid",
+            "in": "query",
+            "description": "Feed GUID.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "description": "Stored host, with ASCII case ignored.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum rows. The default is 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Cursor of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Problems in feed GUID sequence, then newest first. One host request examines a maximum of 500 feeds, so a host page can have fewer rows than the limit, or no row, while has_more is true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FeedProblemResponse"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    },
+                    "pagination": {
+                      "$ref": "#/components/schemas/Pagination"
+                    }
+                  }
+                },
+                "example": {
+                  "data": [],
+                  "meta": {
+                    "api_version": "v1",
+                    "node_pubkey": "hex-pubkey"
+                  },
+                  "pagination": {
+                    "cursor": null,
+                    "has_more": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Incorrect selector, URL or cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                },
+                "example": {
+                  "error": "Incorrect selector, URL or cursor."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Feed not found. A superseded feed can give superseded_by.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSupersededBody"
+                },
+                "example": {
+                  "error": "feed not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/feeds/by-name": {
       "get": {
         "tags": [
@@ -12641,6 +13022,7 @@
           "include_params",
           "search_filters",
           "list_filters",
+          "feed_problem_kinds",
           "medium_groups"
         ],
         "properties": {
@@ -12654,6 +13036,12 @@
             }
           },
           "entity_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "feed_problem_kinds": {
             "type": "array",
             "items": {
               "type": "string"
@@ -13214,6 +13602,67 @@
             "type": [
               "string",
               "null"
+            ]
+          }
+        }
+      },
+      "FeedProblemResponse": {
+        "type": "object",
+        "required": [
+          "kind",
+          "feed_guid",
+          "feed_title",
+          "seen_at"
+        ],
+        "properties": {
+          "feed_guid": {
+            "type": "string"
+          },
+          "feed_title": {
+            "type": "string"
+          },
+          "feed_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "The problem kind is an open set. The capabilities give the known values."
+          },
+          "seen_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source_answer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SourceAnswerProblem"
+              }
+            ]
+          },
+          "waiting_link": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WaitingLinkProblem"
+              }
+            ]
+          },
+          "warning": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WarningProblem"
+              }
             ]
           }
         }
@@ -15406,6 +15855,29 @@
           }
         }
       },
+      "SourceAnswerProblem": {
+        "type": "object",
+        "required": [
+          "status",
+          "last_seen_at"
+        ],
+        "properties": {
+          "last_seen_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "SourceContributorClaimResponse": {
         "type": "object",
         "required": [
@@ -16474,6 +16946,87 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "WaitingLinkProblem": {
+        "type": "object",
+        "description": "The other feed of a waiting link",
+        "required": [
+          "feed_guid",
+          "feed_title",
+          "direction"
+        ],
+        "properties": {
+          "direction": {
+            "type": "string",
+            "description": "Known values: `music_to_publisher`, `publisher_to_music`, `publisher_to_playlist`. An open set."
+          },
+          "feed_guid": {
+            "type": "string"
+          },
+          "feed_medium": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "feed_title": {
+            "type": "string"
+          },
+          "feed_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "track_guid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "WarningProblem": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "field": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "live_item_guid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Known values: `unknown_status`, `duplicate_guid`, `no_relay_or_window`, `too_many_active`, `too_many_ended`. An open set."
+          },
+          "target_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
           }
         }
       }

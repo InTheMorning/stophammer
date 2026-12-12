@@ -2114,6 +2114,125 @@ none of these paths reaches makes no change to its row.
 
 ---
 
+### GET /v1/feed-problems
+
+Gives the problems that the node detects for a feed URL, a feed GUID or a host.
+ADR 0129 owns this route. Each held group has the route. A community node also serves it.
+
+- **Authentication:** None.
+- **Selectors:** Supply one of `url`, `guid` and `host`. Zero or multiple selectors give status 400.
+- **`url`:** An absolute HTTP or HTTPS URL. The forms and sources are those of `GET /v1/feeds/by-url`.
+- **`guid`:** The GUID of one feed in the group of the path.
+- **`host`:** The stored host of each feed. The node trims the value and ignores ASCII case.
+- **Paging:** `limit` defaults to 50, with a range of 1 to 200. `cursor` selects the next page.
+- **Host pages:** One `host` request examines a maximum of 500 feeds. A page can then have fewer rows than `limit`, or no row, while `has_more` is true. Read pages until `has_more` is false.
+- **Response:** The standard `data`, `pagination` and `meta` envelope. `data` is an array of problem rows.
+- **Errors:** An incorrect URL or cursor gives status 400. A URL or GUID that is not in the group gives status 404.
+
+The URL errors and the 404 bodies are those of `GET /v1/feeds/by-url`, with `superseded_by`.
+A host with no feed gives status 200 and an empty list.
+The stored URL and each observed URL of a feed that moved find the same feed.
+Each row gives its current `feed_url`. A host selects only the current stored host.
+
+| Field | Value |
+|---|---|
+| `kind` | The kind of the problem |
+| `feed_guid` | The GUID of the feed that has the problem |
+| `feed_url` | The stored URL of that feed, or null when it is not a web URL (ADR 0054 §4) |
+| `feed_title` | The title of that feed |
+| `seen_at` | The time of the problem, in seconds. Each kind gives its rule |
+| `waiting_link` | The object of §4, or null |
+| `warning` | The object of §5, or null |
+| `source_answer` | The object of §6, or null |
+
+| `kind` | Object | Meaning |
+|---|---|---|
+| `waiting_link` | `waiting_link` | A different feed wrote one side of a publisher link, and this feed did not write its side |
+| `non_web_url` | `warning` | A field of the feed holds a URL that is not a web URL. The node gives no such URL to a client |
+| `move_refused` | `warning` | The source asked for a move to a URL that the record left, and the node refused the move (ADR 0083) |
+| `live_item_dropped` | `warning` | The node did not keep a live item of the feed (ADR 0064 §4) |
+| `video_enclosure` | `warning` | A track has an enclosure with a video type |
+| `ingest_warning` | `warning` | A warning that has no kind of its own |
+| `source_gone` | `source_answer` | The source URL of the feed gave a gone answer, such as status 404. The feed retires if this continues (ADR 0067) |
+| `source_refused` | `source_answer` | The node refused the answer of the source URL. The body is not a feed (ADR 0121), or the feed does not pass an admission rule of the node (ADR 0110 §10). The feed retires if this continues |
+
+`kind` is an open set. A subsequent record can add a value and an object. A
+client ignores a row with a `kind` that it does not know.
+
+A row is a condition that the owner examines. It does not prove that the owner must change the feed.
+A waiting link is a claim of a different feed, and the owner can refuse it.
+The list is not complete. ADR 0129 §9 names the conditions that give no row.
+
+In the waiting link tables, G is the feed with the problem. O is the other feed.
+
+The object `waiting_link`:
+
+| Field | Value |
+|---|---|
+| `feed_guid` | The GUID of O |
+| `feed_url` | The stored URL of O, or null when it is not a web URL |
+| `feed_title` | The title of O |
+| `feed_medium` | The stored medium of O, or null |
+| `track_guid` | The GUID of the item of O that holds the link. Null for a link of the channel |
+| `direction` | The direction of the link in the view of O |
+| `rel` | The raw `rel` of the item of O, or null |
+
+`direction` tells what G writes to confirm the link:
+
+| `direction` | O wrote | G writes this to confirm |
+|---|---|---|
+| `music_to_publisher` | A publisher reference to G | A remote item that lists O |
+| `publisher_to_music` | A remote item that lists G | A publisher reference to O in `<podcast:publisher>` |
+| `publisher_to_playlist` | A remote item that lists G, and G is a `musicL` feed | A publisher reference to O in `<podcast:publisher>` |
+
+`direction` is an open set. A subsequent record can add a value, for example
+for a person link after podcast-namespace discussion #800. A client ignores a
+row with a value that it does not know.
+
+The client reads the hosted file of O before it shows a link. The node does not fetch a feed for this route.
+
+For a channel link, `seen_at` uses the newest `feed_remote_items_replaced` event of O.
+For a track link, it uses the newest `track_remote_items_replaced` event of that track.
+Without such an event, it uses the creation time of O.
+Items of one feed or track with the same direction give one row, from the lowest position.
+A link with two sides gives no row, also when the two sides have different role sets.
+
+The object `warning`:
+
+| Field | Value |
+|---|---|
+| `text` | The warning as the node stored it. It is English text for a log, not for a screen. A refused target that is not a web URL shows as `[not a web URL]` |
+| `field` | For `non_web_url`: the name of the field, for example `enclosure_url`. Null for other kinds |
+| `target_url` | For `move_refused`: the URL of the refused move, or null when it is not a web URL. Null for other kinds |
+| `live_item_guid` | For `live_item_dropped`: the GUID of the live item. Null for other kinds |
+| `reason` | For `live_item_dropped`: `unknown_status`, `duplicate_guid`, `no_relay_or_window`, `too_many_active` or `too_many_ended`. An open set. Null for other kinds |
+
+The newest content event of the feed supplies the warnings (ADR 0129 §5 items 2 and 3).
+A `track_upserted` event counts when it names the feed as the parent of its track.
+The event with the highest sequence number supplies `seen_at` and the stored warning texts.
+The records of a move and a GUID change give no problem row.
+
+A warning stays until a subsequent ingest changes the feed.
+A refused return to a URL that the record left writes no event, so it gives no row (ADR 0129 §5 item 5).
+The warning text is for a log. A client uses the kind and its fields for screen text.
+
+The object `source_answer`:
+
+| Field | Value |
+|---|---|
+| `source_url` | The URL that gave the answer, or null when it is not a web URL |
+| `status` | The last HTTP status. `0` for `source_refused` |
+| `last_seen_at` | The time of the last counted answer, in seconds |
+
+A counted `gone` answer gives `source_gone`. A counted `refused` answer gives `source_refused`.
+Its `seen_at` is the first counted answer time. A community node has no local source answer rows.
+
+Feeds follow `feed_guid` in ascending byte sequence.
+In a feed, the newest `seen_at` comes first, then `kind` and the row key in ascending byte sequence.
+The cursor identifies the last row, with its feed, time, kind and row key.
+
+---
+
 ### GET /v1/copies
 
 Gives each record with an open copy, or with a `copies_over_limit` counter
@@ -2991,7 +3110,8 @@ index (ADR 0071 section 5).
   "api_version": "v1",
   "node_pubkey": "hex-pubkey",
   "medium_groups": ["music", "podcast"],
-  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "recent_tracks", "podcast_plays"],
+  "feed_problem_kinds": ["waiting_link", "non_web_url", "move_refused", "live_item_dropped", "video_enclosure", "ingest_warning", "source_gone", "source_refused"],
+  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "recent_tracks", "feed_problems", "podcast_plays"],
   "entity_types": ["feed", "track", "publisher"],
   "include_params": {
     "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher", "podcast_plays"],
@@ -3066,6 +3186,8 @@ name gives `404` for the route.
 
 `track_batch` marks `POST /v1/track-batch` (ADR 0127 section 5).
 `recent_tracks` marks `GET /v1/recent-tracks` (ADR 0128 section 7).
+`feed_problems` marks `GET /v1/feed-problems` (ADR 0129 section 1).
+`feed_problem_kinds` gives the known problem kinds. A client ignores a kind that it does not know.
 
 The `podcast_plays` value means that the node serves this read. The music path includes this value only when the node holds `podcast` (ADR 0115 section 3).
 

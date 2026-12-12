@@ -25,9 +25,9 @@ impl Verifier for EnclosureTypeVerifier {
             if let Some(mime) = &track.enclosure_type
                 && mime.starts_with("video/")
             {
-                return VerifyResult::Warn(format!(
-                    "track '{}' has video enclosure type '{mime}'",
-                    track.track_guid
+                return VerifyResult::Warn(crate::problems::video_enclosure(
+                    &track.track_guid,
+                    mime,
                 ));
             }
         }

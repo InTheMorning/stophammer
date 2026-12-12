@@ -2145,6 +2145,7 @@ pub const ROUTE_CLASSES: &[(&str, &str, RouteClass)] = &[
     ),
     ("GET", "/v1/feeds/{guid}/route-history", RouteClass::Group),
     ("GET", "/v1/feeds/{guid}/copies", RouteClass::Group),
+    ("GET", "/v1/feed-problems", RouteClass::Group),
     ("GET", "/v1/copies", RouteClass::Group),
     ("GET", "/v1/guid-changes", RouteClass::Group),
     ("GET", "/v1/live-items", RouteClass::Group),
@@ -2621,12 +2622,6 @@ impl MoveDecision {
     }
 }
 
-/// The text of the warning for a refused return or a waiting redirect (ADR
-/// 0083 section 7).
-fn refused_move_warning(target_url: &str) -> String {
-    format!("move to {target_url} refused: the record left that URL (ADR 0083)")
-}
-
 /// ADR 0052 sections 1 and 2, task 006, and ADR 0083 sections 2, 5 and 6: the
 /// one test for a source-triggered move.
 ///
@@ -2808,9 +2803,10 @@ fn redirect_move_write(
 ) -> Option<MoveTarget> {
     match decision {
         MoveDecision::Move(target) => {
-            warnings.push(format!(
-                "moved from {source_url} to {} (ADR 0052 {})",
-                target.new_feed_url, target.trigger
+            warnings.push(crate::problems::moved(
+                source_url,
+                &target.new_feed_url,
+                target.trigger,
             ));
             Some(target)
         }
@@ -2820,7 +2816,7 @@ fn redirect_move_write(
                 target_url = target_url.as_str(),
                 "ADR 0083 section 6: a redirect to a left URL waits for the cooldown"
             );
-            warnings.push(refused_move_warning(&target_url));
+            warnings.push(crate::problems::refused_move_warning(&target_url));
             None
         }
         MoveDecision::NoTrigger | MoveDecision::Refused { .. } => None,
@@ -3095,28 +3091,28 @@ fn non_web_url_warnings(
 
     let mut warnings = Vec::new();
     if bad_image_url {
-        warnings.push("non-web URL in image_url".to_string());
+        warnings.push(crate::problems::non_web_url("image_url"));
     }
     if bad_enclosure_url {
-        warnings.push("non-web URL in enclosure_url".to_string());
+        warnings.push(crate::problems::non_web_url("enclosure_url"));
     }
     if bad_url {
-        warnings.push("non-web URL in url".to_string());
+        warnings.push(crate::problems::non_web_url("url"));
     }
     if bad_remote_feed_url {
-        warnings.push("non-web URL in remote_feed_url".to_string());
+        warnings.push(crate::problems::non_web_url("remote_feed_url"));
     }
     if bad_href {
-        warnings.push("non-web URL in href".to_string());
+        warnings.push(crate::problems::non_web_url("href"));
     }
     if bad_img {
-        warnings.push("non-web URL in img".to_string());
+        warnings.push(crate::problems::non_web_url("img"));
     }
     if bad_content_link {
-        warnings.push("non-web URL in content_link".to_string());
+        warnings.push(crate::problems::non_web_url("content_link"));
     }
     if bad_live_value_uri {
-        warnings.push("non-web URL in live_value_uri".to_string());
+        warnings.push(crate::problems::non_web_url("live_value_uri"));
     }
     warnings
 }
@@ -3647,7 +3643,7 @@ async fn handle_ingest_feed(
                         &feed_data.feed_guid,
                         &req.canonical_url,
                         &state2.signer,
-                        &warnings,
+            &warnings,
                         "Update",
                     );
                 }
@@ -3737,14 +3733,11 @@ async fn handle_ingest_feed(
                         target_url = target_url.as_str(),
                         "ADR 0083 section 2: a return to a left URL was refused"
                     );
-                    refusal_warnings.push(refused_move_warning(target_url));
+                    refusal_warnings.push(crate::problems::refused_move_warning(target_url));
                 }
 
                 if let MoveDecision::Move(target) = decision {
-                    warnings.push(format!(
-                        "moved from {source_url} to {} (ADR 0052 {})",
-                        target.new_feed_url, target.trigger
-                    ));
+                    warnings.push(crate::problems::moved(&source_url, &target.new_feed_url, target.trigger));
                     move_return = target.return_values;
                     record_move = Some((source_url, target.new_feed_url, target.trigger));
                     // Falls through: the rest of the handler applies the
@@ -3868,7 +3861,7 @@ async fn handle_ingest_feed(
                         &held_guid,
                         &req.canonical_url,
                         &state2.signer,
-                        &warnings,
+            &warnings,
                         "GuidChange",
                     );
                 }
@@ -3891,10 +3884,7 @@ async fn handle_ingest_feed(
                     record_move =
                         Some((req.source_url.clone(), target.new_feed_url, target.trigger));
                 }
-                warnings.push(format!(
-                    "GUID changed from {held_guid} to {} (ADR 0106)",
-                    feed_data.feed_guid
-                ));
+                warnings.push(crate::problems::guid_changed(&held_guid, &feed_data.feed_guid));
                 guid_change_write = Some(db::GuidChangeWrite {
                     old_guid: held_guid,
                     new_guid: feed_data.feed_guid.clone(),

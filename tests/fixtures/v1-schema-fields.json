@@ -71,6 +71,7 @@
       "api_version",
       "capabilities",
       "entity_types",
+      "feed_problem_kinds",
       "include_params",
       "list_filters",
       "medium_groups",
@@ -864,6 +865,45 @@
       "data",
       "meta",
       "pagination"
+    ]
+  },
+  "FeedProblemResponse": {
+    "properties": [
+      "feed_guid",
+      "feed_title",
+      "feed_url",
+      "kind",
+      "seen_at",
+      "source_answer",
+      "waiting_link",
+      "warning"
+    ]
+  },
+  "WaitingLinkProblem": {
+    "properties": [
+      "direction",
+      "feed_guid",
+      "feed_medium",
+      "feed_title",
+      "feed_url",
+      "rel",
+      "track_guid"
+    ]
+  },
+  "WarningProblem": {
+    "properties": [
+      "field",
+      "live_item_guid",
+      "reason",
+      "target_url",
+      "text"
+    ]
+  },
+  "SourceAnswerProblem": {
+    "properties": [
+      "last_seen_at",
+      "source_url",
+      "status"
     ]
   }
 }
