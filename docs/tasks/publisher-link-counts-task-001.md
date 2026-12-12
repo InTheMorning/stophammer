@@ -29,17 +29,18 @@ The orchestrator session sent the two requests for the operator on
 2. Operator choice: each row with `two_way_link_count` also gives
    `one_way_link_count`. The source is open choice 6 of
    `docs/tasks/api-task-032.md` in musicindex-lib.
-3. Choice of the main session, open for the operator: the name is
-   `one_way_link_count`. The request asked for the name that ADR 0068
-   suggests. ADR 0068 suggests no name, so the name follows
+3. Operator choice (2026-12-12), on the proposal of the main session:
+   the name is `one_way_link_count`. The request asked for the name that
+   ADR 0068 suggests. ADR 0068 suggests no name, so the name follows
    `two_way_link_count`.
-4. Choice of the main session, open for the operator:
+4. Operator choice (2026-12-12), on the proposal of the main session:
    `distinct_release_artist_count` and `distinct_release_artists` do not
    change. They count each album that names the feed, also an album with a
    role conflict. ADR 0061 §2 keeps their meaning, and they count a statement
    of the album, not a link.
-5. Choice of the main session, open for the operator: no count of one-way
-   playlist links is added. The request named the album links only.
+5. Operator choice (2026-12-12), on the proposal of the main session:
+   no count of one-way playlist links is added. The request named the album
+   links only.
 
 ## Base components
 
