@@ -142,6 +142,9 @@ Each line gives the owner, the condition and the next action.
   work also removes the pages, and its cause is not known. To find it, record
   the cache of the database file with `fincore` before a first request. The
   title filter itself has no change, and the operator has not decided on one.
+- Wavlake gives some feeds a new URL. After the `refresh` of 2026-12-13, run
+  the query of [the Wavlake review](docs/reviews/wavlake-address-change-2026-12.md)
+  on the primary. It shows if 12 records moved to their new URL.
 - ADR 0076: the HitIt operator checks its two visual criteria.
 - ADR 0069 §1a follows podcast-namespace PR #793, which is open.
   [The guide](docs/publisher-links-guide.md) tells a feed author how to write
