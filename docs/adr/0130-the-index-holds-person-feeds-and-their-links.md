@@ -29,6 +29,8 @@ this record.
   items 13, 14, 18 and 20. §5 adds `include=credit_links` on the read of a
   work, and the `npub` and `website` filters of `type=person`. No code held
   the earlier text.
+- Revised: 2026-12-13. §4 item 5 selects one half B row when more than one
+  row matches a credit. No code held the earlier text.
 
 Musicindex ADR 0144 supersedes
 [ADR 0103](archive/0103-a-marked-publisher-feed-is-a-person.md). This record
@@ -125,6 +127,16 @@ The node computes it at each read, as for the `publisher` view.
    - `role_from_release`: both halves, with `no_role` or `conflict`.
    - `claim`: one half only.
    - `name`: a credit with no `feedGuid` and no `feedUrl`.
+5. More than one half B row can match one credit. An example is a person
+   feed that lists one release two times, with two roles. The row with the
+   best `role_agreement` sets the state, in this sequence: `agree`,
+   `no_role`, `conflict`. If two rows have the same agreement, the row with
+   `itemGuid` comes before the row with no `itemGuid`. `half_b_scope` gives
+   the scope of the selected row.
+
+   A person can have more than one role on a
+   release, so a second role is not a conflict with the credit. This is a
+   choice of this session, open for the operator (Open Point 5).
 
 The exact match of roles is situational. It stays until musicindex ADR 0144
 open question 2 has an answer. The row gives `role_agreement`, so a client can
@@ -221,6 +233,8 @@ These are choices of this session, open for the operator:
    The rows give each state.
 4. A person feed that no held feed names any more stays until the refusal
    rule of ADR 0110 §10.2 retires it.
+5. §4 item 5: the best agreement of the matching half B rows sets the state
+   of a credit.
 
 ## Acceptance
 

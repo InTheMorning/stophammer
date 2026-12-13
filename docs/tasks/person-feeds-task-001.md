@@ -44,7 +44,7 @@ session made these choices on 2026-12-12, within that decision:
 Musicindex ADR 0144 open item 7 is open for the operator. The rows give
 `role_agreement`, so either answer works later.
 
-The choices of the main session in ADR 0130 "Open Points" 1 to 4 are open for
+The choices of the main session in ADR 0130 "Open Points" 1 to 5 are open for
 the operator. They do not block this task.
 
 ## Phase 1: stophammer-parser
