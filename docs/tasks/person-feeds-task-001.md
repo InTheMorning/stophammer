@@ -34,6 +34,12 @@ session made these choices on 2026-12-12, within that decision:
 5. C3: the crawler follows a `feedUrl` of a credit from a work to the person
    feed. It does not follow a person feed to its works. ADR 0130 §6.
 6. The sequence of the commits is the parser, then the node, then the crawler.
+7. A person feed states its Nostr key as `podcast:txt purpose="npub"` with
+   the bech32 form `npub1...`, and its website as the channel `link`. The
+   index need not read `atom:link rel="me"`. Thus Phase 1 needs no other
+   change. Musicindex ADR 0144 R-PEOPLE-9 gets this rule.
+8. Studio converts a hex key to the `npub` form before the request. N9 adds
+   no bech32 decode.
 
 Musicindex ADR 0144 open item 7 is open for the operator. The rows give
 `role_agreement`, so either answer works later.
