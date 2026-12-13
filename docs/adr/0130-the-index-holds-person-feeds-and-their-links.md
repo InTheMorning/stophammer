@@ -25,6 +25,10 @@ this record.
     `two_way_link_count` and `one_way_link_count`.
   - ADR 0044 §4 for a `v1` addition.
 - Task: [person-feeds-task-001](../tasks/person-feeds-task-001.md).
+- Revised: 2026-12-12, on the request of the orchestrator for Studio ADR 0335
+  items 13, 14, 18 and 20. §5 adds `include=credit_links` on the read of a
+  work, and the `npub` and `website` filters of `type=person`. No code held
+  the earlier text.
 
 Musicindex ADR 0144 supersedes
 [ADR 0103](archive/0103-a-marked-publisher-feed-is-a-person.md). This record
@@ -142,12 +146,24 @@ link gives `role_from_release`.
   `include=credit_links`. Each row is one work with its two halves and the
   fields of item 4. A relation between entities (R-PEOPLE-6) is a row with
   `rel`.
+- `GET /v1/feeds/{guid}` of a work also takes `include=credit_links`. Each
+  row is one entity feed with a half for this work: a credit of the work
+  (half A), a listing in the entity feed (half B), or both. A row with half B
+  only has `link_state` `claim`. Thus a client finds each person feed that
+  lists a release, also with no credit in the release.
 - The read of a person feed gives its value block through the existing
   `include=payment_routes`.
 - `GET /v1/search` takes `type=person`. It finds a person feed by a word of
   its title. With `include=link_facts`, a person row gives
   `two_way_link_count` (both halves) and `one_way_link_count` (half B only),
   with the meaning of ADR 0126 item 14.
+- `GET /v1/search?type=person` also takes `npub` and `website`, with or
+  without `q`. `npub` matches a stored `nostr_npub` value of the person feed
+  (`podcast:txt purpose="npub"`) exactly. The node does not decode a hex key.
+  `website` matches a stored `website` link of the feed (the channel `link`
+  or `atom:link rel="alternate"`). The match ignores the scheme `http` or
+  `https` and one trailing `/`. Each person row gives `npubs` and
+  `websites`, the stored values.
 - `GET /v1/node/capabilities` names `person_feeds`.
 
 ### 6. The crawler

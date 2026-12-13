@@ -51,8 +51,10 @@ tests.
 2. P2: `IngestPerson` gets `feed_guid` and `feed_url`, from the attributes
    `feedGuid` and `feedUrl`, trimmed. An empty value gives `None`. Both fields
    have `serde(default)`, so an old event still reads.
-3. P3: `IngestRemoteFeedRef` gets `role` and `group`, from the attributes of
-   `podcast:remoteItem`, trimmed, with `serde(default)`.
+3. P3: `IngestRemoteFeedRef` gets `role` and `group_name`, from the
+   attributes `role` and `group` of `podcast:remoteItem`, trimmed, with
+   `serde(default)`. Done in `stophammer-parser` `46a86ba`, with the crawler
+   build fix `b92fcd3`.
 4. P4: `rel` stays raw. The parser does not filter the `rel` values.
 5. The parser version changes. The operator pushes the parser commit. The node
    pins that revision in Phase 2.
@@ -78,11 +80,18 @@ Files: `Cargo.toml`, `Cargo.lock`, `src/api.rs`, `src/db.rs`, `src/query.rs`,
 4. N5: the item people replace the channel people. The node already does
    this in `get_effective_source_contributor_claims_for_track`. No change.
 5. N6: the reads of ADR 0130 §5: the new fields of
-   `include=source_contributors`, `include=credit_links`, `type=person` in
-   search, and the capability `person_feeds`.
+   `include=source_contributors`, `include=credit_links` on the read of an
+   entity feed and of a work, `type=person` in search, and the capability
+   `person_feeds`.
 6. N7: on a person row with `include=link_facts`, `two_way_link_count` and
    `one_way_link_count`.
 7. N8: `AGENTS.md` names the parser revision that a community node needs.
+8. N9: `GET /v1/search?type=person` takes `npub` and `website` (ADR 0130
+   §5). The search reads `source_entity_ids` (scheme `nostr_npub`, with its
+   index on scheme and value) and `source_entity_links` (type `website`). The
+   migration of N2 adds an index on `source_entity_links(link_type, url)`.
+   Each person row gives `npubs` and `websites`. Orchestrator choice of
+   2026-12-12, for Studio ADR 0335 item 20.
 
 ## Phase 3: stophammer-crawler
 
@@ -137,12 +146,19 @@ Mechanical:
 7. A router test: the value block of a person feed is in
    `include=payment_routes` of its read. The routes of a work that credits
    the person do not change.
-8. A router test: `type=person` finds the person feed. With
+8. A router test: `include=credit_links` on the read of a release gives two
+   rows. One is a person feed with a credit and a listing (both halves). One
+   is a person feed that only lists the release (`claim`).
+9. A router test: `type=person&npub=npub1...` finds the person feed with
+   that `podcast:txt purpose="npub"`. `type=person&website=` finds it with
+   `http` in place of `https` and with a trailing `/`. A value with no match
+   gives no row. Each row gives `npubs` and `websites`.
+10. A router test: `type=person` finds the person feed. With
    `include=link_facts` it gives `two_way_link_count` and
    `one_way_link_count`. The capabilities name `person_feeds`.
-9. `tests/openapi_document_tests.rs` passes with the new fields in
+11. `tests/openapi_document_tests.rs` passes with the new fields in
    `docs/openapi.json` and `tests/fixtures/v1-schema-fields.json`.
-10. Crawler unit tests: the skip rule keeps a `person` URL, the follow step
+12. Crawler unit tests: the skip rule keeps a `person` URL, the follow step
     gives the `feedUrl` of a credit, and a person feed gives no follow URL.
 
 Visual: none.
