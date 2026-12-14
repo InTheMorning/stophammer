@@ -468,6 +468,8 @@ async fn capabilities_match_handler_acceptance_and_openapi() {
     let st = setup().await;
     let caps = get(&st, "/v1/node/capabilities").await;
     let values = [
+        ("npub", "npub1example"),
+        ("website", "https%3A%2F%2Fperson.example"),
         ("artist", "Artist"),
         ("title", "Release"),
         ("release", "Release"),

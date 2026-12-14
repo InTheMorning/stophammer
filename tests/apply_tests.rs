@@ -698,6 +698,8 @@ fn apply_feed_remote_items_replaced() {
     let payload_inner = FeedRemoteItemsReplacedPayload {
         feed_guid: "feed-remote-1".into(),
         remote_items: vec![FeedRemoteItemRaw {
+            role: None,
+            group_name: None,
             id: None,
             feed_guid: "feed-remote-1".into(),
             position: 0,
@@ -850,6 +852,8 @@ fn apply_source_contributor_claims_replaced() {
     let payload_inner = SourceContributorClaimsReplacedPayload {
         feed_guid: "feed-contrib-1".into(),
         claims: vec![SourceContributorClaim {
+            target_feed_guid: None,
+            target_feed_url: None,
             id: None,
             feed_guid: "feed-contrib-1".into(),
             entity_type: "feed".into(),

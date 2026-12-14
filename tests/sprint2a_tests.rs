@@ -238,6 +238,8 @@ fn content_hash_passes_for_publisher_feed_when_cached_hash_matches() {
             owner_name: None,
             pub_date: None,
             remote_items: vec![IngestRemoteFeedRef {
+                role: None,
+                group_name: None,
                 position: 0,
                 medium: Some("music".to_string()),
                 remote_feed_guid: "music-feed-guid".to_string(),

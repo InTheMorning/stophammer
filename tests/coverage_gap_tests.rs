@@ -1454,6 +1454,8 @@ fn medium_music_verifier_refuses_publisher_feed() {
             owner_name: None,
             pub_date: None,
             remote_items: vec![stophammer::ingest::IngestRemoteFeedRef {
+                role: None,
+                group_name: None,
                 position: 0,
                 medium: Some("music".into()),
                 remote_feed_guid: "child-guid-1".into(),
@@ -1514,6 +1516,8 @@ fn medium_music_verifier_refuses_publisher_without_children() {
             owner_name: None,
             pub_date: None,
             remote_items: vec![stophammer::ingest::IngestRemoteFeedRef {
+                role: None,
+                group_name: None,
                 position: 0,
                 medium: Some("podcast".into()),
                 remote_feed_guid: "podcast-guid".into(),

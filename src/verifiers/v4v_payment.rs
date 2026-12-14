@@ -49,7 +49,7 @@ impl Verifier for V4VPaymentVerifier {
             return VerifyResult::Pass; // fetch failed — handled elsewhere
         };
 
-        // Publisher and musicL feeds are source-layer containers by design.
+        // Person and musicL feeds can have no payment routes (ADR 0130 section 2).
         if medium::payment_exempt(feed_data.raw_medium.as_deref()) {
             return VerifyResult::Pass;
         }

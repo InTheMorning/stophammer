@@ -926,6 +926,8 @@ fn build_source_contributor_claims(
                 href: person.href.clone(),
                 img: person.img.clone(),
                 npub: person.npub.clone(),
+                target_feed_guid: person.feed_guid.clone(),
+                target_feed_url: person.feed_url.clone(),
                 source: "podcast_person".to_string(),
                 extraction_path: format!("{entity_type}.podcast:person"),
                 observed_at: now,
@@ -934,7 +936,7 @@ fn build_source_contributor_claims(
         .collect()
 }
 
-fn normalize_role(role: Option<&str>) -> Option<String> {
+pub(crate) fn normalize_role(role: Option<&str>) -> Option<String> {
     let role = role?.trim();
     if role.is_empty() {
         return None;
@@ -1305,6 +1307,8 @@ mod tests {
     fn source_contributor_claims_normalize_duplicate_input_positions() {
         let persons = vec![
             IngestPerson {
+                feed_guid: None,
+                feed_url: None,
                 position: 0,
                 name: "Alice".into(),
                 role: Some("Vocals".into()),
@@ -1314,6 +1318,8 @@ mod tests {
                 npub: Some("npub1alice".into()),
             },
             IngestPerson {
+                feed_guid: None,
+                feed_url: None,
                 position: 0,
                 name: "Bob".into(),
                 role: Some("Guitar".into()),
@@ -3304,7 +3310,7 @@ async fn handle_ingest_feed(
                                 )));
                         }
                     }
-                    stophammer_parser::medium_group::MediumClass::Publisher => {}
+                    stophammer_parser::medium_group::MediumClass::Publisher | stophammer_parser::medium_group::MediumClass::Person => {}
                 }
             }
 
@@ -3337,6 +3343,15 @@ async fn handle_ingest_feed(
                         ),
                         www_authenticate: None,
                     });
+                }
+            }
+
+            if let Some(feed_data) = req.feed_data.as_ref().filter(|data| medium::is_person(data.raw_medium.as_deref())) {
+                if !db::person_feed_is_named(&reader, &feed_data.feed_guid, &req.source_url, &state2.groups.held_groups())? {
+                    break 'read_phase ReadPhaseOutcome::CountedRefusal(refused_medium_group("[person] person_not_named"));
+                }
+                if body_len > PUBLISHER_MAX_BODY_BYTES {
+                    return Err(ApiError { status: StatusCode::PAYLOAD_TOO_LARGE, message: format!("[person] ingest body exceeds {PUBLISHER_MAX_BODY_BYTES} bytes"), www_authenticate: None });
                 }
             }
 
@@ -3421,7 +3436,7 @@ async fn handle_ingest_feed(
                         .groups
                         .chain(group, &state2.chain)
                         .unwrap_or_else(|| Arc::clone(&state2.chain)),
-                    Some(stophammer_parser::medium_group::MediumClass::Publisher) => {
+                    Some(stophammer_parser::medium_group::MediumClass::Publisher | stophammer_parser::medium_group::MediumClass::Person) => {
                         state2.groups.publisher_chain()
                     }
                     _ => Arc::clone(&state2.chain),
@@ -3895,7 +3910,7 @@ async fn handle_ingest_feed(
         }
 
         let is_musicl = medium::is_musicl(feed_data.raw_medium.as_deref());
-        let is_container = is_musicl || medium::is_publisher(feed_data.raw_medium.as_deref());
+        let is_container = is_musicl || medium::is_publisher(feed_data.raw_medium.as_deref()) || medium::is_person(feed_data.raw_medium.as_deref());
         let tracks: &[ingest::IngestTrackData] = if is_container { &[] } else { &feed_data.tracks };
         let raw_live_items: &[ingest::IngestLiveItemData] = if is_container {
             &[]
@@ -3956,6 +3971,8 @@ async fn handle_ingest_feed(
                 },
                 remote_item_guid: item.item_guid.clone(),
                 remote_item_title: item.item_title.clone(),
+                role: item.role.clone(),
+                group_name: item.group_name.clone(),
             })
             .collect();
         let feed_podroll: Vec<model::FeedPodrollItem> = feed_data

@@ -323,6 +323,7 @@ const MIGRATIONS: &[&str] = &[
     // Migration 80 makes `entity_quality` a WITHOUT ROWID table.
     include_str!("../migrations/0080_entity_quality_without_rowid.sql"),
     include_str!("../migrations/0081_problem_read_indexes.sql"),
+    include_str!("../migrations/0082_person_feeds.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -1211,12 +1212,19 @@ fn ensure_track_title_sort_filled(conn: &mut Connection) -> Result<(), DbError> 
 /// expression follows the order of [`resolve_listed_feed`]: the GUID, the
 /// observed URL, then the stored URL. It gives null when no held feed fits.
 fn listed_feed_guid(alias: &str) -> String {
+    listed_feed_guid_columns(
+        &format!("{alias}.remote_feed_guid"),
+        &format!("{alias}.remote_feed_url"),
+    )
+}
+
+fn listed_feed_guid_columns(guid: &str, url: &str) -> String {
     format!(
         "COALESCE(\
-         (SELECT t.feed_guid FROM feeds t WHERE t.feed_guid = {alias}.remote_feed_guid), \
+         (SELECT t.feed_guid FROM feeds t WHERE t.feed_guid = {guid}), \
          (SELECT t.feed_guid FROM feed_url_observations o JOIN feeds t ON t.feed_guid = o.feed_guid \
-            WHERE o.url = {alias}.remote_feed_url), \
-         (SELECT t.feed_guid FROM feeds t WHERE t.feed_url = {alias}.remote_feed_url))"
+            WHERE o.url = {url}), \
+         (SELECT t.feed_guid FROM feeds t WHERE t.feed_url = {url}))"
     )
 }
 
@@ -1264,7 +1272,7 @@ pub fn listed_item_group(
 #[must_use]
 pub fn feed_group_condition(alias: &str, param: usize) -> String {
     format!(
-        "({alias}.medium_group = ?{param} OR ({alias}.medium_group IS NULL AND lower(COALESCE({alias}.raw_medium, '')) != 'publisher' AND ?{param} = 'music'))"
+        "({alias}.medium_group = ?{param} OR ({alias}.medium_group IS NULL AND lower(trim(COALESCE({alias}.raw_medium, ''))) NOT IN ('publisher', 'person') AND ?{param} = 'music'))"
     )
 }
 
@@ -1277,13 +1285,21 @@ pub fn publisher_group_condition(feed_guid: &str, param: usize) -> String {
     )
 }
 
+fn person_group_condition(feed_guid: &str, param: usize) -> String {
+    let work_group = feed_group_condition("w", param);
+    format!(
+        "EXISTS(SELECT 1 FROM source_contributor_claims c JOIN feeds w ON w.feed_guid = c.feed_guid WHERE (c.target_feed_guid = {feed_guid} OR c.target_feed_url = (SELECT p.feed_url FROM feeds p WHERE p.feed_guid = {feed_guid}) OR EXISTS(SELECT 1 FROM feed_url_observations o WHERE o.feed_guid = {feed_guid} AND o.url = c.target_feed_url)) AND ({work_group} OR (lower(trim(w.raw_medium)) = 'publisher' AND c.entity_type = 'feed' AND ?{param} = 'music')))"
+    )
+}
+
 /// The SQL condition that a feed row belongs to a group's path (ADR 0110 §7.6).
 #[must_use]
 pub fn feed_path_condition(alias: &str, param: usize) -> String {
     format!(
-        "({} OR (lower({alias}.raw_medium) = 'publisher' AND {}))",
+        "({} OR (lower(trim({alias}.raw_medium)) = 'publisher' AND {}) OR (lower(trim({alias}.raw_medium)) = 'person' AND {}))",
         feed_group_condition(alias, param),
-        publisher_group_condition(&format!("{alias}.feed_guid"), param)
+        publisher_group_condition(&format!("{alias}.feed_guid"), param),
+        person_group_condition(&format!("{alias}.feed_guid"), param)
     )
 }
 
@@ -1450,6 +1466,11 @@ pub const GUID_CHANGE_COLUMNS: &[(&str, &str)] = &[
 /// GUID columns that stay unchanged, with each reason (ADR 0106 §2).
 pub const GUID_CHANGE_STAYS: &[(&str, &str, &str)] = &[
     (
+        "source_contributor_claims",
+        "target_feed_guid",
+        "the raw credit target (ADR 0130 section 3)",
+    ),
+    (
         "feed_remote_items_raw",
         "remote_feed_guid",
         "a different feed",
@@ -1493,6 +1514,7 @@ pub(crate) fn change_feed_guid_sql(
 
     crate::search::delete_from_search_index(conn, "feed", old_guid)?;
     crate::search::delete_from_search_index(conn, "publisher", old_guid)?;
+    crate::search::delete_from_search_index(conn, "person", old_guid)?;
     crate::search::delete_from_search_index(conn, "playlist", old_guid)?;
     for track_guid in &track_guids {
         crate::search::delete_from_search_index(
@@ -1950,6 +1972,10 @@ pub fn sync_source_read_models_for_feed(conn: &Connection, feed_guid: &str) -> R
     for (entity_type, keep) in [
         ("feed", is_main_medium),
         ("publisher", is_publisher_feed),
+        (
+            "person",
+            crate::medium::is_person(feed.raw_medium.as_deref()),
+        ),
         ("playlist", is_playlist_feed),
     ] {
         if keep {
@@ -2151,6 +2177,51 @@ pub fn replace_value_time_splits_for_feed_track(
     Ok(())
 }
 
+/// Tests if a held work or publisher names a person feed.
+///
+/// # Errors
+/// Returns an error if the query fails.
+pub fn person_feed_is_named(
+    conn: &Connection,
+    guid: &str,
+    url: &str,
+    groups: &[stophammer_parser::medium_group::MediumGroup],
+) -> Result<bool, DbError> {
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM source_contributor_claims c JOIN feeds f ON f.feed_guid = c.feed_guid WHERE (c.target_feed_guid = ?1 OR c.target_feed_url = ?2) AND ({} OR (lower(trim(f.raw_medium)) = 'publisher' AND c.entity_type = 'feed')))",
+        feed_group_condition("f", 3)
+    );
+    for group in groups {
+        if conn.query_row(&sql, params![guid, url, group.name()], |row| {
+            row.get::<_, bool>(0)
+        })? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Gets the work and entity feeds that can have credit links with this feed.
+///
+/// # Errors
+/// Returns an error if the query fails.
+pub fn credit_link_neighbors(conn: &Connection, guid: &str) -> Result<Vec<String>, DbError> {
+    let credit_target = listed_feed_guid_columns("c.target_feed_guid", "c.target_feed_url");
+    let remote_target = listed_feed_guid("r");
+    let sql = format!(
+        "SELECT ?1 UNION SELECT c.feed_guid FROM source_contributor_claims c WHERE {credit_target} = ?1 UNION SELECT {remote_target} FROM feed_remote_items_raw r JOIN feeds f ON f.feed_guid = r.feed_guid WHERE r.feed_guid = ?1 AND lower(trim(f.raw_medium)) IN ('person', 'publisher') UNION SELECT r.feed_guid FROM feed_remote_items_raw r JOIN feeds f ON f.feed_guid = r.feed_guid WHERE {remote_target} = ?1 AND lower(trim(f.raw_medium)) IN ('person', 'publisher')"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([guid], |row| row.get::<_, Option<String>>(0))?;
+    let mut result = Vec::new();
+    for row in rows {
+        if let Some(guid) = row? {
+            result.push(guid);
+        }
+    }
+    Ok(result)
+}
+
 // ── feed_remote_items_raw ───────────────────────────────────────────────────
 
 /// Returns the raw feed-level `podcast:remoteItem` refs for a feed ordered by position.
@@ -2160,7 +2231,7 @@ pub fn get_feed_remote_items_for_feed(
 ) -> Result<Vec<FeedRemoteItemRaw>, DbError> {
     let mut stmt = conn.prepare_cached(
         "SELECT id, feed_guid, position, medium, remote_feed_guid, remote_feed_url, rel, source, \
-         remote_item_guid, remote_item_title \
+         remote_item_guid, remote_item_title, role, group_name \
          FROM feed_remote_items_raw WHERE feed_guid = ?1 ORDER BY position",
     )?;
 
@@ -2176,6 +2247,8 @@ pub fn get_feed_remote_items_for_feed(
             source: row.get(7)?,
             remote_item_guid: row.get(8)?,
             remote_item_title: row.get(9)?,
+            role: row.get(10)?,
+            group_name: row.get(11)?,
         })
     })?;
 
@@ -2330,8 +2403,8 @@ pub fn replace_feed_remote_items_raw(
         conn.execute(
             "INSERT INTO feed_remote_items_raw \
              (feed_guid, position, medium, remote_feed_guid, remote_feed_url, rel, source, \
-             remote_item_guid, remote_item_title) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             remote_item_guid, remote_item_title, role, group_name) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 &item.feed_guid,
                 item.position,
@@ -2342,6 +2415,8 @@ pub fn replace_feed_remote_items_raw(
                 &item.source,
                 &item.remote_item_guid,
                 &item.remote_item_title,
+                &item.role,
+                &item.group_name,
             ],
         )?;
     }
@@ -2701,7 +2776,7 @@ pub fn get_source_contributor_claims_for_feed(
 ) -> Result<Vec<SourceContributorClaim>, DbError> {
     let mut stmt = conn.prepare(
         "SELECT id, feed_guid, entity_type, entity_id, position, name, role, role_norm, group_name, href, \
-         img, npub, source, extraction_path, observed_at \
+         img, npub, source, extraction_path, observed_at, target_feed_guid, target_feed_url \
          FROM source_contributor_claims WHERE feed_guid = ?1 \
          ORDER BY entity_type, entity_id, position, id",
     )?;
@@ -2723,6 +2798,8 @@ pub fn get_source_contributor_claims_for_feed(
             source: row.get(12)?,
             extraction_path: row.get(13)?,
             observed_at: row.get(14)?,
+            target_feed_guid: row.get(15)?,
+            target_feed_url: row.get(16)?,
         })
     })?;
 
@@ -2747,8 +2824,8 @@ pub fn replace_source_contributor_claims_for_feed(
         conn.execute(
             "INSERT INTO source_contributor_claims \
              (feed_guid, entity_type, entity_id, position, name, role, role_norm, group_name, href, img, npub, \
-              source, extraction_path, observed_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+              source, extraction_path, observed_at, target_feed_guid, target_feed_url) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 &claim.feed_guid,
                 &claim.entity_type,
@@ -2764,6 +2841,8 @@ pub fn replace_source_contributor_claims_for_feed(
                 &claim.source,
                 &claim.extraction_path,
                 claim.observed_at,
+                &claim.target_feed_guid,
+                &claim.target_feed_url,
             ],
         )?;
     }
@@ -3309,10 +3388,10 @@ pub(crate) fn delete_feed_sql(conn: &Connection, feed_guid: &str) -> Result<(), 
         .query_map(params![feed_guid], |row| row.get::<_, String>(0))?
         .collect::<Result<Vec<_>, _>>()?;
 
-    // ADR 0078 §3: delete the index rows of the feed, its publisher or
-    // playlist entry, and its tracks before the feed row.
+    // ADR 0078 section 3: delete each search row before the feed row.
     crate::search::delete_from_search_index(conn, "feed", feed_guid)?;
     crate::search::delete_from_search_index(conn, "publisher", feed_guid)?;
+    crate::search::delete_from_search_index(conn, "person", feed_guid)?;
     crate::search::delete_from_search_index(conn, "playlist", feed_guid)?;
     for track_guid in &track_guids {
         crate::search::delete_from_search_index(
@@ -4055,6 +4134,8 @@ fn feed_remote_items_changed(existing: &[FeedRemoteItemRaw], new: &[FeedRemoteIt
                 || a.source != b.source
                 || a.remote_item_guid != b.remote_item_guid
                 || a.remote_item_title != b.remote_item_title
+                || a.role != b.role
+                || a.group_name != b.group_name
         })
 }
 
@@ -4160,6 +4241,8 @@ fn source_contributor_claims_changed(
                 || a.group_name != b.group_name
                 || a.href != b.href
                 || a.img != b.img
+                || a.target_feed_guid != b.target_feed_guid
+                || a.target_feed_url != b.target_feed_url
                 || a.npub != b.npub
                 || a.source != b.source
                 || a.extraction_path != b.extraction_path
@@ -7698,8 +7781,8 @@ pub fn ingest_transaction(
         tx.execute(
             "INSERT INTO feed_remote_items_raw \
              (feed_guid, position, medium, remote_feed_guid, remote_feed_url, rel, source, \
-             remote_item_guid, remote_item_title) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             remote_item_guid, remote_item_title, role, group_name) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 &item.feed_guid,
                 item.position,
@@ -7710,6 +7793,8 @@ pub fn ingest_transaction(
                 &item.source,
                 &item.remote_item_guid,
                 &item.remote_item_title,
+                &item.role,
+                &item.group_name,
             ],
         )?;
     }
@@ -7737,8 +7822,8 @@ pub fn ingest_transaction(
         tx.execute(
             "INSERT INTO source_contributor_claims \
              (feed_guid, entity_type, entity_id, position, name, role, role_norm, group_name, href, img, npub, \
-              source, extraction_path, observed_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+              source, extraction_path, observed_at, target_feed_guid, target_feed_url) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 &claim.feed_guid,
                 &claim.entity_type,
@@ -7754,6 +7839,8 @@ pub fn ingest_transaction(
                 &claim.source,
                 &claim.extraction_path,
                 claim.observed_at,
+                &claim.target_feed_guid,
+                &claim.target_feed_url,
             ],
         )?;
     }
@@ -8759,7 +8846,7 @@ pub fn get_source_contributor_claims_for_entity(
 ) -> Result<Vec<SourceContributorClaim>, DbError> {
     let mut stmt = conn.prepare(
         "SELECT id, feed_guid, entity_type, entity_id, position, name, role, role_norm, \
-         group_name, href, img, npub, source, extraction_path, observed_at \
+         group_name, href, img, npub, source, extraction_path, observed_at, target_feed_guid, target_feed_url \
          FROM source_contributor_claims \
          WHERE entity_type = ?1 AND entity_id = ?2 \
          ORDER BY position, name, id",
@@ -8781,6 +8868,8 @@ pub fn get_source_contributor_claims_for_entity(
             source: row.get(12)?,
             extraction_path: row.get(13)?,
             observed_at: row.get(14)?,
+            target_feed_guid: row.get(15)?,
+            target_feed_url: row.get(16)?,
         })
     })?;
     let mut result = Vec::new();
@@ -8812,7 +8901,7 @@ pub fn get_source_contributor_claims_for_feed_entity(
 ) -> Result<Vec<SourceContributorClaim>, DbError> {
     let mut stmt = conn.prepare(
         "SELECT id, feed_guid, entity_type, entity_id, position, name, role, role_norm, \
-         group_name, href, img, npub, source, extraction_path, observed_at \
+         group_name, href, img, npub, source, extraction_path, observed_at, target_feed_guid, target_feed_url \
          FROM source_contributor_claims \
          WHERE feed_guid = ?1 AND entity_type = ?2 AND entity_id = ?3 \
          ORDER BY position, name, id",
@@ -8834,6 +8923,8 @@ pub fn get_source_contributor_claims_for_feed_entity(
             source: row.get(12)?,
             extraction_path: row.get(13)?,
             observed_at: row.get(14)?,
+            target_feed_guid: row.get(15)?,
+            target_feed_url: row.get(16)?,
         })
     })?;
     rows.collect::<Result<_, _>>().map_err(DbError::from)

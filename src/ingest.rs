@@ -193,6 +193,10 @@ pub struct IngestTrackData {
 
 #[derive(Debug, Deserialize)]
 pub struct IngestRemoteFeedRef {
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub group_name: Option<String>,
     pub position: i64,
     pub medium: Option<String>,
     pub remote_feed_guid: String,
@@ -281,6 +285,10 @@ pub struct IngestLiveItemData {
 
 #[derive(Debug, Deserialize)]
 pub struct IngestPerson {
+    #[serde(default)]
+    pub feed_guid: Option<String>,
+    #[serde(default)]
+    pub feed_url: Option<String>,
     pub position: i64,
     pub name: String,
     pub role: Option<String>,

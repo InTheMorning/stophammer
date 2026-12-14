@@ -439,6 +439,8 @@ fn feed_remote_items_replaced_event_with_rel_applies_identically_on_second_datab
     let payload_inner = FeedRemoteItemsReplacedPayload {
         feed_guid: "feed-rel-replicated".into(),
         remote_items: vec![FeedRemoteItemRaw {
+            role: None,
+            group_name: None,
             id: None,
             feed_guid: "feed-rel-replicated".into(),
             position: 0,

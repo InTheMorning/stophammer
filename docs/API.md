@@ -918,7 +918,7 @@ shown episodes only. ADR 0114 section 4 owns this rule.
 Returns a single feed by its `podcast:guid`.
 
 - **Authentication:** None
-- **Include options:** `tracks`, `payment_routes`, `value_blocks`, `source_links`, `source_ids`, `source_contributors`, `source_platforms`, `source_release_claims`, `remote_items`, `podroll`, `publisher`, `podcast_plays`
+- **Include options:** `tracks`, `payment_routes`, `value_blocks`, `source_links`, `source_ids`, `source_contributors`, `source_platforms`, `source_release_claims`, `remote_items`, `podroll`, `publisher`, `credit_links`, `podcast_plays`
 
 The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to each track row from `include=tracks,podcast_plays`. The node gives these fields only when the music path holds `podcast` (ADR 0115 section 3).
 
@@ -1334,6 +1334,64 @@ such as `podcast:txt purpose="npub"` with `scheme = "nostr_npub"`.
 `img`, and row-scoped `npub` attributes. These rows are not promoted into
 `artists` table profile fields. For the full storage boundary, see
 [artist-source-evidence.md](schema/artist-source-evidence.md).
+
+ADR 0130 adds person feeds and credit links. A person feed has medium
+`person`, no stored items and no medium group. A held work or a channel
+credit of a publisher must name it. If no held feed names it, ingest gives
+`[person] person_not_named`. Person feeds use the publisher body limit and
+verifier chain. A value block is optional.
+
+`persons` entries in an ingest accept `feed_guid` and `feed_url`.
+`remote_items` entries of a feed also accept `role` and `group_name`.
+
+Each `source_contributors` row also gives these fields:
+
+| Field | Value |
+|---|---|
+| `target_feed_guid`, `target_feed_url` | The credit target from the source |
+| `target_resolution` | `guid`, `feed_url` or `unresolved` |
+| `resolved_feed_guid`, `target_medium` | The resolved feed and its medium |
+| `role_agreement` | `agree`, `no_role` or `conflict` when the two halves match |
+| `half_b_scope` | `feed` for no `itemGuid`, or `item` for an item match |
+| `link_state` | `confirmed`, `role_from_release`, `claim` or `name` |
+
+A credit with no target gives `name` and null for each other new field.
+The resolver tries the GUID before the URL. A listing with no `itemGuid`
+matches the channel and each item. A listing with `itemGuid` matches only
+that item. Item credits replace channel credits when the item has credits.
+
+The node normalizes roles with the existing role normalization.
+Equal roles give `confirmed`. A missing listing role or a different role
+gives `role_from_release`. One half gives `claim`.
+
+When more than one listing matches, `agree` comes before `no_role`, then `conflict`.
+Equal agreements
+select an item listing before a feed listing. Equal scopes select the lowest
+source position.
+
+`include=credit_links` on a feed read gives the links of a work, person or
+publisher. Each row gives `work_feed_guid`, `entity_feed_guid`, `item_guid`,
+`half_a`, `half_b`, `rel` and the computed fields above.
+`half_a` is a contributor row. `half_b` is a remote item row with its
+raw `role` and `group_name`. A listing with no matching credit gives `claim`.
+A relation between entities gives its `rel` on the two feed reads.
+
+`include=payment_routes` gives the value block of the person feed.
+The routes of a credited work do not use that block.
+
+`GET /v1/search?type=person` finds person feeds by title.
+It also accepts `npub` and `website`, with or without `q`.
+`npub` matches a stored `nostr_npub` value. Each character must be equal.
+
+`website` matches a stored website link, ignoring `http` or `https` and one trailing `/`.
+
+Each person row gives `npubs` and `websites` with their stored values.
+The website array omits a value with a scheme other than `http` or `https`.
+The raw values stay in the database.
+
+With `include=link_facts`, it gives `two_way_link_count` for the two halves
+and `one_way_link_count` for a listing with no credit.
+Each count uses the listings of that person feed. The capabilities include `person_feeds`.
 
 For `musicL` container feeds, `raw_medium` is still stored and `remote_items`
 remain visible, but local tracks are intentionally not materialized into the
@@ -2875,13 +2933,15 @@ needs no call for each hit. ADR 0042 owns these fields.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `q` | string | none | Search words and phrases. A hit contains each word. The last word also matches as the start of a word, unless it is in double quotes. `q` has no operator or column filter. A request with no word in `q` needs one positive filter or one exclusion, and gives the rows newest first. Otherwise it gives 400 |
-| `type` | string | feed/track | Filter by entity type: `feed`, `track`, `publisher` |
+| `type` | string | feed/track | Filter by entity type: `feed`, `track`, `publisher` or `person` |
+| `npub` | string | none | The stored `nostr_npub` value with the same characters. Type `person` |
+| `website` | string | none | Stored website link. The node ignores `http` or `https` and one trailing `/`. Type `person` |
 | `limit` | i64 | 20 | Max results (capped at 100) |
 | `cursor` | string | none | Keyset pagination cursor. A cursor of a search with `q` gives 400 on a search with no `q`, and the reverse |
 | `include` | string | none | Comma-separated include list. Supports `link_facts` |
 | `sort` | string | `relevance` with a word in `q`, `date` with no word | `relevance`, `name` or `date`. See the section on `sort` and `reverse` |
 | `reverse` | boolean | `false` | `true` reverses `name` and `date`. `relevance` cannot reverse |
-| `medium` | list | `music` | Comma-separated `music` and `musicL`. It selects feed rows. With no `type`, track rows stay in the results. With `type=track` or `type=publisher`, it gives `400`. A playlist hit has `entity_type = "feed"` (ADR 0094) |
+| `medium` | list | `music` | Comma-separated `music` and `musicL`. It selects feed rows. With no `type`, track rows stay in the results. `type=track`, `type=publisher` and `type=person` give `400`. A playlist hit has `entity_type = "feed"` (ADR 0094) |
 | `artist` | text | none | Each word and phrase must be in the artist. Types `feed`, `track` and `publisher` |
 | `title` | text | none | Each word and phrase must be in the title. On a track, each word and phrase can be in the title of the track or in the title of its feed, but a phrase in double quotes must be in one title. Types `feed`, `track` and `publisher` |
 | `release` | text | none | Each word and phrase must be in the title of the feed. Types `feed` and `track`. No filter now reads only the title of the track |
@@ -3115,10 +3175,10 @@ index (ADR 0071 section 5).
   "node_pubkey": "hex-pubkey",
   "medium_groups": ["music", "podcast"],
   "feed_problem_kinds": ["waiting_link", "non_web_url", "move_refused", "live_item_dropped", "video_enclosure", "ingest_warning", "source_gone", "source_refused"],
-  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "recent_tracks", "feed_problems", "podcast_plays"],
-  "entity_types": ["feed", "track", "publisher"],
+  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "recent_tracks", "person_feeds", "feed_problems", "podcast_plays"],
+  "entity_types": ["feed", "track", "publisher", "person"],
   "include_params": {
-    "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher", "podcast_plays"],
+    "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher", "credit_links", "podcast_plays"],
     "track": ["payment_routes", "value_blocks", "value_time_splits", "local_value_time_splits", "source_links", "source_ids", "source_contributors", "source_release_claims", "source_enclosures", "source_transcripts", "remote_items", "publisher", "podcast_plays"],
     "track_list": ["podcast_plays"],
     "feed_list": ["link_facts", "named_feeds"],
@@ -3136,7 +3196,8 @@ index (ADR 0071 section 5).
   "search_filters": {
     "feed": ["artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "host", "not_host"],
     "track": ["artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "min_duration", "max_duration", "host", "not_host"],
-    "publisher": ["artist", "not_artist", "title", "not_title", "not_q", "host", "not_host", "role", "not_role"]
+    "publisher": ["artist", "not_artist", "title", "not_title", "not_q", "host", "not_host", "role", "not_role"],
+    "person": ["npub", "website"]
   }
 }
 ```

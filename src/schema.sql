@@ -214,6 +214,8 @@ CREATE TABLE IF NOT EXISTS feed_remote_items_raw (
     source           TEXT NOT NULL DEFAULT 'podcast_remote_item',
     remote_item_guid TEXT,
     remote_item_title TEXT,
+    role TEXT,
+    group_name TEXT,
     UNIQUE(feed_guid, position)
 ) STRICT;
 
@@ -282,6 +284,8 @@ CREATE TABLE IF NOT EXISTS source_contributor_claims (
     href            TEXT,
     img             TEXT,
     npub            TEXT,
+    target_feed_guid TEXT,
+    target_feed_url TEXT,
     source          TEXT NOT NULL,
     extraction_path TEXT NOT NULL,
     observed_at     INTEGER NOT NULL,
@@ -695,3 +699,7 @@ END;
 
 CREATE INDEX IF NOT EXISTS idx_track_remote_items_url ON track_remote_items_raw(remote_feed_url);
 CREATE INDEX IF NOT EXISTS idx_feeds_host_guid ON feeds(feed_host, feed_guid);
+
+CREATE INDEX IF NOT EXISTS idx_source_entity_links_type_url ON source_entity_links(link_type, url);
+CREATE INDEX IF NOT EXISTS idx_source_contributor_target_guid ON source_contributor_claims(target_feed_guid);
+CREATE INDEX IF NOT EXISTS idx_source_contributor_target_url ON source_contributor_claims(target_feed_url);

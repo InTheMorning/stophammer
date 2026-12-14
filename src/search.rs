@@ -437,6 +437,8 @@ pub struct SearchFilters {
 /// SQL. Each limit is included.
 #[derive(Clone, Debug, Default)]
 pub struct ValueFilters {
+    pub npub: Option<String>,
+    pub website: Option<String>,
     /// `kind`: the release kinds of the feed. The kinds are an OR.
     pub kinds: Option<Vec<String>>,
     /// `tracks`: the exact `episode_count` of the feed.
@@ -486,7 +488,9 @@ enum FilterRows {
 impl ValueFilters {
     /// Whether a positive value filter is set. ADR 0080 §4 and ADR 0124 §3.
     fn has_positive(&self) -> bool {
-        self.kinds.is_some()
+        self.npub.is_some()
+            || self.website.is_some()
+            || self.kinds.is_some()
             || self.tracks.is_some()
             || self.min_tracks.is_some()
             || self.max_tracks.is_some()
@@ -548,6 +552,16 @@ impl ValueFilters {
         where_parts: &mut Vec<String>,
         rows: FilterRows,
     ) {
+        if let Some(npub) = &self.npub {
+            values.push(Value::Text(npub.clone()));
+            where_parts.push(format!("EXISTS(SELECT 1 FROM source_entity_ids pi WHERE pi.entity_type = 'feed' AND pi.feed_guid = e.entity_id AND pi.scheme = 'nostr_npub' AND pi.value = ?{})", values.len()));
+        }
+        if let Some(website) = &self.website {
+            values.push(Value::Text(website.clone()));
+            let n = values.len();
+            where_parts.push(format!("EXISTS(SELECT 1 FROM source_entity_links pl WHERE pl.entity_type = 'feed' AND pl.feed_guid = e.entity_id AND pl.link_type = 'website' AND (pl.url = ?{n} OR pl.url = ?{n} || '/' OR pl.url = 'http://' || ?{n} OR pl.url = 'http://' || ?{n} || '/' OR pl.url = 'https://' || ?{n} OR pl.url = 'https://' || ?{n} || '/'))"));
+        }
+
         for (guids, operator) in [
             (self.role_feeds.as_deref(), "IN"),
             (
@@ -757,8 +771,9 @@ fn group_condition(group: MediumGroup, values: &mut Vec<Value>) -> String {
     values.push(Value::Text(group.name().to_owned()));
     let n = values.len();
     format!(
-        "(e.medium_group = ?{n} OR (e.medium_group IS NULL AND e.entity_type != 'publisher' AND ?{n} = 'music') OR (e.entity_type = 'publisher' AND {}))",
-        crate::db::publisher_group_condition("e.entity_id", n)
+        "(e.medium_group = ?{n} OR (e.medium_group IS NULL AND e.entity_type NOT IN ('publisher', 'person') AND ?{n} = 'music') OR (e.entity_type = 'publisher' AND {}) OR (e.entity_type = 'person' AND EXISTS(SELECT 1 FROM feeds pf WHERE pf.feed_guid = e.entity_id AND {})))",
+        crate::db::publisher_group_condition("e.entity_id", n),
+        crate::db::feed_path_condition("pf", n)
     )
 }
 
@@ -1142,7 +1157,7 @@ fn rank_search(
          FROM ({source}) m \
          CROSS JOIN search_entities e ON e.rowid = m.rowid \
          LEFT JOIN entity_quality q \
-           ON q.entity_type = CASE e.entity_type WHEN 'publisher' THEN 'feed' WHEN 'playlist' THEN 'feed' ELSE e.entity_type END \
+           ON q.entity_type = CASE e.entity_type WHEN 'person' THEN 'feed' WHEN 'publisher' THEN 'feed' WHEN 'playlist' THEN 'feed' ELSE e.entity_type END \
           AND q.entity_id = e.entity_id \
          {value_joins}\
          {where_clause}\
@@ -1304,7 +1319,7 @@ pub(crate) fn search_by_date_with_medium(
                 {date_expr} AS row_date, e.rowid \
          FROM search_entities e \
          LEFT JOIN entity_quality q \
-           ON q.entity_type = CASE e.entity_type WHEN 'publisher' THEN 'feed' WHEN 'playlist' THEN 'feed' ELSE e.entity_type END \
+           ON q.entity_type = CASE e.entity_type WHEN 'person' THEN 'feed' WHEN 'publisher' THEN 'feed' WHEN 'playlist' THEN 'feed' ELSE e.entity_type END \
           AND q.entity_id = e.entity_id \
          {value_joins}\
          WHERE {} \
@@ -1530,7 +1545,7 @@ pub(crate) fn search_sorted_with_medium(
                 {key_expr} AS row_key, e.rowid \
          FROM {source} \
          LEFT JOIN entity_quality q \
-           ON q.entity_type = CASE e.entity_type WHEN 'publisher' THEN 'feed' WHEN 'playlist' THEN 'feed' ELSE e.entity_type END \
+           ON q.entity_type = CASE e.entity_type WHEN 'person' THEN 'feed' WHEN 'publisher' THEN 'feed' WHEN 'playlist' THEN 'feed' ELSE e.entity_type END \
           AND q.entity_id = e.entity_id \
          {value_joins}\
          WHERE {} \

@@ -416,6 +416,10 @@ pub struct ValueTimeSplit {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FeedRemoteItemRaw {
+    #[serde(default)]
+    pub role: Option<String>,
+    #[serde(default)]
+    pub group_name: Option<String>,
     pub id: Option<i64>,
     pub feed_guid: String,
     pub position: i64,
@@ -506,6 +510,10 @@ pub struct LiveEvent {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceContributorClaim {
+    #[serde(default)]
+    pub target_feed_guid: Option<String>,
+    #[serde(default)]
+    pub target_feed_url: Option<String>,
     pub id: Option<i64>,
     pub feed_guid: String,
     pub entity_type: String,

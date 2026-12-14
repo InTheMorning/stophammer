@@ -176,6 +176,7 @@
   },
   "FeedRemoteItemResponse": {
     "properties": [
+      "group_name",
       "medium",
       "position",
       "rel",
@@ -192,6 +193,7 @@
       "remote_track_guid",
       "remote_track_image_url",
       "remote_track_title",
+      "role",
       "source"
     ]
   },
@@ -204,6 +206,7 @@
       "confirmed_release_artists",
       "copy_count",
       "created_at",
+      "credit_links",
       "description",
       "distinct_release_artist_count",
       "distinct_release_artists",
@@ -621,6 +624,7 @@
       "href",
       "medium",
       "newest_item_at",
+      "npubs",
       "one_way_link_count",
       "pub_date",
       "quality_score",
@@ -636,7 +640,8 @@
       "track_artist",
       "track_image_url",
       "two_way_link_count",
-      "two_way_playlist_link_count"
+      "two_way_playlist_link_count",
+      "websites"
     ]
   },
   "SourceContributorClaimResponse": {
@@ -645,15 +650,23 @@
       "entity_type",
       "extraction_path",
       "group_name",
+      "half_b_scope",
       "href",
       "img",
+      "link_state",
       "name",
       "npub",
       "observed_at",
       "position",
+      "resolved_feed_guid",
       "role",
+      "role_agreement",
       "role_norm",
-      "source"
+      "source",
+      "target_feed_guid",
+      "target_feed_url",
+      "target_medium",
+      "target_resolution"
     ]
   },
   "SourceEntityIdResponse": {
@@ -907,6 +920,22 @@
       "last_seen_at",
       "source_url",
       "status"
+    ]
+  },
+  "CreditLinkResponse": {
+    "properties": [
+      "entity_feed_guid",
+      "half_a",
+      "half_b",
+      "half_b_scope",
+      "item_guid",
+      "link_state",
+      "rel",
+      "resolved_feed_guid",
+      "role_agreement",
+      "target_medium",
+      "target_resolution",
+      "work_feed_guid"
     ]
   }
 }

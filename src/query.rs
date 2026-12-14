@@ -449,6 +449,7 @@ fn like_contains_pattern(value: &str) -> String {
 
 /// The include names `GET /v1/feeds/{guid}` accepts.
 pub const FEED_INCLUDES: &[&str] = &[
+    "credit_links",
     "tracks",
     "payment_routes",
     "value_blocks",
@@ -498,6 +499,14 @@ impl SearchFilterSpec {
 
 /// ADR 0126 item 53: the search, lists, capabilities and `OpenAPI` read this filter table.
 pub const SEARCH_FILTERS: &[SearchFilterSpec] = &[
+    SearchFilterSpec {
+        name: "npub",
+        types: &["person"],
+    },
+    SearchFilterSpec {
+        name: "website",
+        types: &["person"],
+    },
     SearchFilterSpec {
         name: "artist",
         types: &["feed", "track", "publisher"],
@@ -683,6 +692,8 @@ pub const TRACK_LIST_INCLUDES: &[&str] = &["podcast_plays"];
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct FeedResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    credit_links: Option<Vec<CreditLinkResponse>>,
     feed_guid: String,
     feed_url: String,
     title: String,
@@ -1376,6 +1387,12 @@ struct PublisherDetailResponse {
 
 #[derive(Debug, Serialize, ToSchema)]
 struct SearchResponseItem {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    /// The stored `nostr_npub` values of a person feed.
+    npubs: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    /// The stored website links of a person feed.
+    websites: Option<Vec<String>>,
     entity_type: String,
     entity_id: String,
     rank: f64,
@@ -1403,7 +1420,7 @@ struct SearchResponseItem {
     release_artist_source: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     episode_count: Option<i64>,
-    /// The stored `raw_medium` of a `feed` or `publisher` row. ADR 0094 §2.
+    /// The stored `raw_medium` of a `feed`, `person` or `publisher` row. ADR 0094 §2.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>)]
     #[expect(
@@ -1411,7 +1428,7 @@ struct SearchResponseItem {
         reason = "the outer None removes this field, and the inner None gives null (ADR 0094 §2)"
     )]
     medium: Option<Option<String>>,
-    /// The `release_kind` of a `feed` or `publisher` row. ADR 0094 §3.
+    /// The `release_kind` of a `feed`, `person` or `publisher` row. ADR 0094 §3.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>)]
     #[expect(
@@ -1419,7 +1436,7 @@ struct SearchResponseItem {
         reason = "the outer None removes this field, and the inner None gives null (ADR 0094 §3)"
     )]
     release_kind: Option<Option<String>>,
-    /// The `newest_item_at` of a `feed` or `publisher` row. ADR 0094 §3.
+    /// The `newest_item_at` of a `feed`, `person` or `publisher` row. ADR 0094 §3.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<i64>)]
     #[expect(
@@ -1431,16 +1448,12 @@ struct SearchResponseItem {
     track_artist: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     duration_secs: Option<i64>,
-    /// The count of confirmed album links of a `publisher` row. The field
-    /// is only on a `publisher` row, with `include=link_facts`. The node
-    /// calculates it with [`link_facts`] over [`load_publisher`], as a list
-    /// row does. ADR 0076 §3.
+    /// Links with two halves on a person row, or confirmed album links on a publisher row.
+    /// Present only with `include=link_facts` (ADR 0130 section 5).
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_link_count: Option<i64>,
-    /// The count of the one-way album links of a publisher feed: the
-    /// `publisher_to_music` rows of the `publisher` view with
-    /// `two_way_validated` false. The field is only on the row with
-    /// `two_way_link_count`. ADR 0126 item 14.
+    /// Listings with no credit on a person row, or one-way album links on a publisher row.
+    /// Present only with `include=link_facts` (ADR 0130 section 5).
     #[serde(skip_serializing_if = "Option::is_none")]
     one_way_link_count: Option<i64>,
     /// Confirmed playlist links. ADR 0102 §3.
@@ -1781,6 +1794,15 @@ struct PeerResponse {
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct SourceContributorClaimResponse {
+    target_feed_guid: Option<String>,
+    target_feed_url: Option<String>,
+    target_resolution: Option<String>,
+    resolved_feed_guid: Option<String>,
+    target_medium: Option<String>,
+    role_agreement: Option<String>,
+    half_b_scope: Option<String>,
+    link_state: String,
+
     entity_type: String,
     entity_id: String,
     position: i64,
@@ -1895,6 +1917,8 @@ struct SourceItemEnclosureResponse {
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct FeedRemoteItemResponse {
+    role: Option<String>,
+    group_name: Option<String>,
     position: i64,
     medium: Option<String>,
     remote_feed_guid: String,
@@ -2922,6 +2946,7 @@ fn build_feed_response(
     };
 
     let mut resp = FeedResponse {
+        credit_links: None,
         feed_guid: row.feed_guid,
         feed_url: row.feed_url,
         title: row.title,
@@ -3089,12 +3114,15 @@ fn build_feed_response(
                         .collect(),
                 );
             }
+            "credit_links" => {
+                resp.credit_links = Some(load_credit_links(conn, group, &feed_guid)?);
+            }
             "source_contributors" => {
                 resp.source_contributors = Some(
                     db::get_source_contributor_claims_for_entity(conn, "feed", &feed_guid)?
                         .into_iter()
-                        .map(contributor_claim_response)
-                        .collect(),
+                        .map(|claim| contributor_claim_response(conn, claim, None))
+                        .collect::<Result<_, _>>()?,
                 );
             }
             "source_platforms" => {
@@ -3316,8 +3344,12 @@ fn build_track_response(
                     &resp.feed_guid,
                     &track_guid,
                 )?;
-                resp.source_contributors =
-                    Some(claims.into_iter().map(contributor_claim_response).collect());
+                resp.source_contributors = Some(
+                    claims
+                        .into_iter()
+                        .map(|claim| contributor_claim_response(conn, claim, Some(&track_guid)))
+                        .collect::<Result<_, _>>()?,
+                );
             }
             "source_release_claims" => {
                 resp.source_release_claims = Some(
@@ -3378,9 +3410,20 @@ fn build_track_response(
 }
 
 fn contributor_claim_response(
+    conn: &rusqlite::Connection,
     claim: crate::model::SourceContributorClaim,
-) -> SourceContributorClaimResponse {
-    SourceContributorClaimResponse {
+    item_guid: Option<&str>,
+) -> Result<SourceContributorClaimResponse, api::ApiError> {
+    let facts = credit_facts(conn, &claim, item_guid)?;
+    Ok(SourceContributorClaimResponse {
+        target_feed_guid: claim.target_feed_guid,
+        target_feed_url: web_url_or_none(claim.target_feed_url.as_deref()),
+        target_resolution: facts.target_resolution,
+        resolved_feed_guid: facts.resolved_feed_guid,
+        target_medium: facts.target_medium,
+        role_agreement: facts.role_agreement,
+        half_b_scope: facts.half_b_scope,
+        link_state: facts.link_state,
         entity_type: claim.entity_type,
         entity_id: claim.entity_id,
         position: claim.position,
@@ -3396,7 +3439,7 @@ fn contributor_claim_response(
         source: claim.source,
         extraction_path: claim.extraction_path,
         observed_at: claim.observed_at,
-    }
+    })
 }
 
 fn entity_id_response(claim: crate::model::SourceEntityIdClaim) -> SourceEntityIdResponse {
@@ -3665,6 +3708,8 @@ fn feed_remote_item_response(
     };
 
     Ok(FeedRemoteItemResponse {
+        role: item.role,
+        group_name: item.group_name,
         position: item.position,
         medium: item.medium,
         remote_feed_guid: item.remote_feed_guid,
@@ -6428,6 +6473,7 @@ fn feed_list_row_to_response(
     let (confirmed_publisher, unconfirmed_publisher) =
         playlist_publishers_for_feed(conn, group, &r.feed_guid, r.raw_medium.as_deref())?;
     Ok(FeedResponse {
+        credit_links: None,
         feed_guid: r.feed_guid,
         feed_url: r.feed_url,
         title: r.title,
@@ -8223,6 +8269,26 @@ fn parse_filter_fields(
                 format!("a request has at most {SEARCH_EXCLUSION_MAX} exclusions"),
             ));
         }
+        if matches!(name.as_str(), "npub" | "website") {
+            if value.is_empty() {
+                return Err(filter_error(
+                    "invalid_filter",
+                    name,
+                    format!("{name} has no value"),
+                ));
+            }
+            if name == "npub" {
+                filters.values.npub = Some(value.clone());
+            } else {
+                let address = value
+                    .strip_prefix("https://")
+                    .or_else(|| value.strip_prefix("http://"))
+                    .unwrap_or(value);
+                filters.values.website =
+                    Some(address.strip_suffix('/').unwrap_or(address).to_owned());
+            }
+            continue;
+        }
         if matches!(name.as_str(), "role" | "not_role") {
             let tokens = rel_tokens(value);
             if tokens.len() != 1 {
@@ -8295,6 +8361,7 @@ fn list_filter_types(medium: &str) -> &'static [&'static str] {
     use stophammer_parser::medium_group::{MediumClass, classify};
     match classify(Some(medium)) {
         MediumClass::Publisher => &["publisher"],
+        MediumClass::Person => &["person"],
         MediumClass::Group(_) => &["feed"],
         MediumClass::NoGroup | MediumClass::Absent => &[],
     }
@@ -8512,7 +8579,7 @@ fn parse_search_request(raw: &str, group: MediumGroup) -> Result<SearchRequest, 
         }
     }
 
-    if medium_raw.is_some() && matches!(kind.as_deref(), Some("track" | "publisher")) {
+    if medium_raw.is_some() && matches!(kind.as_deref(), Some("track" | "publisher" | "person")) {
         return Err(filter_error(
             "unsupported_filter",
             "medium",
@@ -8531,6 +8598,7 @@ fn parse_search_request(raw: &str, group: MediumGroup) -> Result<SearchRequest, 
         Some("feed") => &["feed"],
         Some("track") => &["track"],
         Some("publisher") => &["publisher"],
+        Some("person") => &["person"],
         Some(_) => &[],
     };
     let types = (!types.is_empty()).then_some(types);
@@ -8751,7 +8819,7 @@ async fn handle_search(
             .map_err(|error| db::DbError::Other(error.message))?;
         if by_date {
             return match kind.as_deref() {
-                None | Some("feed" | "track" | "publisher") => {
+                None | Some("feed" | "track" | "publisher" | "person") => {
                     crate::search::search_by_date_with_medium(
                         &conn,
                         &filters,
@@ -8778,7 +8846,7 @@ async fn handle_search(
         // direction, with a word and with no word.
         if let SearchPlan::Keyed(sort) = plan {
             return match kind.as_deref() {
-                None | Some("feed" | "track" | "publisher") => {
+                None | Some("feed" | "track" | "publisher" | "person") => {
                     crate::search::search_sorted_with_medium(
                         &conn,
                         &q,
@@ -8796,7 +8864,7 @@ async fn handle_search(
             };
         }
         let found = match kind.as_deref() {
-            None | Some("feed" | "track" | "publisher") => {
+            None | Some("feed" | "track" | "publisher" | "person") => {
                 crate::search::search_filtered_with_medium(
                     &conn,
                     &q,
@@ -8935,8 +9003,10 @@ async fn handle_search(
                     } else {
                         summary = feed_search_summary(&conn, &entity_id)?;
                     }
-                    let include_feed_summary =
-                        matches!(r.entity_type.as_str(), "feed" | "publisher" | "playlist");
+                    let include_feed_summary = matches!(
+                        r.entity_type.as_str(),
+                        "feed" | "publisher" | "playlist" | "person"
+                    );
 
                     // ADR 0076 §3: a `publisher` row gives its link facts
                     // with the include, calculated as a list row does. A
@@ -8966,7 +9036,58 @@ async fn handle_search(
                         (None, None, None, None, None, None, None, None)
                     };
 
+                    let (npubs, websites) = if r.entity_type == "person" {
+                        (
+                            Some(
+                                db::get_source_entity_ids_for_entity(&conn, "feed", &entity_id)?
+                                    .into_iter()
+                                    .filter(|id| id.scheme == "nostr_npub")
+                                    .map(|id| id.value)
+                                    .collect(),
+                            ),
+                            Some(
+                                db::get_source_entity_links_for_entity(&conn, "feed", &entity_id)?
+                                    .into_iter()
+                                    .filter(|link| {
+                                        link.link_type == "website"
+                                            && web_link_for_read(&link.url).0.is_some()
+                                    })
+                                    .map(|link| link.url)
+                                    .collect(),
+                            ),
+                        )
+                    } else {
+                        (None, None)
+                    };
+                    let (two_way_link_count, one_way_link_count) =
+                        if include_link_facts && r.entity_type == "person" {
+                            let links = load_credit_links(&conn, group, &entity_id)?;
+                            let both = links
+                                .iter()
+                                .filter(|link| {
+                                    link.entity_feed_guid.as_deref() == Some(entity_id.as_str())
+                                        && link.half_a.is_some()
+                                        && link.half_b.is_some()
+                                })
+                                .count();
+                            let only_b = links
+                                .iter()
+                                .filter(|link| {
+                                    link.entity_feed_guid.as_deref() == Some(entity_id.as_str())
+                                        && link.half_a.is_none()
+                                        && link.half_b.is_some()
+                                })
+                                .count();
+                            (
+                                Some(i64::try_from(both).unwrap_or(i64::MAX)),
+                                Some(i64::try_from(only_b).unwrap_or(i64::MAX)),
+                            )
+                        } else {
+                            (two_way_link_count, one_way_link_count)
+                        };
                     Ok(SearchResponseItem {
+                        npubs,
+                        websites,
                         entity_type: if r.entity_type == "playlist" {
                             "feed".to_owned()
                         } else {
@@ -9321,7 +9442,7 @@ async fn handle_capabilities(
     include_params.insert("search", SEARCH_INCLUDES.to_vec());
     // ADR 0080 §7: the filter names of `GET /v1/search`, from `SEARCH_FILTERS`,
     // the table that the handler reads.
-    let search_filters = ["feed", "track", "publisher"]
+    let search_filters = ["feed", "track", "publisher", "person"]
         .into_iter()
         .map(|entity_type| {
             let names = SEARCH_FILTERS
@@ -9357,6 +9478,7 @@ async fn handle_capabilities(
         "track_batch",
         // ADR 0128 §7.
         "recent_tracks",
+        "person_feeds",
         "feed_problems",
     ];
     if podcast_plays_allowed(group, &state.groups) {
@@ -9371,7 +9493,7 @@ async fn handle_capabilities(
         capabilities,
         // ADR 0071 §5: `type=publisher` finds a publisher feed by a word of
         // its title.
-        entity_types: vec!["feed", "track", "publisher"],
+        entity_types: vec!["feed", "track", "publisher", "person"],
         include_params,
         search_filters,
         list_filters: list_filter_capabilities(),
@@ -10228,6 +10350,7 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<Pagination>(&mut schemas);
     register_schema::<ResponseMeta>(&mut schemas);
     register_schema::<FeedResponse>(&mut schemas);
+    register_schema::<CreditLinkResponse>(&mut schemas);
     register_schema::<FeedPodrollItemResponse>(&mut schemas);
     register_schema::<PlaylistPublisherRow>(&mut schemas);
     register_schema::<PlaylistPublisherResponse>(&mut schemas);
@@ -10453,4 +10576,290 @@ mod tests {
             "ADR 0070 §4: the agreed role set includes artist"
         );
     }
+}
+
+#[derive(Debug, Default)]
+struct CreditFacts {
+    target_resolution: Option<String>,
+    resolved_feed_guid: Option<String>,
+    target_medium: Option<String>,
+    role_agreement: Option<String>,
+    half_b_scope: Option<String>,
+    link_state: String,
+    half_b: Option<crate::model::FeedRemoteItemRaw>,
+}
+
+fn credit_facts(
+    conn: &rusqlite::Connection,
+    claim: &crate::model::SourceContributorClaim,
+    item_guid: Option<&str>,
+) -> Result<CreditFacts, api::ApiError> {
+    if claim.target_feed_guid.is_none() && claim.target_feed_url.is_none() {
+        return Ok(CreditFacts {
+            link_state: "name".into(),
+            ..CreditFacts::default()
+        });
+    }
+    let resolution = db::resolve_listed_feed(
+        conn,
+        claim.target_feed_guid.as_deref().unwrap_or_default(),
+        claim.target_feed_url.as_deref(),
+    )?;
+    let mut facts = CreditFacts {
+        target_resolution: Some(resolution.kind().into()),
+        resolved_feed_guid: resolution.feed_guid().map(str::to_owned),
+        link_state: "claim".into(),
+        ..CreditFacts::default()
+    };
+    let Some(target) = resolution.feed_guid() else {
+        return Ok(facts);
+    };
+    facts.target_medium = db::get_feed_by_guid(conn, target)?.and_then(|feed| feed.raw_medium);
+    if !medium::is_person(facts.target_medium.as_deref())
+        && !medium::is_publisher(facts.target_medium.as_deref())
+    {
+        return Ok(facts);
+    }
+    let mut best = None;
+    for row in db::get_feed_remote_items_for_feed(conn, target)? {
+        if row.remote_item_guid.is_some() && row.remote_item_guid.as_deref() != item_guid {
+            continue;
+        }
+        if db::resolve_listed_feed(conn, &row.remote_feed_guid, row.remote_feed_url.as_deref())?
+            .feed_guid()
+            != Some(claim.feed_guid.as_str())
+        {
+            continue;
+        }
+        let agreement = match api::normalize_role(row.role.as_deref()) {
+            None => (1, "no_role"),
+            Some(role)
+                if Some(role.as_str()) == api::normalize_role(claim.role.as_deref()).as_deref() =>
+            {
+                (0, "agree")
+            }
+            Some(_) => (2, "conflict"),
+        };
+        let key = (agreement.0, row.remote_item_guid.is_none(), row.position);
+        if best.is_none_or(|previous| key < previous) {
+            best = Some(key);
+            facts.role_agreement = Some(agreement.1.into());
+            facts.half_b_scope = Some(
+                if row.remote_item_guid.is_some() {
+                    "item"
+                } else {
+                    "feed"
+                }
+                .into(),
+            );
+            facts.link_state = if agreement.0 == 0 {
+                "confirmed"
+            } else {
+                "role_from_release"
+            }
+            .into();
+            facts.half_b = Some(row);
+        }
+    }
+    Ok(facts)
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+struct CreditLinkResponse {
+    work_feed_guid: String,
+    entity_feed_guid: Option<String>,
+    item_guid: Option<String>,
+    half_a: Option<SourceContributorClaimResponse>,
+    half_b: Option<FeedRemoteItemResponse>,
+    target_resolution: Option<String>,
+    resolved_feed_guid: Option<String>,
+    target_medium: Option<String>,
+    role_agreement: Option<String>,
+    half_b_scope: Option<String>,
+    link_state: String,
+    rel: Option<String>,
+}
+
+fn credit_contexts(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    work: &str,
+) -> Result<Vec<(crate::model::SourceContributorClaim, Option<String>)>, api::ApiError> {
+    let claims = db::get_source_contributor_claims_for_feed(conn, work)?;
+    let mut contexts = Vec::new();
+    for claim in &claims {
+        let item = (claim.entity_type != "feed").then(|| claim.entity_id.clone());
+        if let Some(item) = item.as_deref()
+            && get_track_row_for_feed(conn, group, work, item)?.is_none()
+        {
+            continue;
+        }
+        contexts.push((claim.clone(), item));
+    }
+    let mut inherited_items = std::collections::BTreeSet::new();
+    for claim in claims.iter().filter(|claim| claim.entity_type == "feed") {
+        let target = db::resolve_listed_feed(
+            conn,
+            claim.target_feed_guid.as_deref().unwrap_or_default(),
+            claim.target_feed_url.as_deref(),
+        )?;
+        let Some(entity) = target.feed_guid() else {
+            continue;
+        };
+        for row in db::get_feed_remote_items_for_feed(conn, entity)? {
+            let Some(item) = row.remote_item_guid.as_deref() else {
+                continue;
+            };
+            if db::resolve_listed_feed(conn, &row.remote_feed_guid, row.remote_feed_url.as_deref())?
+                .feed_guid()
+                != Some(work)
+                || get_track_row_for_feed(conn, group, work, item)?.is_none()
+            {
+                continue;
+            }
+            inherited_items.insert(item.to_owned());
+        }
+    }
+    for item in inherited_items {
+        for claim in db::get_effective_source_contributor_claims_for_track(conn, work, &item)?
+            .into_iter()
+            .filter(|claim| claim.entity_type == "feed")
+        {
+            let facts = credit_facts(conn, &claim, Some(&item))?;
+            if facts.half_b.is_some() {
+                contexts.push((claim, Some(item.clone())));
+            }
+        }
+    }
+    Ok(contexts)
+}
+
+fn load_credit_links(
+    conn: &rusqlite::Connection,
+    group: MediumGroup,
+    guid: &str,
+) -> Result<Vec<CreditLinkResponse>, api::ApiError> {
+    let neighbors = db::credit_link_neighbors(conn, guid)?;
+    let mut links = Vec::new();
+    let mut paired = std::collections::BTreeSet::new();
+    for work in &neighbors {
+        let in_group = db::feed_in_group(conn, group, work)?;
+        let publisher_credit = group == MediumGroup::Music
+            && db::get_feed_by_guid(conn, work)?
+                .is_some_and(|feed| medium::is_publisher(feed.raw_medium.as_deref()));
+        if !in_group && !publisher_credit {
+            continue;
+        }
+        for (claim, item) in credit_contexts(conn, group, work)? {
+            if !in_group && claim.entity_type != "feed" {
+                continue;
+            }
+            if claim.target_feed_guid.is_none() && claim.target_feed_url.is_none() {
+                continue;
+            }
+            let facts = credit_facts(conn, &claim, item.as_deref())?;
+            if work != guid && facts.resolved_feed_guid.as_deref() != Some(guid) {
+                continue;
+            }
+            if let Some(target) = facts.resolved_feed_guid.as_deref() {
+                for row in db::get_feed_remote_items_for_feed(conn, target)? {
+                    if (row.remote_item_guid.is_none()
+                        || row.remote_item_guid.as_deref() == item.as_deref())
+                        && db::resolve_listed_feed(
+                            conn,
+                            &row.remote_feed_guid,
+                            row.remote_feed_url.as_deref(),
+                        )?
+                        .feed_guid()
+                            == Some(work.as_str())
+                    {
+                        paired.insert((target.to_owned(), row.position));
+                    }
+                }
+            }
+            let half_a = contributor_claim_response(conn, claim, item.as_deref())?;
+            let rel = facts.half_b.as_ref().and_then(|row| row.rel.clone());
+            links.push(CreditLinkResponse {
+                work_feed_guid: work.clone(),
+                entity_feed_guid: facts.resolved_feed_guid.clone(),
+                item_guid: item,
+                half_a: Some(half_a),
+                half_b: facts
+                    .half_b
+                    .map(|row| feed_remote_item_response(conn, group, row))
+                    .transpose()?,
+                target_resolution: facts.target_resolution,
+                resolved_feed_guid: facts.resolved_feed_guid,
+                target_medium: facts.target_medium,
+                role_agreement: facts.role_agreement,
+                half_b_scope: facts.half_b_scope,
+                link_state: facts.link_state,
+                rel,
+            });
+        }
+    }
+    for entity in &neighbors {
+        let Some(feed) = db::get_feed_by_guid(conn, entity)? else {
+            continue;
+        };
+        if !medium::is_person(feed.raw_medium.as_deref())
+            && !medium::is_publisher(feed.raw_medium.as_deref())
+        {
+            continue;
+        }
+        for row in db::get_feed_remote_items_for_feed(conn, entity)? {
+            if paired.contains(&(entity.clone(), row.position)) {
+                continue;
+            }
+            let resolution = db::resolve_listed_feed(
+                conn,
+                &row.remote_feed_guid,
+                row.remote_feed_url.as_deref(),
+            )?;
+            if entity != guid && resolution.feed_guid() != Some(guid) {
+                continue;
+            }
+            if let Some(work) = resolution.feed_guid()
+                && !db::feed_in_group(conn, group, work)?
+            {
+                continue;
+            }
+            if let (Some(work), Some(item)) =
+                (resolution.feed_guid(), row.remote_item_guid.as_deref())
+                && get_track_row_for_feed(conn, group, work, item)?.is_none()
+            {
+                continue;
+            }
+            links.push(CreditLinkResponse {
+                work_feed_guid: resolution
+                    .feed_guid()
+                    .unwrap_or(&row.remote_feed_guid)
+                    .to_owned(),
+                entity_feed_guid: Some(entity.clone()),
+                item_guid: row.remote_item_guid.clone(),
+                half_a: None,
+                target_resolution: Some(resolution.kind().into()),
+                resolved_feed_guid: resolution.feed_guid().map(str::to_owned),
+                target_medium: resolution
+                    .feed_guid()
+                    .map(|guid| db::get_feed_by_guid(conn, guid))
+                    .transpose()?
+                    .flatten()
+                    .and_then(|feed| feed.raw_medium),
+                role_agreement: None,
+                half_b_scope: Some(
+                    if row.remote_item_guid.is_some() {
+                        "item"
+                    } else {
+                        "feed"
+                    }
+                    .into(),
+                ),
+                link_state: "claim".into(),
+                rel: row.rel.clone(),
+                half_b: Some(feed_remote_item_response(conn, group, row)?),
+            });
+        }
+    }
+    Ok(links)
 }

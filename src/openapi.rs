@@ -740,7 +740,7 @@ fn spec_value(mode: DocMode) -> Value {
                 "Search",
                 vec![
                     query_param("q", "string", None, false, "Search words and phrases. A phrase is text in double quotes, and its words must be in sequence. A hit contains each word and each phrase. The last word matches as the start of a word, unless it is in double quotes. A hit in the title or in the artist name comes first, and in each group a hit with the whole word comes before a hit by prefix (ADR 0087). The sequence of the rows is the order, and `rank` does not give it. The node reads no operator or column filter in `q`. A request with no word and no phrase in `q` gives the rows that match its filters, newest first, with `rank` 0. It needs one positive filter or one exclusion (ADR 0123 section 1)."),
-                    query_param("type", "string", None, false, "Filter by entity type: `feed`, `track`, or `publisher`. A publisher feed matches only `type=publisher`. Without `medium`, `type=feed` and no `type` match music feeds. `medium` can also select playlist rows."),
+                    query_param("type", "string", None, false, "Filter by entity type: `feed`, `track`, `publisher` or `person`. A publisher feed matches only `type=publisher`. Without `medium`, `type=feed` and no `type` match music feeds. `medium` can also select playlist rows."),
                     limit_query_param("Maximum results to return.", query::SEARCH_LIMIT_MAX),
                     query_param("cursor", "string", None, false, "Opaque keyset pagination cursor. A cursor is valid only for a search of its own form: with `q`, or with no `q`. The other form gives 400."),
                     include_query_param(query::SEARCH_INCLUDES),
@@ -1689,6 +1689,8 @@ fn search_filter_params() -> Vec<Value> {
                 "It cannot repeat."
             };
             let kind = match filter.name {
+                "npub" => "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5.".to_owned(),
+                "website" => "Stored website of a person feed. The match ignores `http` or `https` and one trailing `/`. ADR 0130 section 5.".to_owned(),
                 "role" | "not_role" => "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124.".to_owned(),
                 "kind" => "List of `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. `unknown` also matches a feed with no kind. The ingest sets `unknown` for each feed now.".to_owned(),
                 "tracks" | "min_tracks" | "max_tracks" => "Integer from 0. Compared with the track count of the feed. Each limit is included.".to_owned(),
@@ -1712,7 +1714,7 @@ fn search_filter_params() -> Vec<Value> {
 /// The `search_filters` example of `GET /v1/node/capabilities`: the filter
 /// names of each type, from `query::SEARCH_FILTERS`.
 fn search_filters_example() -> Value {
-    let by_type: serde_json::Map<String, Value> = ["feed", "track", "publisher"]
+    let by_type: serde_json::Map<String, Value> = ["feed", "track", "publisher", "person"]
         .into_iter()
         .map(|entity_type| {
             let names: Vec<&str> = query::SEARCH_FILTERS

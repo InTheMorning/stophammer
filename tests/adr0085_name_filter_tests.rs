@@ -473,6 +473,8 @@ async fn scan_state(head: &[&str], tail: &[&str]) -> Arc<stophammer::api::AppSta
                 &conn,
                 &guid,
                 &[stophammer::model::FeedRemoteItemRaw {
+                    role: None,
+                    group_name: None,
                     id: None,
                     feed_guid: guid.clone(),
                     position: 0,
@@ -662,6 +664,8 @@ fn title_state() -> Arc<stophammer::api::AppState> {
                 &conn,
                 guid,
                 &[stophammer::model::FeedRemoteItemRaw {
+                    role: None,
+                    group_name: None,
                     id: None,
                     feed_guid: guid.into(),
                     position: 0,

@@ -1325,6 +1325,8 @@ fn source_contributor_claims_replace_round_trip() {
 
     let claims = vec![
         stophammer::model::SourceContributorClaim {
+            target_feed_guid: None,
+            target_feed_url: None,
             id: None,
             feed_guid: feed_guid.clone(),
             entity_type: "feed".into(),
@@ -1342,6 +1344,8 @@ fn source_contributor_claims_replace_round_trip() {
             observed_at: common::now(),
         },
         stophammer::model::SourceContributorClaim {
+            target_feed_guid: None,
+            target_feed_url: None,
             id: None,
             feed_guid: feed_guid.clone(),
             entity_type: "track".into(),
@@ -1386,6 +1390,8 @@ fn source_contributor_claims_replace_dedupes_duplicate_unique_keys() {
     let feed_guid = insert_feed(&conn, "feed-src-claims-dedupe");
 
     let claim = stophammer::model::SourceContributorClaim {
+        target_feed_guid: None,
+        target_feed_url: None,
         id: None,
         feed_guid: feed_guid.clone(),
         entity_type: "feed".into(),
@@ -1688,6 +1694,8 @@ fn ingest_transaction_persists_source_claim_snapshots_and_events() {
 
     let contributor_claims = vec![
         stophammer::model::SourceContributorClaim {
+            target_feed_guid: None,
+            target_feed_url: None,
             id: None,
             feed_guid: feed.feed_guid.clone(),
             entity_type: "feed".into(),
@@ -1705,6 +1713,8 @@ fn ingest_transaction_persists_source_claim_snapshots_and_events() {
             observed_at: now,
         },
         stophammer::model::SourceContributorClaim {
+            target_feed_guid: None,
+            target_feed_url: None,
             id: None,
             feed_guid: feed.feed_guid.clone(),
             entity_type: "live_item".into(),
