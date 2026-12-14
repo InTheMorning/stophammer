@@ -5,8 +5,9 @@ Accepted on 2026-12-12. The operator decided on 2026-12-12 that the suite
 uses person feeds, and that the index does its step first (musicindex ADR
 0144 R-PEOPLE-12, musicindex commit `aef94c9`). The orchestrator session made
 the choices Q1 to Q4 of the stophammer work list on 2026-12-12, within that
-decision. This session selected the rest of the shape below. No code holds
-this record.
+decision. This session selected the rest of the shape below. The node
+commit `701c649` holds this record. On 2026-12-14 the operator accepted the
+five choices of "Operator Choices" with no change.
 
 - Bar: crosses repositories. The parser, the node and the crawler change
   together, and Studio, musicindex-lib and the apps read the fields.
@@ -135,8 +136,8 @@ The node computes it at each read, as for the `publisher` view.
    the scope of the selected row.
 
    A person can have more than one role on a
-   release, so a second role is not a conflict with the credit. This is a
-   choice of this session, open for the operator (Open Point 5).
+   release, so a second role is not a conflict with the credit. The operator
+   accepted this choice on 2026-12-14 (Operator Choices, item 5).
 
 The exact match of roles is situational. It stays until musicindex ADR 0144
 open question 2 has an answer. The row gives `role_agreement`, so a client can
@@ -220,9 +221,10 @@ The index gives the fact and the state of that record.
 - The index holds no person feed with no credited work.
 - A client counts the credit states from the rows. No work row gives a count.
 
-## Open Points
+## Operator Choices
 
-These are choices of this session, open for the operator:
+This session made these choices. The operator accepted each of them on
+2026-12-14:
 
 1. A person feed is in the read path of each group that holds a work that
    names it. A person feed named only by a publisher feed is in the music

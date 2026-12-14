@@ -126,8 +126,8 @@ Each line gives the owner, the condition and the next action.
   the node holds person feeds and gives the credit links. It pins
   `stophammer-parser` `46a86ba`. A community node needs that parser revision,
   or it drops the new event fields. The crawler selects person feeds and
-  follows the credits of a work (`stophammer-crawler` `0ac3db6`). The "Open
-  Points" 1 to 5 are open for the operator.
+  follows the credits of a work (`stophammer-crawler` `0ac3db6`). No candidate
+  holds it. The operator accepted its five "Operator Choices" on 2026-12-14.
 - [ADR 0116](docs/adr/0116-a-replace-event-with-no-change-is-not-written.md)
   is Proposed. No code is written. Its "Open Points For The Operator" give
   the two decisions.
