@@ -177,6 +177,24 @@ docker compose up -d --no-build primary gossip
 time in `built_at`. A promoted release is the same build as its candidate. The
 `info.version` of `/openapi.json` gives the version.
 
+**The source is on GitHub before the deploy (ADR 0131 §3).** The node offers
+its source as AGPL-3.0 section 13 requires, and `source` of
+`GET /v1/node/capabilities` names it. Thus the commit that runs must be on
+GitHub:
+
+1. `--create` pushes `main` and the tags before the deploy.
+2. Without `--create`, push the release commit and its tag before the deploy.
+   The release workflow builds the images only from a tag on GitHub.
+3. A deploy without `--release` builds on your machine. Push that commit before
+   a deploy to the public primary. Do not deploy a build with `-dirty`.
+
+After the deploy, run this on your machine. The value must have no `-dirty`,
+and the commit must be on GitHub:
+
+```bash
+curl -s "${NODE_URL}/node/info" | jq -r .git_revision
+```
+
 **Known risk.** `deploy.sh --release` stops `gossip` before `primary` (ADR 0062
 section 8). It starts `gossip` again only after `primary` is healthy, because
 `gossip` has `depends_on: primary: condition: service_healthy`. The remote script

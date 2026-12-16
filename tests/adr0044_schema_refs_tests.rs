@@ -263,6 +263,8 @@ fn each_example_is_unchanged() {
                     fields.remove("medium_groups");
                     // ADR 0126 item 61 adds `list_filters`, also additive.
                     fields.remove("list_filters");
+                    // ADR 0131 §1 adds `source`, also additive.
+                    fields.remove("source");
                 }
                 example
             });

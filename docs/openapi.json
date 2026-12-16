@@ -2768,7 +2768,7 @@
           "Node"
         ],
         "summary": "Read node capabilities",
-        "description": "Returns API version, capabilities, supported entity types, and valid include parameters.",
+        "description": "Returns API version, capabilities, supported entity types, and valid include parameters. `source` gives the URL of the source, the license, the `version` and the `git_revision` of the running build (ADR 0131 section 1, AGPL-3.0 section 13). An unknown `git_revision` is null.",
         "responses": {
           "200": {
             "description": "Node capability document.",
@@ -3016,6 +3016,12 @@
                       "host",
                       "not_host"
                     ]
+                  },
+                  "source": {
+                    "git_revision": "abc1234",
+                    "license": "AGPL-3.0-only",
+                    "url": "https://github.com/InTheMorning/stophammer",
+                    "version": "0.26.0"
                   }
                 }
               }
@@ -7075,7 +7081,7 @@
           "Node"
         ],
         "summary": "Read node capabilities",
-        "description": "Returns API version, capabilities, supported entity types, and valid include parameters.",
+        "description": "Returns API version, capabilities, supported entity types, and valid include parameters. `source` gives the URL of the source, the license, the `version` and the `git_revision` of the running build (ADR 0131 section 1, AGPL-3.0 section 13). An unknown `git_revision` is null.",
         "responses": {
           "200": {
             "description": "Node capability document.",
@@ -7323,6 +7329,12 @@
                       "host",
                       "not_host"
                     ]
+                  },
+                  "source": {
+                    "git_revision": "abc1234",
+                    "license": "AGPL-3.0-only",
+                    "url": "https://github.com/InTheMorning/stophammer",
+                    "version": "0.26.0"
                   }
                 }
               }
@@ -11502,7 +11514,7 @@
           "Node"
         ],
         "summary": "Read node capabilities",
-        "description": "Returns API version, capabilities, supported entity types, and valid include parameters.",
+        "description": "Returns API version, capabilities, supported entity types, and valid include parameters. `source` gives the URL of the source, the license, the `version` and the `git_revision` of the running build (ADR 0131 section 1, AGPL-3.0 section 13). An unknown `git_revision` is null.",
         "responses": {
           "200": {
             "description": "Node capability document.",
@@ -11750,6 +11762,12 @@
                       "host",
                       "not_host"
                     ]
+                  },
+                  "source": {
+                    "git_revision": "abc1234",
+                    "license": "AGPL-3.0-only",
+                    "url": "https://github.com/InTheMorning/stophammer",
+                    "version": "0.26.0"
                   }
                 }
               }
@@ -13427,7 +13445,8 @@
           "search_filters",
           "list_filters",
           "feed_problem_kinds",
-          "medium_groups"
+          "medium_groups",
+          "source"
         ],
         "properties": {
           "api_version": {
@@ -13503,6 +13522,10 @@
             "propertyNames": {
               "type": "string"
             }
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceOffer",
+            "description": "ADR 0131 §1: the source of the running build (AGPL-3.0 section 13)."
           }
         }
       },
@@ -16764,6 +16787,32 @@
               "null"
             ],
             "description": "Null when the raw source value's scheme is not `http` or `https`\n(ADR 0054 section 4)."
+          }
+        }
+      },
+      "SourceOffer": {
+        "type": "object",
+        "description": "The source URL and the build values of the running node (ADR 0131 §1).",
+        "required": [
+          "url",
+          "license",
+          "version"
+        ],
+        "properties": {
+          "git_revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "license": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
           }
         }
       },

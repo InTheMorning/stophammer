@@ -45,6 +45,10 @@ pub const USER_AGENT: &str = concat!("stophammer/", env!("CARGO_PKG_VERSION"));
 pub const BUILD_INFO: musicindex_build_info::BuildInfo =
     musicindex_build_info::build_info!("stophammer");
 
+/// The URL of the source of this node (ADR 0131 §1). It comes from
+/// `repository` in `Cargo.toml`.
+pub const SOURCE_URL: &str = env!("CARGO_PKG_REPOSITORY");
+
 pub mod api;
 pub mod apply;
 pub mod blocks;

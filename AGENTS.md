@@ -113,6 +113,9 @@ release, except the work in the next list.
   the crawler change. The node pins `stophammer-parser` `46a86ba`. A
   community node needs that parser revision, or it drops the new event
   fields. Only the candidate `v0.26.0-rc.13` holds it.
+- [ADR 0131](docs/adr/0131-a-node-names-its-source.md) gives the source of
+  the build in `source` of `GET /v1/node/capabilities`. Only the node changes.
+  No candidate holds it.
 
 ### Open Checks
 

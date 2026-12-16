@@ -9382,6 +9382,29 @@ struct CapabilitiesResponse {
     list_filters: BTreeMap<&'static str, BTreeMap<&'static str, Vec<&'static str>>>,
     feed_problem_kinds: Vec<&'static str>,
     medium_groups: Vec<&'static str>,
+    /// ADR 0131 §1: the source of the running build (AGPL-3.0 section 13).
+    source: SourceOffer,
+}
+
+/// The source URL and the build values of the running node (ADR 0131 §1).
+#[derive(Debug, Serialize, ToSchema)]
+struct SourceOffer {
+    url: &'static str,
+    license: &'static str,
+    version: &'static str,
+    git_revision: Option<&'static str>,
+}
+
+impl SourceOffer {
+    const fn of_build() -> Self {
+        let build = crate::BUILD_INFO;
+        Self {
+            url: crate::SOURCE_URL,
+            license: env!("CARGO_PKG_LICENSE"),
+            version: build.version,
+            git_revision: build.git_revision,
+        }
+    }
 }
 
 // ADR 0126 item 61: the capability map uses the same applicability table.
@@ -9504,6 +9527,7 @@ async fn handle_capabilities(
             .into_iter()
             .map(MediumGroup::name)
             .collect(),
+        source: SourceOffer::of_build(),
     })
 }
 

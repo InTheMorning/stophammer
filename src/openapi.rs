@@ -807,7 +807,7 @@ fn spec_value(mode: DocMode) -> Value {
         json!({
             "get": operation(
                 "Read node capabilities",
-                "Returns API version, capabilities, supported entity types, and valid include parameters.",
+                "Returns API version, capabilities, supported entity types, and valid include parameters. `source` gives the URL of the source, the license, the `version` and the `git_revision` of the running build (ADR 0131 section 1, AGPL-3.0 section 13). An unknown `git_revision` is null.",
                 "Node",
                 vec![],
                 None,
@@ -827,7 +827,13 @@ fn spec_value(mode: DocMode) -> Value {
                             },
                             "search_filters": search_filters_example(),
                             "list_filters": query::list_filter_capabilities(),
-                            "medium_groups": ["music", "podcast"]
+                            "medium_groups": ["music", "podcast"],
+                            "source": {
+                                "url": crate::SOURCE_URL,
+                                "license": "AGPL-3.0-only",
+                                "version": "0.26.0",
+                                "git_revision": "abc1234"
+                            }
                         })
                     )
                 }),
