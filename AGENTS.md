@@ -187,9 +187,12 @@ Each line gives the owner, the condition and the next action.
   read the table (ADR 0104 §5).
 - The operations guide gives the rate limit, the published ports, the dropped
   Linux capabilities and the read-only root file systems.
-- The podping listener runs podping-gossipwatcher `sha-5faba12` since
-  2026-12-18, with iroh 1.7.0 and iroh-gossip 0.103.0.
-  `deploy-podping-listener.sh` deploys a listener commit from its GHCR image.
+- The podping listener runs podping-gossipwatcher `sha-00de123` since
+  2026-12-18. That is v0.16.0 of the suorcd fork with the InTheMorning
+  changes, iroh 1.7.0 and iroh-gossip 0.103.0. It drops a podping with no
+  valid signature, and `ALLOW_UNTRUSTED=true` lets it start with no trusted
+  publishers file. `deploy-podping-listener.sh` deploys a listener commit
+  from its GHCR image.
 - `.env` on the host pins the podping listener image by digest. CI pins each
   GitHub Action by commit SHA and runs `cargo deny check advisories`.
   `deny.toml` gives the reason for each ignore.

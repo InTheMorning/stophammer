@@ -105,7 +105,7 @@ services:
     hostname: podping
     # The fork image that GHCR builds from InTheMorning/podping-gossipwatcher,
     # pinned by digest. A changed tag cannot reach a host.
-    image: ${STOPHAMMER_PODPING_IMAGE:-ghcr.io/inthemorning/podping-gossipwatcher:sha-5faba12@sha256:931b609c756f11f4ccbf04e25cc040893fded0537c2b550c1a05c92ed82e601b}
+    image: ${STOPHAMMER_PODPING_IMAGE:-ghcr.io/inthemorning/podping-gossipwatcher:sha-00de123@sha256:d7558f47afd3368f3b1aec67356a5e35acbe427209634a98843bfd8aa6f6b07e}
     restart: unless-stopped
     env_file:
       - ./packaging/env/podping-listener.compose.env
