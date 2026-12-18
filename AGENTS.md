@@ -187,9 +187,10 @@ Each line gives the owner, the condition and the next action.
   read the table (ADR 0104 §5).
 - The operations guide gives the rate limit, the published ports, the dropped
   Linux capabilities and the read-only root file systems.
-- The podping listener runs podping-gossipwatcher `sha-00de123` since
+- The podping listener runs podping-gossipwatcher `sha-c7fc83e` since
   2026-12-18. That is v0.16.0 of the suorcd fork with the InTheMorning
-  changes, iroh 1.7.0 and iroh-gossip 0.103.0. It drops a podping with no
+  changes, iroh 1.7.0 and iroh-gossip 0.103.0. Its archive deletes old rows
+  in batches of 5,000 and has indexes for retention. It drops a podping with no
   valid signature, and `ALLOW_UNTRUSTED=true` lets it start with no trusted
   publishers file. `deploy-podping-listener.sh` deploys a listener commit
   from its GHCR image.
