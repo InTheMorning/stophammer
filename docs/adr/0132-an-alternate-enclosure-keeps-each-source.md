@@ -104,8 +104,22 @@ release.
 - musicindex-lib reads `sources` as a list of objects when it takes this
   parser revision.
 - A stored row gets the new values when its feed is crawled again and the
-  ingest finds a change. A community node needs this release to store the
+  ingest finds a change, or in the refill pass. A community node needs this release to store the
   values. An earlier community node ignores the fields.
+- **The refill pass (ADR 0077 §1).** A feed body that does not change gives
+  the node no new values. After the deploy, the operator writes the URL list
+  of the feeds with a stored alternate row:
+  `SELECT DISTINCT f.feed_url FROM source_item_enclosures e JOIN feeds f ON f.feed_guid = e.feed_guid WHERE e.is_primary = 0`.
+  Then the operator runs `stophammer-crawler --force --no-revalidate feed`
+  with that file. `--no-revalidate` makes the crawler fetch each body, and
+  `--force` makes the node read a body whose hash it holds. The backup of
+  2026-12-14 has 6 such feeds with 18 alternate rows.
+- **The refill check (ADR 0077 §1).** After the pass, a backup gives
+  `SELECT count(*) FROM source_item_enclosures WHERE is_primary = 0 AND sources <> '[]' AND (is_default = 1 OR bitrate IS NOT NULL)`.
+  The count is more than zero when a feed of the list gives `default` or
+  `bitrate`. The live item and track reads of one such feed give the values.
+  `AGENTS.md` names the pass in "Open Checks" from the deploy until the check
+  passes (ADR 0077 §2).
 - The parser test `tests/alternate_enclosure.rs` and the node test
   `tests/adr0132_alternate_sources_tests.rs` are the mechanical checks. The
   contract fixture `tests/fixtures/v1-schema-fields.json` declares the
