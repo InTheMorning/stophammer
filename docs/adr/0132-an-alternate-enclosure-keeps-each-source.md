@@ -74,7 +74,11 @@ The ingest DTO, the model row and the payload of
 empty value. Thus an earlier event applies with no change. A change of one of
 the six fields is a change of the enclosures of the feed.
 
-The node keeps each source with each scheme, as ADR 0025 requires.
+The node keeps each source with each scheme, as ADR 0025 requires. It keeps
+each alternate with a `url`, also when the `url` is the URL of the enclosure
+or of another alternate. The example of `default="true"` in the namespace
+document names the enclosure file and gives a second source for it. Before
+this ADR, the node dropped such an alternate.
 
 ### 3. The reads give the values
 
@@ -107,17 +111,21 @@ release.
   ingest finds a change, or in the refill pass. A community node needs this release to store the
   values. An earlier community node ignores the fields.
 - **The refill pass (ADR 0077 §1).** A feed body that does not change gives
-  the node no new values. After the deploy, the operator writes the URL list
-  of the feeds with a stored alternate row:
-  `SELECT DISTINCT f.feed_url FROM source_item_enclosures e JOIN feeds f ON f.feed_guid = e.feed_guid WHERE e.is_primary = 0`.
-  Then the operator runs `stophammer-crawler --force --no-revalidate feed`
-  with that file. `--no-revalidate` makes the crawler fetch each body, and
-  `--force` makes the node read a body whose hash it holds. The backup of
-  2026-12-14 has 6 such feeds with 18 alternate rows.
+  the node no new values. After the deploy, the operator runs
+  `stophammer-crawler --force --no-revalidate refresh`. The `refresh` mode
+  reads each feed that the node holds. `--no-revalidate` makes the crawler
+  fetch each body, and `--force` makes the node read a body whose hash it
+  holds. The pass reads each feed, not only the feeds with a stored
+  alternate row. Before parser `15f8e7d` of 2026-11-23, the parser dropped
+  an alternate with no `url` attribute. On the backup of 2026-12-14, 8 of
+  the 14 feeds with an alternate in the research sample have no stored
+  alternate row.
 - **The refill check (ADR 0077 §1).** After the pass, a backup gives
   `SELECT count(*) FROM source_item_enclosures WHERE is_primary = 0 AND sources <> '[]' AND (is_default = 1 OR bitrate IS NOT NULL)`.
-  The count is more than zero when a feed of the list gives `default` or
-  `bitrate`. The live item and track reads of one such feed give the values.
+  The count is more than zero when a feed gives `default` or `bitrate`.
+  Also, `SELECT count(DISTINCT feed_guid) FROM source_item_enclosures WHERE is_primary = 0`
+  gives each feed of the 14 of the research sample that still gives an
+  alternate. The live item and track reads of one such feed give the values.
   `AGENTS.md` names the pass in "Open Checks" from the deploy until the check
   passes (ADR 0077 §2).
 - The parser test `tests/alternate_enclosure.rs` and the node test

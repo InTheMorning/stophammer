@@ -1542,11 +1542,9 @@ fn build_source_item_enclosures(
     alternate_enclosures: &[ingest::IngestAlternateEnclosure],
     now: i64,
 ) -> Vec<model::SourceItemEnclosure> {
-    let mut seen = HashSet::new();
     let mut out = Vec::new();
 
     if let Some(url) = primary_url.map(str::trim).filter(|value| !value.is_empty()) {
-        seen.insert(url.to_string());
         out.push(model::SourceItemEnclosure {
             id: None,
             feed_guid: feed_guid.to_string(),
@@ -1571,9 +1569,12 @@ fn build_source_item_enclosures(
         });
     }
 
+    // ADR 0132 §2: an alternate with the URL of the enclosure or of another
+    // alternate stays. A `default` alternate often names the enclosure file
+    // and gives more sources for it.
     for enclosure in alternate_enclosures {
         let url = enclosure.url.trim();
-        if url.is_empty() || !seen.insert(url.to_string()) {
+        if url.is_empty() {
             continue;
         }
         out.push(model::SourceItemEnclosure {

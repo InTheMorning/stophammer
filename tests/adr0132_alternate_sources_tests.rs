@@ -302,3 +302,51 @@ async fn web_sources_keep_their_sequence_and_content_types() {
     let list = get(&st, "/v1/live-items?view=all").await;
     assert_fields(&list["data"][0]["alternate_enclosures"][0], &alternate);
 }
+
+/// The example of `default="true"` in the namespace document: the alternate
+/// names the enclosure file and gives a second source for it (ADR 0132 §2).
+#[tokio::test]
+async fn a_default_alternate_at_the_enclosure_url_stays() {
+    let st = state(common::test_db_arc());
+    let mut default_alternate = alternate();
+    default_alternate["url"] = json!("https://a.example/main.mp3");
+    default_alternate["sources"] = json!([
+        {"uri": "https://a.example/main.mp3", "content_type": null},
+        {"uri": "ipfs://main", "content_type": null}
+    ]);
+    let mut extra = feed_extra(&default_alternate);
+    extra["live_items"][0]["enclosure_url"] = json!("https://a.example/main.mp3");
+    let (status, body) =
+        post_ingest(&st, "source-feed", "https://a.example/feed.xml", &extra, 1).await;
+    assert!(
+        status.is_success() && body["accepted"] == true,
+        "{status}: {body}"
+    );
+
+    let track = get(&st, "/v1/tracks/source-song?include=source_enclosures").await;
+    let enclosures = track["data"]["source_enclosures"]
+        .as_array()
+        .expect("source_enclosures is a list");
+    assert_eq!(enclosures.len(), 2, "{enclosures:?}");
+    assert_eq!(enclosures[0]["is_primary"], true);
+    assert_eq!(enclosures[1]["is_primary"], false);
+    assert_eq!(enclosures[1]["url"], "https://a.example/main.mp3");
+    assert_eq!(enclosures[1]["is_default"], true);
+
+    let feed = get(&st, "/v1/feeds/source-feed").await;
+    let live_alternate = &feed["data"]["live_items"][0]["alternate_enclosures"][0];
+    assert_eq!(live_alternate["url"], "https://a.example/main.mp3");
+    assert_eq!(live_alternate["is_default"], true);
+
+    let conn = st.db.writer().lock().unwrap();
+    let stored = stophammer::db::get_source_item_enclosures_for_feed(&conn, "source-feed").unwrap();
+    let alternates: Vec<_> = stored.iter().filter(|row| !row.is_primary).collect();
+    assert_eq!(
+        alternates.len(),
+        2,
+        "one alternate for the track and one for the live item"
+    );
+    for row in alternates {
+        assert_eq!(row.sources.len(), 2, "the stored row keeps the ipfs source");
+    }
+}
