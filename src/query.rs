@@ -1018,6 +1018,42 @@ struct LiveItemAlternateEnclosureResponse {
     rel: Option<String>,
     title: Option<String>,
     extraction_path: String,
+    /// The default flag from the feed (ADR 0132 section 3).
+    is_default: bool,
+    /// Bits each second, or null (ADR 0132 section 3).
+    bitrate: Option<i64>,
+    /// Height in pixels, or null (ADR 0132 section 3).
+    height: Option<i64>,
+    /// The language from the feed, or null (ADR 0132 section 3).
+    lang: Option<String>,
+    /// The codecs from the feed, or null (ADR 0132 section 3).
+    codecs: Option<String>,
+    /// Web sources in stored sequence (ADR 0132 section 3).
+    sources: Vec<EnclosureSourceResponse>,
+}
+
+/// One web source of an enclosure (ADR 0132 section 3).
+#[derive(Debug, Clone, Serialize, ToSchema)]
+struct EnclosureSourceResponse {
+    /// The web URI after the URL check (ADR 0132 section 3).
+    uri: String,
+    /// The source content type, or null (ADR 0132 section 3).
+    content_type: Option<String>,
+}
+
+/// Gives web sources in stored sequence (ADR 0132 section 3).
+fn enclosure_sources_response(
+    sources: &[crate::model::SourceItemEnclosureSource],
+) -> Vec<EnclosureSourceResponse> {
+    sources
+        .iter()
+        .filter_map(|source| {
+            Some(EnclosureSourceResponse {
+                uri: web_url_or_none(Some(&source.uri))?,
+                content_type: source.content_type.clone(),
+            })
+        })
+        .collect()
 }
 
 /// The stream fields of one live item row (ADR 0120).
@@ -1037,6 +1073,12 @@ fn live_item_stream(enclosures: &[SourceItemEnclosure]) -> LiveItemStream {
         .filter(|enclosure| !enclosure.is_primary)
         .filter_map(|enclosure| {
             Some(LiveItemAlternateEnclosureResponse {
+                is_default: enclosure.is_default,
+                bitrate: enclosure.bitrate,
+                height: enclosure.height,
+                lang: enclosure.lang.clone(),
+                codecs: enclosure.codecs.clone(),
+                sources: enclosure_sources_response(&enclosure.sources),
                 position: enclosure.position,
                 url: web_url_or_none(Some(&enclosure.url))?,
                 mime_type: enclosure.mime_type.clone(),
@@ -1913,6 +1955,18 @@ struct SourceItemEnclosureResponse {
     source: String,
     extraction_path: String,
     observed_at: i64,
+    /// The default flag from the feed (ADR 0132 section 3).
+    is_default: bool,
+    /// Bits each second, or null (ADR 0132 section 3).
+    bitrate: Option<i64>,
+    /// Height in pixels, or null (ADR 0132 section 3).
+    height: Option<i64>,
+    /// The language from the feed, or null (ADR 0132 section 3).
+    lang: Option<String>,
+    /// The codecs from the feed, or null (ADR 0132 section 3).
+    codecs: Option<String>,
+    /// Web sources in stored sequence (ADR 0132 section 3).
+    sources: Vec<EnclosureSourceResponse>,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -3509,6 +3563,12 @@ fn platform_claim_response(
 
 fn enclosure_response(enclosure: crate::model::SourceItemEnclosure) -> SourceItemEnclosureResponse {
     SourceItemEnclosureResponse {
+        is_default: enclosure.is_default,
+        bitrate: enclosure.bitrate,
+        height: enclosure.height,
+        lang: enclosure.lang,
+        codecs: enclosure.codecs,
+        sources: enclosure_sources_response(&enclosure.sources),
         entity_type: enclosure.entity_type,
         entity_id: enclosure.entity_id,
         position: enclosure.position,
@@ -10407,6 +10467,7 @@ pub(crate) fn response_schemas() -> Vec<SchemaEntry> {
     register_schema::<LiveValueResponse>(&mut schemas);
     register_schema::<LiveItemListResponse>(&mut schemas);
     register_schema::<LiveItemAlternateEnclosureResponse>(&mut schemas);
+    register_schema::<EnclosureSourceResponse>(&mut schemas);
     register_schema::<ArtistNameRow>(&mut schemas);
     register_schema::<HostRow>(&mut schemas);
     register_schema::<HostListResponse>(&mut schemas);

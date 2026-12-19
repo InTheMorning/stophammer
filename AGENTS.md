@@ -116,6 +116,14 @@ release, except the work in the next list.
 - [ADR 0131](docs/adr/0131-a-node-names-its-source.md) gives the source of
   the build in `source` of `GET /v1/node/capabilities`. Only the node changes.
   No candidate holds it.
+- [ADR 0132](docs/adr/0132-an-alternate-enclosure-keeps-each-source.md)
+  keeps `default`, `bitrate`, `height`, `lang`, `codecs` and each source of
+  a `podcast:alternateEnclosure`, for the orchestrator request of 2026-12-18
+  (musicindex ADR 0150). The parser (`7c4898d`) and the node change. The node and the
+  crawler must ship in the same release (ADR 0132 §4). The records are
+  `docs/tasks/adr-0132-task-001-parser-reads-each-source.md` and
+  `docs/tasks/adr-0132-task-002-node-keeps-each-source.md`. No candidate
+  holds it.
 
 ### Open Checks
 

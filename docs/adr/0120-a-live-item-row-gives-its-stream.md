@@ -12,6 +12,8 @@ does not parse the RSS.
 - Changes: [ADR 0093](0093-a-live-item-gives-its-content-link-not-its-stream.md)
   §3: the reads of a live item give a stream field. `content_link` stays as
   ADR 0093 gives it.
+- Changed by: [ADR 0132](0132-an-alternate-enclosure-keeps-each-source.md),
+  on 2026-12-18: §2 entries give six more fields.
 - Uses: [ADR 0054](archive/0054-a-fetch-reaches-only-public-feed-hosts.md)
   §4 for the web URL rule.
 

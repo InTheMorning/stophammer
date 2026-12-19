@@ -1173,6 +1173,12 @@ about a publisher feed follows it:
             "bytes": null,
             "rel": null,
             "title": "HLS",
+            "is_default": false,
+            "bitrate": null,
+            "height": null,
+            "lang": null,
+            "codecs": null,
+            "sources": [],
             "extraction_path": "live_item.podcast:alternateEnclosure[0]"
           }
         ]
@@ -1274,6 +1280,14 @@ is null when the live item has no enclosure, or when the URL is not an
 `http` or `https` URL. The read leaves out an alternate enclosure with such
 a URL. `alternate_enclosures` is empty when the live item gives none. ADR
 0120 owns these fields.
+
+Each live item alternate also gives `is_default`, `bitrate`, `height`,
+`lang`, `codecs` and `sources` (ADR 0132 section 3).
+`bitrate` is bits each second, and `height` is pixels.
+`sources` gives objects with `uri` and nullable `content_type`, in stored sequence.
+Only URIs that pass the web URL rule are in this list.
+The node keeps sources with other schemes in its stored rows.
+Missing values give `is_default` `false`, null attributes and an empty `sources` list.
 
 `live_values` gives at most 8 values in feed sequence (ADR 0125).
 The client selects the protocol. Each `uri` uses the read rule of
@@ -2447,6 +2461,14 @@ names. Each is null when the node holds no such feed. `feed_image_url` is also
 null when the image is not an `http` or `https` URL. The `title` of the row
 stays the title of the live item. ADR 0059 section 6 owns these fields.
 
+Each live item alternate also gives `is_default`, `bitrate`, `height`,
+`lang`, `codecs` and `sources` (ADR 0132 section 3).
+`bitrate` is bits each second, and `height` is pixels.
+`sources` gives objects with `uri` and nullable `content_type`, in stored sequence.
+Only URIs that pass the web URL rule are in this list.
+The node keeps sources with other schemes in its stored rows.
+Missing values give `is_default` `false`, null attributes and an empty `sources` list.
+
 `live_values` gives at most 8 values in feed sequence (ADR 0125).
 The client selects the protocol. Each `uri` uses the read rule of
 `live_value_uri`. The read removes an entry when the rule removes its `uri`.
@@ -2744,6 +2766,12 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
         "rel": null,
         "title": null,
         "is_primary": true,
+        "is_default": false,
+        "bitrate": null,
+        "height": null,
+        "lang": null,
+        "codecs": null,
+        "sources": [],
         "source": "enclosure",
         "extraction_path": "track.enclosure",
         "observed_at": 1710288000
@@ -2758,6 +2786,12 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
         "rel": "alternate",
         "title": "Lossless",
         "is_primary": false,
+        "is_default": false,
+        "bitrate": 1000000,
+        "height": null,
+        "lang": "en",
+        "codecs": null,
+        "sources": [{"uri": "https://example.com/track.flac", "content_type": "audio/flac"}],
         "source": "podcast_alternate_enclosure",
         "extraction_path": "track.podcast:alternateEnclosure[0]",
         "observed_at": 1710288000
@@ -2782,6 +2816,12 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
   "meta": { "api_version": "v1", "node_pubkey": "..." }
 }
 ```
+
+With `include=source_enclosures`, each track enclosure gives `is_default`,
+`bitrate`, `height`, `lang`, `codecs` and `sources` (ADR 0132 section 3).
+These fields use the same shape and web URL rule as live item alternates.
+The primary enclosure has `is_default` `false`, null attributes and an empty `sources` list.
+Track list rows do not include these fields.
 
 Notes:
 

@@ -256,6 +256,12 @@ async fn a_live_item_gives_its_stream_and_its_alternates_in_both_reads() {
             "bytes": null,
             "rel": null,
             "title": "AAC",
+            "is_default": false,
+            "bitrate": null,
+            "height": null,
+            "lang": null,
+            "codecs": null,
+            "sources": [],
             "extraction_path": "live_item.podcast:alternateEnclosure[0]"
         },
         {
@@ -265,6 +271,12 @@ async fn a_live_item_gives_its_stream_and_its_alternates_in_both_reads() {
             "bytes": null,
             "rel": null,
             "title": "HLS",
+            "is_default": false,
+            "bitrate": null,
+            "height": null,
+            "lang": null,
+            "codecs": null,
+            "sources": [],
             "extraction_path": "live_item.podcast:alternateEnclosure[1]"
         }
     ]);

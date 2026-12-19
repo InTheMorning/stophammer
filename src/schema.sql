@@ -366,6 +366,12 @@ CREATE TABLE IF NOT EXISTS source_item_enclosures (
     source          TEXT NOT NULL,
     extraction_path TEXT NOT NULL,
     observed_at     INTEGER NOT NULL,
+    is_default      INTEGER NOT NULL DEFAULT 0,
+    bitrate         INTEGER,
+    height          INTEGER,
+    lang            TEXT,
+    codecs          TEXT,
+    sources         TEXT NOT NULL DEFAULT '[]',
     UNIQUE(feed_guid, entity_type, entity_id, position, url)
 ) STRICT;
 

@@ -324,6 +324,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0080_entity_quality_without_rowid.sql"),
     include_str!("../migrations/0081_problem_read_indexes.sql"),
     include_str!("../migrations/0082_person_feeds.sql"),
+    include_str!("../migrations/0083_alternate_enclosure_sources.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -2727,6 +2728,21 @@ fn live_values_column(
     })
 }
 
+/// Decodes stored enclosure sources (ADR 0132 section 2).
+fn enclosure_sources_column(
+    row: &rusqlite::Row<'_>,
+    index: usize,
+) -> rusqlite::Result<Vec<crate::model::SourceItemEnclosureSource>> {
+    let text: String = row.get(index)?;
+    serde_json::from_str(&text).map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(
+            index,
+            rusqlite::types::Type::Text,
+            Box::new(error),
+        )
+    })
+}
+
 /// Inserts one `live_events` row with its list of live values (ADR 0125
 /// section 3).
 fn insert_live_event(conn: &Connection, live_event: &LiveEvent) -> Result<(), DbError> {
@@ -3061,7 +3077,7 @@ pub fn get_source_item_enclosures_for_feed(
 ) -> Result<Vec<SourceItemEnclosure>, DbError> {
     let mut stmt = conn.prepare(
         "SELECT id, feed_guid, entity_type, entity_id, position, url, mime_type, bytes, rel, \
-         title, is_primary, source, extraction_path, observed_at \
+         title, is_primary, source, extraction_path, observed_at, is_default, bitrate, height, lang, codecs, sources \
          FROM source_item_enclosures WHERE feed_guid = ?1 \
          ORDER BY entity_type, entity_id, position, url, id",
     )?;
@@ -3082,6 +3098,12 @@ pub fn get_source_item_enclosures_for_feed(
             source: row.get(11)?,
             extraction_path: row.get(12)?,
             observed_at: row.get(13)?,
+            is_default: row.get(14)?,
+            bitrate: row.get(15)?,
+            height: row.get(16)?,
+            lang: row.get(17)?,
+            codecs: row.get(18)?,
+            sources: enclosure_sources_column(row, 19)?,
         })
     })?;
 
@@ -3105,8 +3127,8 @@ pub fn replace_source_item_enclosures_for_feed(
     for enclosure in dedupe_source_item_enclosures(enclosures) {
         conn.execute(
             "INSERT INTO source_item_enclosures \
-             (feed_guid, entity_type, entity_id, position, url, mime_type, bytes, rel, title, is_primary, source, extraction_path, observed_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+             (feed_guid, entity_type, entity_id, position, url, mime_type, bytes, rel, title, is_primary, source, extraction_path, observed_at, is_default, bitrate, height, lang, codecs, sources) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
             params![
                 &enclosure.feed_guid,
                 &enclosure.entity_type,
@@ -3121,6 +3143,12 @@ pub fn replace_source_item_enclosures_for_feed(
                 &enclosure.source,
                 &enclosure.extraction_path,
                 enclosure.observed_at,
+                enclosure.is_default,
+                enclosure.bitrate,
+                enclosure.height,
+                &enclosure.lang,
+                &enclosure.codecs,
+                serde_json::to_string(&enclosure.sources)?,
             ],
         )?;
     }
@@ -4313,6 +4341,12 @@ fn source_item_enclosures_changed(
                 || a.bytes != b.bytes
                 || a.rel != b.rel
                 || a.title != b.title
+                || a.is_default != b.is_default
+                || a.bitrate != b.bitrate
+                || a.height != b.height
+                || a.lang != b.lang
+                || a.codecs != b.codecs
+                || a.sources != b.sources
                 || a.is_primary != b.is_primary
                 || a.source != b.source
                 || a.extraction_path != b.extraction_path
@@ -7926,8 +7960,8 @@ pub fn ingest_transaction(
     for enclosure in &source_item_enclosures {
         tx.execute(
             "INSERT INTO source_item_enclosures \
-             (feed_guid, entity_type, entity_id, position, url, mime_type, bytes, rel, title, is_primary, source, extraction_path, observed_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+             (feed_guid, entity_type, entity_id, position, url, mime_type, bytes, rel, title, is_primary, source, extraction_path, observed_at, is_default, bitrate, height, lang, codecs, sources) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
             params![
                 &enclosure.feed_guid,
                 &enclosure.entity_type,
@@ -7942,6 +7976,12 @@ pub fn ingest_transaction(
                 &enclosure.source,
                 &enclosure.extraction_path,
                 enclosure.observed_at,
+                enclosure.is_default,
+                enclosure.bitrate,
+                enclosure.height,
+                &enclosure.lang,
+                &enclosure.codecs,
+                serde_json::to_string(&enclosure.sources)?,
             ],
         )?;
     }
@@ -9132,7 +9172,7 @@ pub fn get_source_item_enclosures_for_entity(
 ) -> Result<Vec<SourceItemEnclosure>, DbError> {
     let mut stmt = conn.prepare(
         "SELECT id, feed_guid, entity_type, entity_id, position, url, mime_type, bytes, rel, \
-         title, is_primary, source, extraction_path, observed_at \
+         title, is_primary, source, extraction_path, observed_at, is_default, bitrate, height, lang, codecs, sources \
          FROM source_item_enclosures \
          WHERE entity_type = ?1 AND entity_id = ?2 \
          ORDER BY position, url, id",
@@ -9153,6 +9193,12 @@ pub fn get_source_item_enclosures_for_entity(
             source: row.get(11)?,
             extraction_path: row.get(12)?,
             observed_at: row.get(13)?,
+            is_default: row.get(14)?,
+            bitrate: row.get(15)?,
+            height: row.get(16)?,
+            lang: row.get(17)?,
+            codecs: row.get(18)?,
+            sources: enclosure_sources_column(row, 19)?,
         })
     })?;
     let mut result = Vec::new();
@@ -9170,7 +9216,7 @@ pub fn get_source_item_enclosures_for_feed_entity(
 ) -> Result<Vec<SourceItemEnclosure>, DbError> {
     let mut stmt = conn.prepare(
         "SELECT id, feed_guid, entity_type, entity_id, position, url, mime_type, bytes, rel, \
-         title, is_primary, source, extraction_path, observed_at \
+         title, is_primary, source, extraction_path, observed_at, is_default, bitrate, height, lang, codecs, sources \
          FROM source_item_enclosures \
          WHERE feed_guid = ?1 AND entity_type = ?2 AND entity_id = ?3 \
          ORDER BY position, url, id",
@@ -9191,6 +9237,12 @@ pub fn get_source_item_enclosures_for_feed_entity(
             source: row.get(11)?,
             extraction_path: row.get(12)?,
             observed_at: row.get(13)?,
+            is_default: row.get(14)?,
+            bitrate: row.get(15)?,
+            height: row.get(16)?,
+            lang: row.get(17)?,
+            codecs: row.get(18)?,
+            sources: enclosure_sources_column(row, 19)?,
         })
     })?;
     rows.collect::<Result<_, _>>().map_err(DbError::from)

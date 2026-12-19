@@ -581,6 +581,13 @@ pub struct SourceReleaseClaim {
     pub observed_at: i64,
 }
 
+/// One stored alternate enclosure source (ADR 0132 section 2)
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceItemEnclosureSource {
+    pub uri: String,
+    pub content_type: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceItemEnclosure {
     pub id: Option<i64>,
@@ -597,6 +604,18 @@ pub struct SourceItemEnclosure {
     pub source: String,
     pub extraction_path: String,
     pub observed_at: i64,
+    #[serde(default)]
+    pub is_default: bool,
+    #[serde(default)]
+    pub bitrate: Option<i64>,
+    #[serde(default)]
+    pub height: Option<i64>,
+    #[serde(default)]
+    pub lang: Option<String>,
+    #[serde(default)]
+    pub codecs: Option<String>,
+    #[serde(default)]
+    pub sources: Vec<SourceItemEnclosureSource>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

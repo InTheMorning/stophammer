@@ -317,6 +317,14 @@ pub struct IngestLink {
     pub label: Option<String>,
 }
 
+/// One alternate enclosure source from the crawler (ADR 0132 section 2)
+#[derive(Debug, Deserialize)]
+pub struct IngestAlternateEnclosureSource {
+    pub uri: String,
+    #[serde(default)]
+    pub content_type: Option<String>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct IngestAlternateEnclosure {
     pub position: i64,
@@ -327,6 +335,18 @@ pub struct IngestAlternateEnclosure {
     pub title: Option<String>,
     #[serde(default)]
     pub extraction_path: String,
+    #[serde(default)]
+    pub is_default: bool,
+    #[serde(default)]
+    pub bitrate: Option<i64>,
+    #[serde(default)]
+    pub height: Option<i64>,
+    #[serde(default)]
+    pub lang: Option<String>,
+    #[serde(default)]
+    pub codecs: Option<String>,
+    #[serde(default)]
+    pub sources: Vec<IngestAlternateEnclosureSource>,
 }
 
 #[derive(Debug, Deserialize)]

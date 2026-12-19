@@ -1994,6 +1994,12 @@ fn ingest_request_example() -> Value {
                     "bytes": 12000000,
                     "rel": "alternate",
                     "title": "Lossless",
+                    "is_default": false,
+                    "bitrate": 1000000,
+                    "height": null,
+                    "lang": "en",
+                    "codecs": null,
+                    "sources": [{"uri": "https://example.com/track.flac", "content_type": "audio/flac"}],
                     "extraction_path": "track.podcast:alternateEnclosure[0]"
                 }],
                 "track_number": 1,

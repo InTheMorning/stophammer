@@ -1558,6 +1558,12 @@ fn build_source_item_enclosures(
             bytes: primary_bytes,
             rel: None,
             title: None,
+            is_default: false,
+            bitrate: None,
+            height: None,
+            lang: None,
+            codecs: None,
+            sources: Vec::new(),
             is_primary: true,
             source: "rss_enclosure".to_string(),
             extraction_path: format!("{entity_type}.enclosure"),
@@ -1581,6 +1587,19 @@ fn build_source_item_enclosures(
             bytes: enclosure.bytes,
             rel: enclosure.rel.clone(),
             title: enclosure.title.clone(),
+            is_default: enclosure.is_default,
+            bitrate: enclosure.bitrate,
+            height: enclosure.height,
+            lang: enclosure.lang.clone(),
+            codecs: enclosure.codecs.clone(),
+            sources: enclosure
+                .sources
+                .iter()
+                .map(|source| model::SourceItemEnclosureSource {
+                    uri: source.uri.clone(),
+                    content_type: source.content_type.clone(),
+                })
+                .collect(),
             is_primary: false,
             source: "podcast_alternate_enclosure".to_string(),
             extraction_path: if enclosure.extraction_path.trim().is_empty() {

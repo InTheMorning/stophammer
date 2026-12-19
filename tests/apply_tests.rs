@@ -1137,7 +1137,7 @@ fn apply_source_release_claims_replaced() {
 #[test]
 fn apply_source_item_enclosures_replaced() {
     use stophammer::event::{Event, EventPayload, EventType, SourceItemEnclosuresReplacedPayload};
-    use stophammer::model::SourceItemEnclosure;
+    use stophammer::model::{SourceItemEnclosure, SourceItemEnclosureSource};
 
     let db = common::test_db_arc();
     let pool = common::wrap_pool(db.clone());
@@ -1167,6 +1167,15 @@ fn apply_source_item_enclosures_replaced() {
             bytes: Some(222),
             rel: Some("alternate".into()),
             title: Some("Lossless".into()),
+            is_default: true,
+            bitrate: Some(192_000),
+            height: Some(720),
+            lang: Some("en".into()),
+            codecs: Some("flac".into()),
+            sources: vec![SourceItemEnclosureSource {
+                uri: "ipfs://source".into(),
+                content_type: Some("audio/flac".into()),
+            }],
             is_primary: false,
             source: "podcast_alternate_enclosure".into(),
             extraction_path: "track.podcast:alternateEnclosure".into(),
@@ -1207,6 +1216,21 @@ fn apply_source_item_enclosures_replaced() {
     assert_eq!(stored.0, "https://cdn.example.com/song.flac");
     assert_eq!(stored.1.as_deref(), Some("audio/flac"));
     assert_eq!(stored.2, 0);
+    let conn = db.lock().expect("lock after apply");
+    let rows = stophammer::db::get_source_item_enclosures_for_feed(&conn, "feed-enclosure-1")
+        .expect("read enclosure sources");
+    assert!(rows[0].is_default);
+    assert_eq!(rows[0].bitrate, Some(192_000));
+    assert_eq!(rows[0].height, Some(720));
+    assert_eq!(rows[0].lang.as_deref(), Some("en"));
+    assert_eq!(rows[0].codecs.as_deref(), Some("flac"));
+    assert_eq!(
+        rows[0].sources,
+        vec![SourceItemEnclosureSource {
+            uri: "ipfs://source".into(),
+            content_type: Some("audio/flac".into()),
+        }]
+    );
 }
 
 // ---------------------------------------------------------------------------

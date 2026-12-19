@@ -315,11 +315,17 @@
   },
   "LiveItemAlternateEnclosureResponse": {
     "properties": [
+      "bitrate",
       "bytes",
+      "codecs",
       "extraction_path",
+      "height",
+      "is_default",
+      "lang",
       "mime_type",
       "position",
       "rel",
+      "sources",
       "title",
       "url"
     ]
@@ -697,16 +703,22 @@
   },
   "SourceItemEnclosureResponse": {
     "properties": [
+      "bitrate",
       "bytes",
+      "codecs",
       "entity_id",
       "entity_type",
       "extraction_path",
+      "height",
+      "is_default",
       "is_primary",
+      "lang",
       "mime_type",
       "observed_at",
       "position",
       "rel",
       "source",
+      "sources",
       "title",
       "url"
     ]
@@ -936,6 +948,12 @@
       "target_medium",
       "target_resolution",
       "work_feed_guid"
+    ]
+  },
+  "EnclosureSourceResponse": {
+    "properties": [
+      "content_type",
+      "uri"
     ]
   }
 }

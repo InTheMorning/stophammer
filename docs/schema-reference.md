@@ -182,6 +182,21 @@ Purpose: preserved release-like claims from feeds, tracks, and live items.
 ### `source_item_enclosures`
 Purpose: preserved primary and alternate enclosure variants for tracks and live items.
 
+ADR 0132 section 2 adds these columns:
+
+| Column | Type | Value |
+| --- | --- | --- |
+| `is_default` | `INTEGER NOT NULL DEFAULT 0` | The default flag of the alternate. |
+| `bitrate` | `INTEGER` | Bits each second, or null. |
+| `height` | `INTEGER` | Height in pixels, or null. |
+| `lang` | `TEXT` | The language from the feed, or null. |
+| `codecs` | `TEXT` | The codecs from the feed, or null. |
+| `sources` | `TEXT NOT NULL DEFAULT '[]'` | A JSON list of `{uri, content_type}` objects in feed sequence. |
+
+The node keeps each source scheme.
+The primary enclosure has `is_default` `false`, null attributes and an empty `sources` list.
+Migration 0083 fills each earlier alternate with its stored `url` and a null `content_type`.
+
 ### `source_item_transcripts`
 Purpose: preserved transcript URLs and metadata for tracks and live items from `podcast:transcript` tags.
 

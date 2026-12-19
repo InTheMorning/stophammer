@@ -13798,6 +13798,26 @@
           }
         }
       },
+      "EnclosureSourceResponse": {
+        "type": "object",
+        "description": "One web source of an enclosure (ADR 0132 section 3).",
+        "required": [
+          "uri"
+        ],
+        "properties": {
+          "content_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The source content type, or null (ADR 0132 section 3)."
+          },
+          "uri": {
+            "type": "string",
+            "description": "The web URI after the URL check (ADR 0132 section 3)."
+          }
+        }
+      },
       "ErrorBody": {
         "type": "object",
         "required": [
@@ -14976,9 +14996,19 @@
         "required": [
           "position",
           "url",
-          "extraction_path"
+          "extraction_path",
+          "is_default",
+          "sources"
         ],
         "properties": {
+          "bitrate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Bits each second, or null (ADR 0132 section 3)."
+          },
           "bytes": {
             "type": [
               "integer",
@@ -14986,8 +15016,34 @@
             ],
             "format": "int64"
           },
+          "codecs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The codecs from the feed, or null (ADR 0132 section 3)."
+          },
           "extraction_path": {
             "type": "string"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Height in pixels, or null (ADR 0132 section 3)."
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "The default flag from the feed (ADR 0132 section 3)."
+          },
+          "lang": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The language from the feed, or null (ADR 0132 section 3)."
           },
           "mime_type": {
             "type": [
@@ -15004,6 +15060,13 @@
               "string",
               "null"
             ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnclosureSourceResponse"
+            },
+            "description": "Web sources in stored sequence (ADR 0132 section 3)."
           },
           "title": {
             "type": [
@@ -16672,15 +16735,32 @@
           "is_primary",
           "source",
           "extraction_path",
-          "observed_at"
+          "observed_at",
+          "is_default",
+          "sources"
         ],
         "properties": {
+          "bitrate": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Bits each second, or null (ADR 0132 section 3)."
+          },
           "bytes": {
             "type": [
               "integer",
               "null"
             ],
             "format": "int64"
+          },
+          "codecs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The codecs from the feed, or null (ADR 0132 section 3)."
           },
           "entity_id": {
             "type": "string"
@@ -16691,8 +16771,27 @@
           "extraction_path": {
             "type": "string"
           },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Height in pixels, or null (ADR 0132 section 3)."
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "The default flag from the feed (ADR 0132 section 3)."
+          },
           "is_primary": {
             "type": "boolean"
+          },
+          "lang": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The language from the feed, or null (ADR 0132 section 3)."
           },
           "mime_type": {
             "type": [
@@ -16716,6 +16815,13 @@
           },
           "source": {
             "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnclosureSourceResponse"
+            },
+            "description": "Web sources in stored sequence (ADR 0132 section 3)."
           },
           "title": {
             "type": [

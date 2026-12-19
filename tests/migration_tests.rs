@@ -1043,8 +1043,8 @@ fn open_db_runs_feed_url_observations_migration_at_the_adr_0046_watermark() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 76,
-        "the runner records version 76 after migration 0082"
+        recorded_version, 77,
+        "the runner records version 77 after migration 0083"
     );
 }
 
@@ -1162,8 +1162,8 @@ fn open_db_runs_feed_release_artist_source_migration_at_the_adr_0046_watermark()
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 76,
-        "the runner records version 76 after migration 0082"
+        recorded_version, 77,
+        "the runner records version 77 after migration 0083"
     );
 }
 
@@ -1218,8 +1218,8 @@ fn open_db_runs_source_gone_answers_migration_at_position_39() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 76,
-        "the runner records version 76 after migration 0082"
+        recorded_version, 77,
+        "the runner records version 77 after migration 0083"
     );
 }
 
@@ -1282,8 +1282,8 @@ fn open_db_runs_drop_proof_tables_migration_at_position_40() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 76,
-        "the runner records version 76 after migration 0082"
+        recorded_version, 77,
+        "the runner records version 77 after migration 0083"
     );
 
     let trigger_sql: String = conn
@@ -1659,7 +1659,7 @@ fn migration_0071_adds_the_source_answer_kind_and_0072_runs_after_it() {
             row.get(0)
         })
         .expect("read migration version");
-    assert_eq!(version, 76);
+    assert_eq!(version, 77);
 }
 
 #[test]
@@ -1801,4 +1801,39 @@ fn migration_0080_changes_nothing_when_it_fails_and_then_runs_again() {
         .expect("run migration 0080 again");
     assert!(quality_table_has_no_rowid(&conn));
     assert_eq!(quality_rows(&conn), before);
+}
+
+#[test]
+fn adr0132_migration_fills_only_alternate_sources() {
+    let conn = rusqlite::Connection::open_in_memory().expect("open database");
+    apply_migration_files_through(&conn, "0082_person_feeds.sql");
+    conn.execute_batch(
+        "INSERT INTO feeds (feed_guid, feed_url, title, title_lower, created_at, updated_at)
+         VALUES ('source-feed', 'https://a.example/feed.xml', 'Source', 'source', 1, 1);
+         INSERT INTO source_item_enclosures
+         (feed_guid, entity_type, entity_id, position, url, is_primary, source, extraction_path, observed_at)
+         VALUES ('source-feed', 'track', 'song', 0, 'https://a.example/main.mp3', 1, 'rss_enclosure', 'entity.enclosure', 1),
+                ('source-feed', 'track', 'song', 1, 'https://a.example/x.mp3', 0, 'podcast_alternate_enclosure', 'entity.podcast:alternateEnclosure', 1);",
+    ).expect("insert earlier rows");
+    conn.execute_batch(include_str!(
+        "../migrations/0083_alternate_enclosure_sources.sql"
+    ))
+    .expect("apply migration 0083");
+    let rows = stophammer::db::get_source_item_enclosures_for_feed(&conn, "source-feed")
+        .expect("read migrated rows");
+    assert!(rows[0].sources.is_empty());
+    assert_eq!(
+        rows[1].sources,
+        vec![stophammer::model::SourceItemEnclosureSource {
+            uri: "https://a.example/x.mp3".into(),
+            content_type: None,
+        }]
+    );
+    for row in rows {
+        assert!(!row.is_default);
+        assert_eq!(row.bitrate, None);
+        assert_eq!(row.height, None);
+        assert_eq!(row.lang, None);
+        assert_eq!(row.codecs, None);
+    }
 }
