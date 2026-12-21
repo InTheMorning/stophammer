@@ -424,7 +424,7 @@ async fn unsupported_and_invalid_filters_give_structured_errors() {
     for route in ROUTES {
         cases.push((format!("/v1/{route}?min_duration=1"), "unsupported_filter"));
     }
-    for field in ["role=artist", "kind=album"] {
+    for field in ["role=artist", "agreed_role_other_than=artist", "kind=album"] {
         cases.push((format!("/v1/artist-names?{field}"), "unsupported_filter"));
     }
     for spec in stophammer::query::SEARCH_FILTERS {
@@ -483,6 +483,7 @@ async fn capabilities_match_handler_acceptance_and_openapi() {
         ("max_duration", "9"),
         ("host", "keep.example"),
         ("role", "curator"),
+        ("agreed_role_other_than", "artist"),
     ];
     let spec = serde_json::to_value(stophammer::openapi::readonly_document()).expect("OpenAPI");
     for route in ROUTES {

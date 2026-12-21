@@ -7,6 +7,9 @@ request of the orchestrator for the operator.
 - Bar: crosses repositories. The clients send `role` and `not_role` only
   when the node gives the capability name of §5.
 - Changes: [ADR 0100](0100-the-search.md) items 15, 16, 18, 19 and 27.
+- Changed by: [ADR 0133](0133-a-filter-keeps-the-feeds-with-an-agreed-role.md)
+  §3, for §4. The copy also gives the agreed roles of each publisher feed to
+  the filter `agreed_role_other_than`.
 - Changes: [ADR 0119](0119-a-list-in-memory-is-built-in-the-background.md)
   §1. The search reads the copy of the artist list.
 - Uses: [ADR 0126](0126-the-lists-and-their-rows.md) item 14 for

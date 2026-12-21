@@ -584,6 +584,11 @@ pub const SEARCH_FILTERS: &[SearchFilterSpec] = &[
         name: "not_role",
         types: &["publisher"],
     },
+    // ADR 0133 §2.
+    SearchFilterSpec {
+        name: "agreed_role_other_than",
+        types: &["publisher"],
+    },
 ];
 
 /// The release kinds that `kind` accepts. ADR 0080 §2.
@@ -781,6 +786,12 @@ struct FeedResponse {
     /// `two_way_link_count`. ADR 0126 item 14.
     #[serde(skip_serializing_if = "Option::is_none")]
     one_way_link_count: Option<i64>,
+    /// The image URLs of at most 4 linked releases of a publisher feed, in
+    /// the order of the rows: confirmed albums, confirmed playlists, then
+    /// one-way albums. Present only with `two_way_link_count`. ADR 0126
+    /// item 14.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cover_image_urls: Option<Vec<String>>,
     /// Confirmed playlist links. ADR 0102 §3.
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_playlist_link_count: Option<i64>,
@@ -1498,6 +1509,12 @@ struct SearchResponseItem {
     /// Present only with `include=link_facts` (ADR 0130 section 5).
     #[serde(skip_serializing_if = "Option::is_none")]
     one_way_link_count: Option<i64>,
+    /// The image URLs of at most 4 linked releases of a publisher feed, in
+    /// the order of the rows: confirmed albums, confirmed playlists, then
+    /// one-way albums. Present only with `two_way_link_count`. ADR 0126
+    /// item 14.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cover_image_urls: Option<Vec<String>>,
     /// Confirmed playlist links. ADR 0102 §3.
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_playlist_link_count: Option<i64>,
@@ -2668,12 +2685,17 @@ fn confirmed_and_unconfirmed_release_artists(
     (confirmed, unconfirmed)
 }
 
+/// The most entries of `cover_image_urls` on one row. ADR 0126 item 14.
+const COVER_IMAGE_URL_LIMIT: usize = 4;
+
 /// The link facts of one publisher feed. ADR 0068 §1.
 #[derive(Debug, Clone)]
 struct LinkFacts {
     two_way_link_count: i64,
     /// ADR 0126 item 14: the `publisher_to_music` rows that are not two-way.
     one_way_link_count: i64,
+    /// ADR 0126 item 14: at most [`COVER_IMAGE_URL_LIMIT`] image URLs.
+    cover_image_urls: Vec<String>,
     two_way_playlist_link_count: i64,
     stated_rels: Vec<String>,
     agreed_roles: Vec<String>,
@@ -2682,6 +2704,14 @@ struct LinkFacts {
     first_named_count: i64,
     /// ADR 0092 §1: the confirmed links for each `episode_count` of the album.
     release_track_counts: BTreeMap<i64, i64>,
+}
+
+/// ADR 0126 item 14: a `publisher_to_music` row with one side only. A conflict
+/// row is two-way.
+fn is_one_way_album(row: &PublisherResponse) -> bool {
+    row.direction == "publisher_to_music"
+        && !row.two_way_validated
+        && row.role_agreement.as_deref() != Some("conflict")
 }
 
 /// Derives [`LinkFacts`] from the `publisher` view rows of one feed, as
@@ -2696,19 +2726,22 @@ fn link_facts(rows: &[PublisherResponse]) -> LinkFacts {
         .collect();
     // ADR 0126 item 14: a one-way link has one side only. A conflict row is
     // two-way, so it is in neither count.
-    let one_way = rows
-        .iter()
-        .filter(|row| {
-            row.direction == "publisher_to_music"
-                && !row.two_way_validated
-                && row.role_agreement.as_deref() != Some("conflict")
-        })
-        .count();
+    let one_way = rows.iter().filter(|row| is_one_way_album(row)).count();
     // ADR 0102 §3: playlist links stay separate from album link facts.
-    let confirmed_playlists = rows
+    let confirmed_playlists: Vec<&PublisherResponse> = rows
         .iter()
         .filter(|row| row.direction == "publisher_to_playlist" && is_confirmed_link(row))
-        .count();
+        .collect();
+    // ADR 0126 item 14: confirmed albums, then confirmed playlists, then
+    // one-way albums, each in the sequence of the rows.
+    let cover_image_urls = confirmed
+        .iter()
+        .copied()
+        .chain(confirmed_playlists.iter().copied())
+        .chain(rows.iter().filter(|row| is_one_way_album(row)))
+        .filter_map(|row| web_url_or_none(row.remote_feed_image_url.as_deref()))
+        .take(COVER_IMAGE_URL_LIMIT)
+        .collect();
     let stated_rels: std::collections::BTreeSet<String> = confirmed
         .iter()
         .filter_map(|row| row.publisher_rel.as_deref())
@@ -2734,7 +2767,8 @@ fn link_facts(rows: &[PublisherResponse]) -> LinkFacts {
     LinkFacts {
         two_way_link_count: i64::try_from(confirmed.len()).unwrap_or(i64::MAX),
         one_way_link_count: i64::try_from(one_way).unwrap_or(i64::MAX),
-        two_way_playlist_link_count: i64::try_from(confirmed_playlists).unwrap_or(i64::MAX),
+        cover_image_urls,
+        two_way_playlist_link_count: i64::try_from(confirmed_playlists.len()).unwrap_or(i64::MAX),
         first_named_count: i64::try_from(first_named).unwrap_or(i64::MAX),
         stated_rels: stated_rels.into_iter().collect(),
         agreed_roles: agreed_roles.into_iter().collect(),
@@ -3026,6 +3060,7 @@ fn build_feed_response(
         unconfirmed_release_artists: None,
         two_way_link_count: None,
         one_way_link_count: None,
+        cover_image_urls: None,
         two_way_playlist_link_count: None,
         confirmed_publisher: None,
         unconfirmed_publisher: None,
@@ -6512,24 +6547,29 @@ fn feed_list_row_to_response(
     let (
         two_way_link_count,
         one_way_link_count,
+        cover_image_urls,
         two_way_playlist_link_count,
         stated_rels,
         agreed_roles,
         listed_confirmed,
         first_named_count,
         release_track_counts,
-    ) = facts.map_or((None, None, None, None, None, None, None, None), |facts| {
-        (
-            Some(facts.two_way_link_count),
-            Some(facts.one_way_link_count),
-            Some(facts.two_way_playlist_link_count),
-            Some(facts.stated_rels),
-            Some(facts.agreed_roles),
-            Some(facts.confirmed_release_artists),
-            Some(facts.first_named_count),
-            Some(facts.release_track_counts),
-        )
-    });
+    ) = facts.map_or(
+        (None, None, None, None, None, None, None, None, None),
+        |facts| {
+            (
+                Some(facts.two_way_link_count),
+                Some(facts.one_way_link_count),
+                Some(facts.cover_image_urls),
+                Some(facts.two_way_playlist_link_count),
+                Some(facts.stated_rels),
+                Some(facts.agreed_roles),
+                Some(facts.confirmed_release_artists),
+                Some(facts.first_named_count),
+                Some(facts.release_track_counts),
+            )
+        },
+    );
     let (confirmed_publisher, unconfirmed_publisher) =
         playlist_publishers_for_feed(conn, group, &r.feed_guid, r.raw_medium.as_deref())?;
     Ok(FeedResponse {
@@ -6562,6 +6602,7 @@ fn feed_list_row_to_response(
         unconfirmed_release_artists: None,
         two_way_link_count,
         one_way_link_count,
+        cover_image_urls,
         two_way_playlist_link_count,
         confirmed_publisher,
         unconfirmed_publisher,
@@ -7325,6 +7366,13 @@ struct ArtistNameRow {
     /// `two_way_link_count`. ADR 0126 item 14.
     #[serde(skip_serializing_if = "Option::is_none")]
     one_way_link_count: Option<i64>,
+    /// The image URLs of at most 4 releases. On a `publisher` row with
+    /// `include=link_facts`: the linked releases, confirmed albums first,
+    /// then confirmed playlists, then one-way albums (ADR 0126 item 14). On
+    /// a `name` row, with no include: the releases of `release_count`, newest
+    /// first (ADR 0126 item 30).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cover_image_urls: Option<Vec<String>>,
     /// Confirmed playlist links with `include=link_facts`. ADR 0102 §3.
     #[serde(skip_serializing_if = "Option::is_none")]
     two_way_playlist_link_count: Option<i64>,
@@ -7377,6 +7425,7 @@ impl ArtistNameRow {
     fn with_link_facts(mut self, facts: LinkFacts) -> Self {
         self.two_way_link_count = Some(facts.two_way_link_count);
         self.one_way_link_count = Some(facts.one_way_link_count);
+        self.cover_image_urls = Some(facts.cover_image_urls);
         self.two_way_playlist_link_count = Some(facts.two_way_playlist_link_count);
         self.stated_rels = Some(facts.stated_rels);
         self.agreed_roles = Some(facts.agreed_roles);
@@ -7400,6 +7449,7 @@ impl ArtistNameRow {
         // ADR 0092 §1: a `name` row gives its map with no include, as it
         // gives `release_count`.
         if self.kind == "publisher" {
+            self.cover_image_urls = None;
             self.release_track_counts = None;
         }
         self
@@ -7418,8 +7468,32 @@ struct ArtistNameGroup {
     /// `BTreeMap` key orders by byte value, which is code point order for a
     /// UTF-8 `String` (ADR 0070 §1).
     raw_counts: BTreeMap<String, i64>,
+    /// The raw `image_url` of each release of the group, in the sequence of
+    /// `feed_guids`. ADR 0126 item 30.
+    images: Vec<Option<String>>,
     /// The releases of the group for each `episode_count`. ADR 0092 §1.
     track_counts: BTreeMap<i64, i64>,
+}
+
+/// ADR 0126 item 30: the image URLs of a `name` row. The releases go newest
+/// `newest_item_at` first, a release with no date last, then by feed GUID.
+/// A value that is not a web URL is skipped. No value is removed as a
+/// duplicate. The result has at most [`COVER_IMAGE_URL_LIMIT`] entries.
+fn name_cover_image_urls<'a>(
+    releases: impl IntoIterator<Item = (&'a str, Option<i64>, Option<&'a str>)>,
+) -> Vec<String> {
+    let mut releases: Vec<_> = releases.into_iter().collect();
+    releases.sort_by(|a, b| {
+        a.1.is_none()
+            .cmp(&b.1.is_none())
+            .then_with(|| b.1.cmp(&a.1))
+            .then_with(|| a.0.cmp(b.0))
+    });
+    releases
+        .into_iter()
+        .filter_map(|(_, _, image)| web_url_or_none(image))
+        .take(COVER_IMAGE_URL_LIMIT)
+        .collect()
 }
 
 impl ArtistNameGroup {
@@ -7475,21 +7549,36 @@ struct PublisherFeedRow {
     release_artist_source: Option<String>,
 }
 
+/// One row of [`music_feed_artist_rows`].
+struct MusicFeedArtistRow {
+    feed_guid: String,
+    raw_artist: String,
+    episode_count: i64,
+    /// The raw `image_url` of the feed. ADR 0126 item 30.
+    image_url: Option<String>,
+}
+
 /// Reads every feed with the default medium of the group and a non-null
-/// `release_artist`: its GUID and its raw `release_artist`. ADR 0070 §4: a release with a
-/// null `release_artist` gives no row, so the query skips it here.
+/// `release_artist`: its GUID, its raw `release_artist`, its `episode_count`
+/// and its raw `image_url`. ADR 0070 §4: a release with a null
+/// `release_artist` gives no row, so the query skips it here.
 fn music_feed_artist_rows(
     conn: &rusqlite::Connection,
     group: MediumGroup,
-) -> Result<Vec<(String, String, i64)>, api::ApiError> {
+) -> Result<Vec<MusicFeedArtistRow>, api::ApiError> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT feed_guid, release_artist, episode_count FROM feeds \
+        "SELECT feed_guid, release_artist, episode_count, image_url FROM feeds \
          WHERE lower(raw_medium) = ?2 AND release_artist IS NOT NULL AND {}",
         db::feed_group_condition("feeds", 1)
     ))?;
     let rows = stmt
         .query_map(params![group.name(), default_medium_of(group)], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            Ok(MusicFeedArtistRow {
+                feed_guid: row.get(0)?,
+                raw_artist: row.get(1)?,
+                episode_count: row.get(2)?,
+                image_url: row.get(3)?,
+            })
         })?
         .collect::<Result<_, _>>()?;
     Ok(rows)
@@ -7505,6 +7594,9 @@ struct ArtistNameList {
     /// The feed GUIDs of the releases of each `name` row, by its `key`.
     /// `release_count` is the length of the same list. ADR 0071 §4.
     name_releases: BTreeMap<String, Vec<String>>,
+    /// The raw `image_url` of each release of `name_releases`, by feed GUID.
+    /// ADR 0126 item 30.
+    release_images: BTreeMap<String, Option<String>>,
     /// Sorted publisher GUIDs for each role token. ADR 0124 §4.
     role_feeds: BTreeMap<String, Vec<String>>,
     /// The positions in `rows` in the date sequence of ADR 0089 §2, newest
@@ -7516,6 +7608,22 @@ impl ArtistNameList {
     /// The publisher GUIDs with `token` in their role set. ADR 0124 §4.
     fn feeds_for_role(&self, token: &str) -> &[String] {
         self.role_feeds.get(token).map_or(&[], Vec::as_slice)
+    }
+
+    /// The publisher GUIDs whose `agreed_roles` holds a token that is not
+    /// `token`. The build sets `agreed_roles` on each `publisher` row with
+    /// `link_facts`. ADR 0133 §1 and §3.
+    fn feeds_with_agreed_role_other_than(&self, token: &str) -> BTreeSet<String> {
+        self.rows
+            .iter()
+            .filter(|row| row.kind == "publisher")
+            .filter(|row| {
+                row.agreed_roles
+                    .as_deref()
+                    .is_some_and(|roles| roles.iter().any(|role| role != token))
+            })
+            .filter_map(|row| row.feed_guid.clone())
+            .collect()
     }
 }
 
@@ -7607,6 +7715,7 @@ fn build_artist_name_list(
                 newest_release_at,
                 two_way_link_count: None,
                 one_way_link_count: None,
+                cover_image_urls: None,
                 two_way_playlist_link_count: None,
                 stated_rels: None,
                 agreed_roles: None,
@@ -7623,7 +7732,13 @@ fn build_artist_name_list(
     }
 
     let mut by_artist: BTreeMap<String, ArtistNameGroup> = BTreeMap::new();
-    for (feed_guid, raw_artist, episode_count) in music_feed_artist_rows(conn, group)? {
+    for MusicFeedArtistRow {
+        feed_guid,
+        raw_artist,
+        episode_count,
+        image_url,
+    } in music_feed_artist_rows(conn, group)?
+    {
         if raw_artist.trim().is_empty() {
             continue;
         }
@@ -7634,10 +7749,12 @@ fn build_artist_name_list(
         let key = sort_key(&raw_artist);
         let entry = by_artist.entry(key).or_default();
         entry.feed_guids.push(feed_guid);
+        entry.images.push(image_url);
         *entry.track_counts.entry(episode_count).or_insert(0) += 1;
         *entry.raw_counts.entry(raw_artist).or_insert(0) += 1;
     }
     let mut name_releases = BTreeMap::new();
+    let mut release_images = BTreeMap::new();
     for (key, artist) in by_artist {
         let release_count = i64::try_from(artist.feed_guids.len()).unwrap_or(i64::MAX);
         rows.push(ArtistNameRow {
@@ -7653,6 +7770,20 @@ fn build_artist_name_list(
             newest_release_at: newest_of(&artist.feed_guids),
             two_way_link_count: None,
             one_way_link_count: None,
+            // ADR 0126 item 30: the images of the releases, newest first.
+            cover_image_urls: Some(name_cover_image_urls(
+                artist
+                    .feed_guids
+                    .iter()
+                    .zip(&artist.images)
+                    .map(|(guid, image)| {
+                        (
+                            guid.as_str(),
+                            release_dates.get(guid).copied().flatten(),
+                            image.as_deref(),
+                        )
+                    }),
+            )),
             two_way_playlist_link_count: None,
             stated_rels: None,
             agreed_roles: None,
@@ -7662,6 +7793,9 @@ fn build_artist_name_list(
             release_artist_source: None,
             release_track_counts: Some(artist.track_counts),
         });
+        for (guid, image) in artist.feed_guids.iter().zip(artist.images) {
+            release_images.insert(guid.clone(), image);
+        }
         name_releases.insert(key, artist.feed_guids);
     }
 
@@ -7683,6 +7817,7 @@ fn build_artist_name_list(
     Ok(ArtistNameList {
         rows,
         name_releases,
+        release_images,
         role_feeds,
         by_date,
     })
@@ -8349,7 +8484,10 @@ fn parse_filter_fields(
             }
             continue;
         }
-        if matches!(name.as_str(), "role" | "not_role") {
+        if matches!(
+            name.as_str(),
+            "role" | "not_role" | "agreed_role_other_than"
+        ) {
             let tokens = rel_tokens(value);
             if tokens.len() != 1 {
                 return Err(filter_error(
@@ -8360,6 +8498,8 @@ fn parse_filter_fields(
             }
             if name == "role" {
                 filters.values.role = tokens.into_iter().next();
+            } else if name == "agreed_role_other_than" {
+                filters.values.agreed_role_other_than = tokens.into_iter().next();
             } else {
                 filters.values.not_roles.extend(tokens);
             }
@@ -8521,12 +8661,16 @@ fn filtered_artist_rows(
                 continue;
             }
         } else {
-            let releases = list
+            let named = list
                 .name_releases
                 .get(&row.key)
                 .into_iter()
                 .flatten()
-                .filter_map(|guid| kept.get(guid))
+                .filter_map(|guid| kept.get(guid).map(|release| (guid, release)))
+                .collect::<Vec<_>>();
+            let releases = named
+                .iter()
+                .map(|(_, release)| *release)
                 .collect::<Vec<_>>();
             if releases.is_empty() {
                 continue;
@@ -8538,6 +8682,13 @@ fn filtered_artist_rows(
             }
             row.release_track_counts = Some(counts);
             row.newest_release_at = releases.iter().filter_map(|(_, date)| *date).max();
+            // ADR 0126 items 30 and 59: the images of the kept releases.
+            row.cover_image_urls = Some(name_cover_image_urls(named.iter().map(
+                |(guid, (_, date))| {
+                    let image = list.release_images.get(*guid).and_then(Option::as_deref);
+                    (guid.as_str(), *date, image)
+                },
+            )));
         }
         rows.push(row);
     }
@@ -8551,8 +8702,14 @@ fn resolve_filter_roles(
     group: MediumGroup,
     filters: &mut crate::search::SearchFilters,
 ) -> Result<(), api::ApiError> {
+    if filters.values.role.is_none()
+        && filters.values.not_roles.is_empty()
+        && filters.values.agreed_role_other_than.is_none()
+    {
+        return Ok(());
+    }
+    let list = state.list_copies.artist_names.get(conn, group)?;
     if filters.values.role.is_some() || !filters.values.not_roles.is_empty() {
-        let list = state.list_copies.artist_names.get(conn, group)?;
         filters.values.role_feeds = filters
             .values
             .role
@@ -8566,6 +8723,18 @@ fn resolve_filter_roles(
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
+    }
+    // ADR 0133 §2 and §3: a row must agree with `role` and with
+    // `agreed_role_other_than`, so the two GUID sets intersect.
+    if let Some(token) = filters.values.agreed_role_other_than.as_deref() {
+        let agreed = list.feeds_with_agreed_role_other_than(token);
+        filters.values.role_feeds = Some(match filters.values.role_feeds.take() {
+            Some(role_feeds) => role_feeds
+                .into_iter()
+                .filter(|guid| agreed.contains(guid))
+                .collect(),
+            None => agreed.into_iter().collect(),
+        });
     }
     Ok(())
 }
@@ -9074,6 +9243,7 @@ async fn handle_search(
                     let (
                         two_way_link_count,
                         one_way_link_count,
+                        cover_image_urls,
                         two_way_playlist_link_count,
                         stated_rels,
                         agreed_roles,
@@ -9085,6 +9255,7 @@ async fn handle_search(
                         (
                             Some(facts.two_way_link_count),
                             Some(facts.one_way_link_count),
+                            Some(facts.cover_image_urls),
                             Some(facts.two_way_playlist_link_count),
                             Some(facts.stated_rels),
                             Some(facts.agreed_roles),
@@ -9093,7 +9264,7 @@ async fn handle_search(
                             Some(facts.release_track_counts),
                         )
                     } else {
-                        (None, None, None, None, None, None, None, None)
+                        (None, None, None, None, None, None, None, None, None)
                     };
 
                     let (npubs, websites) = if r.entity_type == "person" {
@@ -9175,6 +9346,7 @@ async fn handle_search(
                         duration_secs: summary.duration_secs,
                         two_way_link_count,
                         one_way_link_count,
+                        cover_image_urls,
                         two_way_playlist_link_count,
                         stated_rels,
                         agreed_roles,

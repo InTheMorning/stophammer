@@ -458,6 +458,8 @@ pub struct ValueFilters {
     /// Normalized role tokens of ADR 0124 §3.
     pub role: Option<String>,
     pub not_roles: Vec<String>,
+    /// The normalized token of `agreed_role_other_than`. ADR 0133 §1.
+    pub agreed_role_other_than: Option<String>,
     /// Publisher GUIDs from the artist list copy. ADR 0124 §4.
     pub role_feeds: Option<Vec<String>>,
     pub not_role_feeds: Vec<String>,
@@ -500,6 +502,7 @@ impl ValueFilters {
             || self.max_duration.is_some()
             || self.host.is_some()
             || self.role.is_some()
+            || self.agreed_role_other_than.is_some()
     }
 
     /// The `LEFT JOIN` clauses of the feed and the track of the hit.

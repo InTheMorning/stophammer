@@ -124,6 +124,17 @@ release, except the work in the next list.
   `docs/tasks/adr-0132-task-001-parser-reads-each-source.md` and
   `docs/tasks/adr-0132-task-002-node-keeps-each-source.md`. No candidate
   holds it.
+- [ADR 0126](docs/adr/0126-the-lists-and-their-rows.md) items 14 and 30
+  give `cover_image_urls`, the images of at most 4 releases, on each
+  `publisher` row with link facts and on each `name` row of
+  `GET /v1/artist-names`, for the orchestrator request of 2026-12-21. The
+  record is `docs/tasks/cover-image-urls-task-001.md`. Only the node changes.
+  No candidate holds it.
+- [ADR 0133](docs/adr/0133-a-filter-keeps-the-feeds-with-an-agreed-role.md)
+  adds the filter `agreed_role_other_than` for `publisher` rows, for the
+  orchestrator request of 2026-12-21 (musicindex ADR 0158). The record is
+  `docs/tasks/adr-0133-task-001-agreed-role-filter.md`. Only the node
+  changes. No candidate holds it.
 
 ### Open Checks
 

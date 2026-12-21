@@ -1561,7 +1561,7 @@ With `medium=all`, or an unindexed medium, each shared filter gives `unsupported
 | Row type | Shared fields |
 |---|---|
 | `feed` | `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
-| `publisher` | `artist`, `title`, `host`, `role`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
+| `publisher` | `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
 
 Text reads the feed index row. Values read the feed row.
 The value rules are the search rules of ADR 0100 items 16, 19, and 20.
@@ -1607,6 +1607,7 @@ Lists source feeds in recent-source order for provenance/debugging workflows.
 |---|---|
 | `two_way_link_count` | The count of confirmed links: the `publisher_to_music` rows of the `publisher` view with `two_way_validated` true and a `role_agreement` that is not `"conflict"` |
 | `one_way_link_count` | The count of one-way links: the `publisher_to_music` rows of the `publisher` view with `two_way_validated` false. The album does not name this feed, or the node does not hold the album. A row with `"conflict"` is two-way, so it is in neither count. A playlist row and an album that names this feed without a row in its list are not in the count (ADR 0126 item 14) |
+| `cover_image_urls` | The image URLs of at most 4 linked releases. The sequence is: the `publisher_to_music` rows of `two_way_link_count`, then the confirmed `publisher_to_playlist` rows, then the rows of `one_way_link_count`. In each group, the sequence of the rows of the `publisher` view applies. The node skips a row with no image or with an image that is not a web URL. It does not remove a duplicate. The list can be empty (ADR 0126 item 14) |
 | `stated_rels` | The role tokens of the `publisher_rel` values of the rows of `two_way_link_count`: lowercased, different values only, sorted. `"artist producer"` gives `"artist"` and `"producer"`. Empty when no such row states one |
 | `agreed_roles` | The role tokens of the rows with `role_agreement` `"both"`, sorted. A role that only one side states is not in it |
 | `confirmed_release_artists` | The same list as a read of that feed (ADR 0061 §1) |
@@ -1671,7 +1672,7 @@ With `medium=all`, or an unindexed medium, each shared filter gives `unsupported
 | Row type | Shared fields |
 |---|---|
 | `feed` | `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
-| `publisher` | `artist`, `title`, `host`, `role`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
+| `publisher` | `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
 
 Text reads the feed index row. Values read the feed row.
 The value rules are the search rules of ADR 0100 items 16, 19, and 20.
@@ -1863,7 +1864,7 @@ Invalid values, duplicate positive fields, and more than 10 exclusions give `400
 A field can have multiple exclusions. Other unknown parameters keep the usual list behavior.
 
 The filter row type is `publisher` (ADR 0126 items 54 and 58).
-The shared fields are `artist`, `title`, `host`, `role`, `not_q`, `not_artist`, `not_title`, `not_host`, and `not_role`.
+The shared fields are `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, and `not_role`.
 The fields read the publisher feed.
 The role filter uses the full role set, with roles from music links (ADR 0124).
 The filter selects rows from the copy before the cursor and limit apply.
@@ -1878,7 +1879,7 @@ A field can have multiple exclusions. Other unknown parameters keep the usual li
 The shared fields are `artist`, `title`, `host`, `not_q`, `not_artist`, `not_title`, and `not_host`.
 Each field applies to `feed` and `publisher` (ADR 0126 items 54 and 59).
 A publisher row reads its publisher feed.
-A name row keeps only releases that match, and recalculates `release_count`, `release_track_counts`, and `newest_release_at`.
+A name row keeps only releases that match, and recalculates `release_count`, `release_track_counts`, `newest_release_at`, and `cover_image_urls`.
 A name row with no kept release is not in the response.
 
 With `sort=date`, the computed dates determine the sequence before the cursor applies.
@@ -1953,6 +1954,7 @@ Each row gives:
 | `release_count` | `null` | The number of name-level releases with this key. `GET /v1/feeds/by-name?artist_key=<key>` lists them |
 | `newest_release_at` | The newest `newest_item_at` of the music releases that name this feed, the set of `named_feed_guid`. `null` when no such release has a date | The newest `newest_item_at` of the releases that the row counts, the set of `artist_key`. `null` when no such release has a date |
 | `release_track_counts` | With `include=link_facts` only: the map of `GET /v1/feeds/recent` for the releases of `two_way_link_count` | Always: an object from an `episode_count`, as text, to the number of the releases of `release_count` with it. The values sum to `release_count` (ADR 0092 §1) |
+| `cover_image_urls` | With `include=link_facts` only: the list of `GET /v1/feeds/recent` (ADR 0126 item 14) | Always: the image URLs of at most 4 of the releases of `release_count`, newest `newest_item_at` first, then by `feed_guid`. A release with no date is last. The node skips a release with no image or with an image that is not a web URL. It does not remove a duplicate (ADR 0126 item 30) |
 
 The node does not merge a `publisher` row and a `name` row that share the
 same text. The two rows can show together, each with its own `kind`.
@@ -2539,7 +2541,7 @@ A positive text field excludes such a track. A text exclusion keeps it.
 
 Shared filter errors give `error`, `code` and `filter` (ADR 0126 item 55).
 The code is `invalid_filter` for an invalid value.
-The fields `role` and `not_role` give `unsupported_filter`.
+The fields `role`, `not_role` and `agreed_role_other_than` give `unsupported_filter`.
 
 ### GET /v1/feeds/{guid}/tracks/{track_guid}
 
@@ -2959,7 +2961,8 @@ needs no call for each hit. ADR 0042 owns these fields.
   the full record.
 
 - **Include `link_facts`:** each `publisher` row gives `two_way_link_count`,
-  `one_way_link_count`, `stated_rels`, `agreed_roles`, `confirmed_release_artists` and
+  `one_way_link_count`, `cover_image_urls`, `stated_rels`, `agreed_roles`,
+  `confirmed_release_artists` and
   `first_named_count`, and `release_track_counts` (ADR 0092). The node
   calculates each value with the functions of
   `GET /v1/feeds/by-name?medium=publisher&include=link_facts`, over the same
@@ -2995,12 +2998,17 @@ needs no call for each hit. ADR 0042 owns these fields.
 | `not_host` | host | none | Remove each row whose feed host matches the value. A feed with no host stays. Types `feed`, `track` and `publisher` |
 | `role` | token | none | Keep publisher feeds with the token in their role set. Type `publisher` only |
 | `not_role` | token | none | Remove publisher feeds with the token in their role set. Multiple values are permitted. Type `publisher` only |
+| `agreed_role_other_than` | token | none | Keep publisher feeds whose `agreed_roles` holds a minimum of one token that is not the value. Type `publisher` only (ADR 0133) |
 
 The role set holds `stated_rels`, plus `curator` for a confirmed playlist link with `curator` on both sides (ADR 0124).
 Each value must normalize to one role token with ADR 0049 section 6.
 A feed with no role set does not match `role`, and `not_role` keeps it.
 The artist list copy can lag writes by 30 seconds, plus one second and one build time (ADR 0119).
-The capability `search_role_filter` names these filters.
+The capability `search_role_filter` names `role` and `not_role`.
+`agreed_role_other_than=artist` keeps a feed with `agreed_roles` `["label"]`, `["studio"]` or `["artist", "label"]`.
+It removes a feed with `["artist"]` or `[]`.
+The field reads `agreed_roles` only, so the `curator` token of a playlist link does not count.
+`search_filters` and `list_filters` list the field (ADR 0133).
 
 **Prefix match (ADR 0086):**
 
@@ -3173,6 +3181,7 @@ positive filter and no exclusion gives `missing_positive_term`, whatever its
       "title": "Publisher Name",
       "two_way_link_count": 3,
       "one_way_link_count": 1,
+      "cover_image_urls": ["https://example.com/album-one.jpg"],
       "stated_rels": ["label"],
       "agreed_roles": ["label"],
       "confirmed_release_artists": ["Artist Name"],
@@ -3236,7 +3245,7 @@ index (ADR 0071 section 5).
   "search_filters": {
     "feed": ["artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "host", "not_host"],
     "track": ["artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "min_duration", "max_duration", "host", "not_host"],
-    "publisher": ["artist", "not_artist", "title", "not_title", "not_q", "host", "not_host", "role", "not_role"],
+    "publisher": ["artist", "not_artist", "title", "not_title", "not_q", "host", "not_host", "role", "not_role", "agreed_role_other_than"],
     "person": ["npub", "website"]
   }
 }

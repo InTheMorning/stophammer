@@ -23,6 +23,7 @@
     "properties": [
       "agreed_roles",
       "confirmed_release_artists",
+      "cover_image_urls",
       "feed_guid",
       "first_named_count",
       "image_url",
@@ -205,6 +206,7 @@
       "confirmed_release_artist_count",
       "confirmed_release_artists",
       "copy_count",
+      "cover_image_urls",
       "created_at",
       "credit_links",
       "description",
@@ -619,6 +621,7 @@
     "properties": [
       "agreed_roles",
       "confirmed_release_artists",
+      "cover_image_urls",
       "duration_secs",
       "entity_id",
       "entity_type",

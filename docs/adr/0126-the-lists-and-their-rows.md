@@ -14,10 +14,17 @@ Accepted
 - Changed by: [ADR 0128](0128-a-list-gives-the-newest-tracks.md) §5 and §7,
   for items 53, 54 and 61. Accepted on 2026-12-10. `GET /v1/recent-tracks`
   takes the filter with the row type `track`.
+- Changed by: [ADR 0133](0133-a-filter-keeps-the-feeds-with-an-agreed-role.md)
+  §2, for item 53. Accepted on 2026-12-21. The shared filter gets the
+  positive field `agreed_role_other_than` for the row type `publisher`.
 - Revised: 2026-12-12, on the request of the orchestrator for the operator
   (musicindex-lib `docs/tasks/api-task-032.md` open choice 6, musicindex ADR
   0143 state 3). Item 14 adds `one_way_link_count`. It is a `v1` addition
   (ADR 0044 §4).
+- Revised: 2026-12-21, on the request of the orchestrator for the operator
+  (musicindex ADR 0021 R-ART-3 item 2, ADR 0040 R-ART-7 and ADR 0156 item
+  21). Items 14 and 30 add `cover_image_urls`, so a client can show a mosaic
+  for a row with no own image. It is a `v1` addition (ADR 0044 §4).
 - Restates: the change of [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md)
   §6 and §7 to ADR 0099, in item 6. ADR 0110 stays current and owns the
   rules of the groups.
@@ -168,6 +175,7 @@ Accepted
     | `confirmed_release_artists` | The value of ADR 0061 §1, over the confirmed links |
     | `release_track_counts` | Item 17 |
     | `two_way_playlist_link_count` | The count of the confirmed `publisher_to_playlist` rows (ADR 0102 §1 and §3) |
+    | `cover_image_urls` | At most 4 values of `remote_feed_image_url` of the `publisher` view, in the sequence that follows the table |
 
     A one-way link has one side only. The feed lists an album, and the album
     does not name the feed or the node does not hold the album. A row with
@@ -175,6 +183,13 @@ Accepted
     row with the two counts at 0 has no album link, or only conflict rows.
     Some albums name the feed, and the feed does not list them. Such an album
     gives no row to the `publisher` view of the feed and is not in the count.
+
+    `cover_image_urls` reads the rows of the `publisher` view in the sequence
+    of the list of the feed. It takes the confirmed `publisher_to_music`
+    rows first, then the confirmed `publisher_to_playlist` rows, then the
+    one-way rows of `one_way_link_count`. It skips a row with no web image
+    URL (ADR 0054 §4). It does not remove a duplicate URL, because the client
+    does. The list is empty when no row gives an image.
 
     A playlist is not a release. A `publisher_to_playlist` row changes no other
     field of this table, no field of items 15 and 17, and no `release_count` or
@@ -307,6 +322,14 @@ Accepted
     | `release_count` | The number of music releases of the name level with that key, for a `name` row. Null for a `publisher` row |
     | `newest_release_at` | Item 39 |
     | `release_track_counts` | Item 17, on a `name` row |
+    | `cover_image_urls` | On a `name` row, the image of at most 4 releases of `release_count`. On a `publisher` row, item 14 |
+
+    The releases of a `name` row give their images newest first, by
+    `newest_item_at`, then by `feed_guid`. A release with no date comes last.
+    The list skips a release with no web image URL (ADR 0054 §4), and it does
+    not remove a duplicate URL. A `name` row gives the list with no include,
+    as it gives `release_count`. The build of item 36 computes it, so a read
+    reads no database row for it.
 
 31. The node merges no `publisher` row and no `name` row with the same text. The
     same text can thus show in two rows. A `name` row is a fact about the text
@@ -469,7 +492,8 @@ Accepted
 
     - The positive fields `artist`, `title`, `release`, `kind`, `tracks`,
       `min_tracks`, `max_tracks`, `after`, `before`, `min_duration`,
-      `max_duration`, `host` and `role`.
+      `max_duration`, `host`, `role` and `agreed_role_other_than`
+      (ADR 0133).
     - The exclusions `not_q`, `not_artist`, `not_title`, `not_release`,
       `not_host` and `not_role`.
 
@@ -543,7 +567,8 @@ Accepted
       request that gave it (item 47). Item 59 gives the only exception, the
       date sequence of the artist list.
     - The filter adds no row and changes no field of a row. Item 59 gives
-      the only exception, the counts and the dates of a `name` row.
+      the only exception, the counts, the dates and the covers of a `name`
+      row.
     - A feed with no index row has no text for the filter. A positive text
       field does not keep it, and a text exclusion does not remove it. A
       value field reads its `feeds` row.
@@ -570,8 +595,9 @@ Accepted
       `artist_key` (item 27). The row keeps the releases of that set that the
       filter keeps, with the row type `feed`.
     - `release_count`, `release_track_counts` and `newest_release_at` of a
-      `name` row count only the kept releases. A `name` row with no kept
-      release is not in the list.
+      `name` row count only the kept releases. `cover_image_urls` of a
+      `name` row gives only the images of the kept releases, with the rule
+      of item 30. A `name` row with no kept release is not in the list.
     - The node reads the kept releases, their track counts and their dates in
       one read of the database at each request with a filter. The copy of
       item 36 does not change, and the node stores no filtered copy.
@@ -700,6 +726,7 @@ These tests prove the items. Each file keeps the name of the ADR that added it.
 | 7 to 12 | Unit tests of `order_key` in `src/model.rs`, `tests/adr0090_order_key_tests.rs` |
 | 14 to 16 | `tests/adr0068_link_facts_tests.rs`, `tests/adr0076_search_link_facts_tests.rs`, `tests/adr0102_playlist_counts_tests.rs`, `tests/adr0071_artist_list_link_facts_tests.rs`, `tests/adr0091_role_filters_and_row_date_tests.rs` |
 | 17, 18 | `tests/adr0092_release_track_counts_tests.rs` |
+| `cover_image_urls` of 14 and 30 | `tests/adr0126_cover_image_urls_tests.rs` |
 | 19 to 21 | `tests/adr0070_release_list_tests.rs`, `tests/adr0070_artist_list_tests.rs`, `tests/adr0090_order_key_tests.rs` |
 | 23 | `tests/adr0071_named_feeds_tests.rs` |
 | 24 to 26 | `tests/adr0068_link_fact_filter_tests.rs`, `tests/adr0085_name_filter_tests.rs` |

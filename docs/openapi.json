@@ -302,6 +302,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -883,6 +892,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1267,6 +1285,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1615,6 +1642,15 @@
             "name": "not_role",
             "in": "query",
             "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2671,6 +2707,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2872,7 +2917,8 @@
                         "host",
                         "not_host",
                         "role",
-                        "not_role"
+                        "not_role",
+                        "agreed_role_other_than"
                       ]
                     },
                     "feeds/playlist-publishers": {
@@ -2885,7 +2931,8 @@
                         "host",
                         "not_host",
                         "role",
-                        "not_role"
+                        "not_role",
+                        "agreed_role_other_than"
                       ]
                     },
                     "feeds/recent": {
@@ -2915,7 +2962,8 @@
                         "host",
                         "not_host",
                         "role",
-                        "not_role"
+                        "not_role",
+                        "agreed_role_other_than"
                       ]
                     },
                     "live-items": {
@@ -2995,7 +3043,8 @@
                       "host",
                       "not_host",
                       "role",
-                      "not_role"
+                      "not_role",
+                      "agreed_role_other_than"
                     ],
                     "track": [
                       "artist",
@@ -3516,6 +3565,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3854,6 +3912,15 @@
             "name": "not_role",
             "in": "query",
             "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat.",
             "required": false,
             "schema": {
               "type": "string"
@@ -4713,6 +4780,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5294,6 +5370,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5678,6 +5763,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -6026,6 +6120,15 @@
             "name": "not_role",
             "in": "query",
             "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
             "required": false,
             "schema": {
               "type": "string"
@@ -6984,6 +7087,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7185,7 +7297,8 @@
                         "host",
                         "not_host",
                         "role",
-                        "not_role"
+                        "not_role",
+                        "agreed_role_other_than"
                       ]
                     },
                     "feeds/playlist-publishers": {
@@ -7198,7 +7311,8 @@
                         "host",
                         "not_host",
                         "role",
-                        "not_role"
+                        "not_role",
+                        "agreed_role_other_than"
                       ]
                     },
                     "feeds/recent": {
@@ -7228,7 +7342,8 @@
                         "host",
                         "not_host",
                         "role",
-                        "not_role"
+                        "not_role",
+                        "agreed_role_other_than"
                       ]
                     },
                     "live-items": {
@@ -7308,7 +7423,8 @@
                       "host",
                       "not_host",
                       "role",
-                      "not_role"
+                      "not_role",
+                      "agreed_role_other_than"
                     ],
                     "track": [
                       "artist",
@@ -7829,6 +7945,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8167,6 +8292,15 @@
             "name": "not_role",
             "in": "query",
             "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat.",
             "required": false,
             "schema": {
               "type": "string"
@@ -9048,6 +9182,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -9629,6 +9772,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10013,6 +10165,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10361,6 +10522,15 @@
             "name": "not_role",
             "in": "query",
             "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to publisher. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
             "required": false,
             "schema": {
               "type": "string"
@@ -11417,6 +11587,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -11618,7 +11797,8 @@
                         "host",
                         "not_host",
                         "role",
-                        "not_role"
+                        "not_role",
+                        "agreed_role_other_than"
                       ]
                     },
                     "feeds/playlist-publishers": {
@@ -11631,7 +11811,8 @@
                         "host",
                         "not_host",
                         "role",
-                        "not_role"
+                        "not_role",
+                        "agreed_role_other_than"
                       ]
                     },
                     "feeds/recent": {
@@ -11661,7 +11842,8 @@
                         "host",
                         "not_host",
                         "role",
-                        "not_role"
+                        "not_role",
+                        "agreed_role_other_than"
                       ]
                     },
                     "live-items": {
@@ -11741,7 +11923,8 @@
                       "host",
                       "not_host",
                       "role",
-                      "not_role"
+                      "not_role",
+                      "agreed_role_other_than"
                     ],
                     "track": [
                       "artist",
@@ -12293,6 +12476,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -12631,6 +12823,15 @@
             "name": "not_role",
             "in": "query",
             "description": "One role token, normalized as ADR 0049 section 6. The role set of a publisher feed is its `stated_rels`, plus `curator` for a confirmed playlist link whose two sides agree on `curator`. A feed with no role set does not match `role`, and `not_role` keeps it. ADR 0124. ADR 0080 section 2. Applies to the types `publisher`. It can repeat, and each value is one exclusion.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agreed_role_other_than",
+            "in": "query",
+            "description": "One role token, normalized as ADR 0049 section 6. Keeps a publisher feed whose `agreed_roles` holds a minimum of one token that is not this value. `artist` keeps a feed with `agreed_roles` `[\"label\"]` or `[\"artist\", \"label\"]`, and removes a feed with `[\"artist\"]` or `[]`. ADR 0133. ADR 0080 section 2. Applies to the types `publisher`. It cannot repeat.",
             "required": false,
             "schema": {
               "type": "string"
@@ -13196,6 +13397,16 @@
               "type": "string"
             },
             "description": "With `include=link_facts`, the ADR 0061 §1 value for a `publisher`\nrow. Absent on a `name` row. ADR 0071 §2."
+          },
+          "cover_image_urls": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The image URLs of at most 4 releases. On a `publisher` row with\n`include=link_facts`: the linked releases, confirmed albums first,\nthen confirmed playlists, then one-way albums (ADR 0126 item 14). On\na `name` row, with no include: the releases of `release_count`, newest\nfirst (ADR 0126 item 30)."
           },
           "feed_guid": {
             "type": [
@@ -14392,6 +14603,16 @@
             "type": "integer",
             "format": "int64",
             "description": "The number of open copies of this feed (ADR 0058 sections 2 to 4).\n`GET /v1/feeds/{guid}/copies` lists them."
+          },
+          "cover_image_urls": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The image URLs of at most 4 linked releases of a publisher feed, in\nthe order of the rows: confirmed albums, confirmed playlists, then\none-way albums. Present only with `two_way_link_count`. ADR 0126\nitem 14."
           },
           "created_at": {
             "type": "integer",
@@ -16279,6 +16500,16 @@
               "type": "string"
             },
             "description": "The confirmed release artists of the row. The field is only on the\nrow with `two_way_link_count`. ADR 0076 §3."
+          },
+          "cover_image_urls": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The image URLs of at most 4 linked releases of a publisher feed, in\nthe order of the rows: confirmed albums, confirmed playlists, then\none-way albums. Present only with `two_way_link_count`. ADR 0126\nitem 14."
           },
           "duration_secs": {
             "type": [
