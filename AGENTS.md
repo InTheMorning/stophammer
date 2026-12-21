@@ -12,10 +12,10 @@ candidate `v0.25.1-rc.4`. The three repositories have the tag `v0.25.1`. On
 `3e37a0b`, which is the commit of `v0.25.1` and of `v0.25.1-rc.4`. The node
 holds the groups `music` and `podcast`.
 
-The candidate `v0.26.0-rc.13` runs on the primary. On 2026-12-14,
-`GET /node/info` gave the version 0.26.0 and the revision `f49d8c6`. It
-holds ADR 0119 to ADR 0130, and `GET /v1/node/capabilities` lists
-`person_feeds`.
+The candidate `v0.26.0-rc.14` runs on the primary. On 2026-12-21,
+`GET /node/info` gave the version 0.26.0 and the revision `51fc77f`. It
+holds ADR 0119 to ADR 0133, and `GET /v1/node/capabilities` gives `source`
+and lists `agreed_role_other_than` in `search_filters`.
 
 `GET /node/info` gives the revision of the running node. [ADR 0065](docs/adr/0065-a-release-promotes-its-candidate.md)
 gives how a release promotes its candidate, and
@@ -36,105 +36,106 @@ release, except the work in the next list.
 - [ADR 0121](docs/adr/0121-a-source-that-gives-no-feed-retires-its-feed.md)
   retires a held feed when its source gives no feed. The node and the crawler
   must ship in the same release (ADR 0121 §5). Only the candidates
-  `v0.26.0-rc.2` to `v0.26.0-rc.13` hold it.
+  `v0.26.0-rc.2` to `v0.26.0-rc.14` hold it.
 - [ADR 0122](docs/adr/0122-a-404-from-any-host-is-a-gone-answer.md) counts a
   `404` from each host as a gone answer. Only the node changes. Only the
-  candidates `v0.26.0-rc.3` to `v0.26.0-rc.13` hold it.
+  candidates `v0.26.0-rc.3` to `v0.26.0-rc.14` hold it.
 - [ADR 0123](docs/adr/0123-a-search-can-hold-only-exclusions.md) lets a
   search with only exclusions run and adds `GET /v1/hosts`, for the
   orchestrator request of 2026-12-03. Only the node changes. Only the
-  candidates `v0.26.0-rc.4` to `v0.26.0-rc.13` hold it.
+  candidates `v0.26.0-rc.4` to `v0.26.0-rc.14` hold it.
 - [ADR 0124](docs/adr/0124-a-search-filters-publisher-feeds-by-role.md) lets
   `GET /v1/search?type=publisher` take `role` and `not_role`, for the
   orchestrator request of 2026-12-05. Only the node changes. Only the
-  candidates `v0.26.0-rc.5` to `v0.26.0-rc.13` hold it.
+  candidates `v0.26.0-rc.5` to `v0.26.0-rc.14` hold it.
 - [ADR 0125](docs/adr/0125-a-live-item-keeps-each-live-value.md) keeps each
   `podcast:liveValue` of a live item as `live_values`, for the orchestrator
   request of 2026-12-07 (Studio ADR 0323 item 3). The parser and the node
-  change. Only the candidates `v0.26.0-rc.6` to `v0.26.0-rc.13` hold it.
+  change. Only the candidates `v0.26.0-rc.6` to `v0.26.0-rc.14` hold it.
 - [ADR 0126](docs/adr/0126-the-lists-and-their-rows.md) is the one current
   ADR of the lists. It supersedes ADR 0099 with the same item numbers. Its
   items 53 to 62 let five list routes take the filter fields of the search,
   for the orchestrator request of 2026-12-09. Only the node changes. Only the
-  candidates `v0.26.0-rc.7` to `v0.26.0-rc.13` hold it.
+  candidates `v0.26.0-rc.7` to `v0.26.0-rc.14` hold it.
 - `src/request_timing.rs` writes a summary of the request times of each route
   pattern to the log, for the orchestrator request of 2026-12-10. The record
   is `docs/tasks/request-timing-task-001.md`. Only the node changes. Only the
-  candidates `v0.26.0-rc.8` to `v0.26.0-rc.13` hold it.
+  candidates `v0.26.0-rc.8` to `v0.26.0-rc.14` hold it.
 - The reads of `include=link_facts` use cached statements and one read of
   each listed feed, for part 1 of the orchestrator brief of 2026-12-10
   (`~/build/musicindex-research/research_notes/performance/read-speed-brief.md`).
   The answers do not change. Only the node changes. Only the candidates
-  `v0.26.0-rc.8` to `v0.26.0-rc.13` hold it.
+  `v0.26.0-rc.8` to `v0.26.0-rc.14` hold it.
 - [ADR 0127](docs/adr/0127-a-client-reads-many-tracks-in-one-request.md) adds
   `POST /v1/track-batch`, for part 2 of the same brief. Only the node changes.
-  Only the candidates `v0.26.0-rc.8` to `v0.26.0-rc.13` hold it.
+  Only the candidates `v0.26.0-rc.8` to `v0.26.0-rc.14` hold it.
 - [ADR 0128](docs/adr/0128-a-list-gives-the-newest-tracks.md) adds
   `GET /v1/recent-tracks`, the list of the newest tracks, for the orchestrator
   request of 2026-12-10
   (`~/build/musicindex-research/research_notes/client-apps/browse-tabs-plan.md`).
   Only the node changes. Only the candidates `v0.26.0-rc.9` to
-  `v0.26.0-rc.13` hold it.
+  `v0.26.0-rc.14` hold it.
 - Migration 0079 indexes the artist name of the tracks, so
   `GET /v1/tracks?artist=` does not read all tracks. The route finds a name with
   a capital letter that is not ASCII. The OpenAPI document names the two `400`
   bodies of the six lists with a filter. The record is
   `docs/tasks/adr-0128-task-001.md`. Only the node changes. Only the
-  candidates `v0.26.0-rc.9` to `v0.26.0-rc.13` hold it.
+  candidates `v0.26.0-rc.9` to `v0.26.0-rc.14` hold it.
 - [ADR 0129](docs/adr/0129-a-feed-url-gets-its-list-of-problems.md) adds
   `GET /v1/feed-problems`, the list of the problems that the node detects for
   a feed URL, a feed GUID or a host, for the orchestrator request of
   2026-12-12 (Studio ADR 0330). The links that wait for the side of a feed
   are one kind of problem. The records are `docs/tasks/adr-0129-task-001.md`
   and `docs/tasks/adr-0129-task-002.md`. Only the node changes. Only the
-  candidates `v0.26.0-rc.12` and `v0.26.0-rc.13` hold it.
+  candidates `v0.26.0-rc.12` to `v0.26.0-rc.14` hold it.
 - Each row with `two_way_link_count` also gives `one_way_link_count`
   ([ADR 0126](docs/adr/0126-the-lists-and-their-rows.md) item 14), and a
   listed album with a role conflict is in no artist list of a publisher feed
   ([ADR 0061](docs/adr/0061-a-publisher-read-counts-its-listed-artists.md)
   §1), for the orchestrator requests of 2026-12-12. The record is
   `docs/tasks/publisher-link-counts-task-001.md`. Only the node changes. Only
-  the candidates `v0.26.0-rc.12` and `v0.26.0-rc.13` hold it.
+  the candidates `v0.26.0-rc.12` to `v0.26.0-rc.14` hold it.
 - The archive queries of the `gossip` crawler use the index of the listener,
   for the orchestrator request of 2026-12-11. `rank_search` in `src/search.rs`
   logs the length of the search text, not the text. The record is
   `docs/tasks/archive-scan-task-001.md`. The crawler and the node change.
-  Only the candidates `v0.26.0-rc.10` to `v0.26.0-rc.13` hold it.
+  Only the candidates `v0.26.0-rc.10` to `v0.26.0-rc.14` hold it.
 - The count of the `import` gap uses an index, for the orchestrator request of
   2026-12-11. The record is `docs/tasks/import-gap-scan-task-001.md`. Only the
-  crawler changes. Only the candidates `v0.26.0-rc.11` to `v0.26.0-rc.13` hold
+  crawler changes. Only the candidates `v0.26.0-rc.11` to `v0.26.0-rc.14` hold
   it.
 - Migration 0080 makes `entity_quality` a `WITHOUT ROWID` table, so a first
   search reads fewer pages, for the orchestrator request of 2026-12-11. The
   record is `docs/tasks/entity-quality-without-rowid-task-001.md`. Only the node
-  changes. Only the candidates `v0.26.0-rc.11` to `v0.26.0-rc.13` hold it.
+  changes. Only the candidates `v0.26.0-rc.11` to `v0.26.0-rc.14` hold it.
 - [ADR 0130](docs/adr/0130-the-index-holds-person-feeds-and-their-links.md)
   holds person feeds and gives their credit links. The parser, the node and
   the crawler change. The node pins `stophammer-parser` `46a86ba`. A
   community node needs that parser revision, or it drops the new event
-  fields. Only the candidate `v0.26.0-rc.13` holds it.
+  fields. Only the candidates `v0.26.0-rc.13` and
+  `v0.26.0-rc.14` hold it.
 - [ADR 0131](docs/adr/0131-a-node-names-its-source.md) gives the source of
   the build in `source` of `GET /v1/node/capabilities`. Only the node changes.
-  No candidate holds it.
+  Only the candidate `v0.26.0-rc.14` holds it.
 - [ADR 0132](docs/adr/0132-an-alternate-enclosure-keeps-each-source.md)
   keeps `default`, `bitrate`, `height`, `lang`, `codecs` and each source of
   a `podcast:alternateEnclosure`, for the orchestrator request of 2026-12-18
   (musicindex ADR 0150). The parser (`7c4898d`) and the node change. The node and the
   crawler must ship in the same release (ADR 0132 §4). The records are
   `docs/tasks/adr-0132-task-001-parser-reads-each-source.md` and
-  `docs/tasks/adr-0132-task-002-node-keeps-each-source.md`. No candidate
-  holds it.
+  `docs/tasks/adr-0132-task-002-node-keeps-each-source.md`. Only the candidate
+  `v0.26.0-rc.14` holds it.
 - [ADR 0126](docs/adr/0126-the-lists-and-their-rows.md) items 14 and 30
   give `cover_image_urls`, the images of at most 4 releases, on each
   `publisher` row with link facts and on each `name` row of
   `GET /v1/artist-names`, for the orchestrator request of 2026-12-21. The
   record is `docs/tasks/cover-image-urls-task-001.md`. Only the node changes.
-  No candidate holds it.
+  Only the candidate `v0.26.0-rc.14` holds it.
 - [ADR 0133](docs/adr/0133-a-filter-keeps-the-feeds-with-an-agreed-role.md)
   adds the filter `agreed_role_other_than` for `publisher` rows, for the
   orchestrator request of 2026-12-21 (musicindex ADR 0158). The record is
   `docs/tasks/adr-0133-task-001-agreed-role-filter.md`. Only the node
-  changes. No candidate holds it.
+  changes. Only the candidate `v0.26.0-rc.14` holds it.
 
 ### Open Checks
 
@@ -147,6 +148,10 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0057 task 003](docs/tasks/adr-0057-task-003-a-block-skips-the-verifier-chain.md):
   release 0.24.0 holds it. Its "Open Checks" give the check after the deploy.
   On 2026-11-29 the label feed gives `200`, so the check is open.
+- [ADR 0132](docs/adr/0132-an-alternate-enclosure-keeps-each-source.md):
+  the candidate `v0.26.0-rc.14` holds it. The refill pass and the refill
+  check of its "Consequences" are open until the check passes
+  (ADR 0077 §2).
 - [ADR 0107](docs/adr/0107-a-feed-keeps-its-podroll.md): release 0.24.0 holds
   it. The refill pass and the refill check of its "Consequences" are open
   until the check passes (ADR 0077 §2).
