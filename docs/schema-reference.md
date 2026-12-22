@@ -345,6 +345,9 @@ Columns:
 
 Notes:
 - the table keeps a copy of its text. It is not contentless (ADR 0078 section 1)
+- the text of each column has the nine letters of `fold_letter` in
+  `src/model.rs` as their ASCII letters, for example `ø` as `o`. The node
+  changes the query text with the same function
 - the table holds no entity type, entity ID or medium. `search_entities` maps
   each rowid to its entity (ADR 0022)
 - a delete is a `DELETE` by rowid. `delete_feed_sql` and `delete_track_sql`

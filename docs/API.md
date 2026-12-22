@@ -2979,6 +2979,12 @@ text in double quotes, and its words must be in sequence. A double quote with no
 second double quote after it is part of its word. The index holds music feeds,
 their tracks, publisher feeds, and `musicL` feeds as playlist rows (ADR 0094).
 
+The search ignores the letter case and the accents of a word. It also reads
+the nine letters that the order key of ADR 0090 changes as their ASCII
+letters, in the index and in `q`: `ø` as `o`, `æ` as `ae`, `œ` as `oe`, `ß` as
+`ss`, `ł` as `l`, `đ` as `d`, `þ` as `th`, `ð` as `d` and `ı` as `i`. Thus
+`oystein` and `Øystein` find the same rows.
+
 - **Constraint:** A feed with `raw_medium = 'music'` is indexed as `feed`,
   and its tracks are indexed as `track`. A feed with `raw_medium =
   'publisher'` is indexed as `publisher`. A `musicL` feed is indexed as a

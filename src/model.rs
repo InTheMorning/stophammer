@@ -945,14 +945,36 @@ const ORDER_KEY_DIGITS: usize = 20;
 /// from `a` to `z` (ADR 0090 §2). It comes before `a`.
 pub const ORDER_KEY_OTHER_GROUP: char = '#';
 
+/// Gives the ASCII text of a lowercase letter that has no Unicode
+/// decomposition, and `None` for each other character.
+///
+/// The letters are `ø`, `æ`, `œ`, `ß`, `ł`, `đ`, `þ`, `ð` and `ı`. This is
+/// the one table of these letters. [`order_key`] uses it for the sequence of
+/// names (ADR 0090 §2), and the search uses it for the indexed text and the
+/// query text, so `oystein` finds `Øystein`.
+#[must_use]
+pub const fn fold_letter(ch: char) -> Option<&'static str> {
+    match ch {
+        'ø' => Some("o"),
+        'æ' => Some("ae"),
+        'œ' => Some("oe"),
+        'ß' => Some("ss"),
+        'ł' => Some("l"),
+        'đ' | 'ð' => Some("d"),
+        'þ' => Some("th"),
+        'ı' => Some("i"),
+        _ => None,
+    }
+}
+
 /// Gives the key of a sequence of names (ADR 0090 §2).
 ///
 /// The function starts with [`sort_key`], then takes three steps:
 ///
 /// 1. It removes each combining mark after NFKD decomposition, and changes the
-///    letters that have no decomposition: `ø` to `o`, `æ` to `ae`, `œ` to
-///    `oe`, `ß` to `ss`, `ł` to `l`, `đ` to `d`, `þ` to `th`, `ð` to `d` and
-///    `ı` to `i`.
+///    letters that have no decomposition with [`fold_letter`]: `ø` to `o`,
+///    `æ` to `ae`, `œ` to `oe`, `ß` to `ss`, `ł` to `l`, `đ` to `d`, `þ` to
+///    `th`, `ð` to `d` and `ı` to `i`.
 /// 2. It puts zeros before each run of ASCII digits, to 20 digits, so that a
 ///    number sorts by its value.
 /// 3. It puts [`ORDER_KEY_OTHER_GROUP`] first when the text does not start with
@@ -967,16 +989,9 @@ pub fn order_key(text: &str) -> String {
 
     let mut folded = String::new();
     for ch in sort_key(text).nfkd().filter(|ch| !is_combining_mark(*ch)) {
-        match ch {
-            'ø' => folded.push('o'),
-            'æ' => folded.push_str("ae"),
-            'œ' => folded.push_str("oe"),
-            'ß' => folded.push_str("ss"),
-            'ł' => folded.push('l'),
-            'đ' | 'ð' => folded.push('d'),
-            'þ' => folded.push_str("th"),
-            'ı' => folded.push('i'),
-            other => folded.push(other),
+        match fold_letter(ch) {
+            Some(ascii) => folded.push_str(ascii),
+            None => folded.push(ch),
         }
     }
 

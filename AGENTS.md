@@ -142,6 +142,12 @@ release, except the work in the next list.
   restart. An order for an IP address names the `shortlived` profile. The
   API explorer has no default base URL, so it uses the address of its page.
   Only the node changes. No candidate holds it.
+- The search reads the nine letters that `order_key` changes as their ASCII
+  letters, in the index and in the query text, so `oystein` finds `Øystein`,
+  for the orchestrator request of 2026-12-22. `fold_letter` in `src/model.rs`
+  is the one table of the letters. Migration 0084 empties `search_entities`,
+  so the first start of a node with this change fills the search index again
+  before it gives an answer. Only the node changes. No candidate holds it.
 
 ### Open Checks
 

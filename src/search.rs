@@ -69,8 +69,45 @@ pub fn rowid_for(entity_type: &str, entity_id: &str) -> i64 {
     (hasher.finish() & 0x7FFF_FFFF_FFFF_FFFF).cast_signed()
 }
 
+/// Folds the letters that the `unicode61` tokenizer keeps, for the indexed
+/// text and for the query text.
+///
+/// `unicode61` removes a diacritic only from a letter that has a Unicode
+/// decomposition. It keeps `ø`, `æ`, `œ`, `ß`, `ł`, `đ`, `þ`, `ð` and `ı`, so
+/// `oystein` did not find `Øystein`. This function changes each such letter,
+/// in each letter case, to the ASCII text of [`crate::model::fold_letter`].
+/// Each other character stays as it is, and `unicode61` folds it as before.
+/// The index and each `MATCH` value use this one function, so a query with
+/// `ø` and a query with `o` find the same rows.
+#[must_use]
+pub fn fold_search_text(text: &str) -> std::borrow::Cow<'_, str> {
+    let folds = |ch: char| {
+        ch.to_lowercase()
+            .any(|lower| crate::model::fold_letter(lower).is_some())
+    };
+    if !text.chars().any(folds) {
+        return std::borrow::Cow::Borrowed(text);
+    }
+    let mut folded = String::with_capacity(text.len());
+    for ch in text.chars() {
+        if folds(ch) {
+            for lower in ch.to_lowercase() {
+                match crate::model::fold_letter(lower) {
+                    Some(ascii) => folded.push_str(ascii),
+                    None => folded.push(lower),
+                }
+            }
+        } else {
+            folded.push(ch);
+        }
+    }
+    std::borrow::Cow::Owned(folded)
+}
+
 /// Inserts or replaces a row in the `search_index` FTS5 table and its
 /// companion `search_entities` lookup table.
+///
+/// The index holds each text after [`fold_search_text`].
 ///
 /// ADR 0078 §1 and §2: the index holds only `name`, `title` and `description`.
 /// An update runs a `DELETE` by rowid and then inserts the new text at the same
@@ -119,9 +156,12 @@ pub fn populate_search_index_in_group(
     let rowid = rowid_for(entity_type, entity_id);
 
     // Truncate fields to prevent FTS5 index bombs from oversized input.
-    let name = truncate_fts_field(name);
-    let title = truncate_fts_field(title);
-    let description = truncate_fts_field(description);
+    let name = fold_search_text(name);
+    let title = fold_search_text(title);
+    let description = fold_search_text(description);
+    let name = truncate_fts_field(&name);
+    let title = truncate_fts_field(&title);
+    let description = truncate_fts_field(&description);
 
     // Issue-HASH-COLLISION — 2026-03-14
     // Before touching FTS5 or the companion table, check whether the rowid is
@@ -225,7 +265,12 @@ pub fn fts5_phrases(input: &str) -> Vec<String> {
 /// The phrases of [`fts5_phrases`], and whether the last phrase is a word with
 /// no double quotes around it (ADR 0086 §1).
 fn parse_phrases(input: &str) -> (Vec<String>, bool) {
-    let cleaned: String = input.chars().filter(|c| !c.is_control()).collect();
+    // Each `MATCH` value comes from this function, so the fold of the query
+    // text is here.
+    let cleaned: String = fold_search_text(input)
+        .chars()
+        .filter(|c| !c.is_control())
+        .collect();
     let mut phrases = Vec::new();
     let mut last_is_word = false;
     let mut rest = cleaned.as_str();
