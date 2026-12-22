@@ -4258,12 +4258,43 @@ fn live_events_changed(existing: &[LiveEvent], new: &[LiveEvent]) -> bool {
         })
 }
 
+/// Gives the rows of one claim layer in the sequence of `key`.
+///
+/// Issue-WRITE-AMP: the stored rows have the sequence of their SQL read, and
+/// the new rows have the sequence of the request body. A compare by position
+/// then counted a layer with no change as changed. Each `source_*_changed`
+/// function puts its two lists in one sequence before it compares them.
+fn in_claim_order<'a, T, K: Ord>(rows: &'a [T], key: impl Fn(&'a T) -> K) -> Vec<&'a T> {
+    let mut ordered: Vec<&'a T> = rows.iter().collect();
+    ordered.sort_by_key(|row| key(row));
+    ordered
+}
+
 fn source_contributor_claims_changed(
     existing: &[SourceContributorClaim],
     new: &[SourceContributorClaim],
 ) -> bool {
     existing.len() != new.len()
-        || existing.iter().zip(new.iter()).any(|(a, b)| {
+        || in_claim_order(existing, |row| {
+            (
+                &row.entity_type,
+                &row.entity_id,
+                row.position,
+                &row.name,
+                &row.role,
+            )
+        })
+        .into_iter()
+        .zip(in_claim_order(new, |row| {
+            (
+                &row.entity_type,
+                &row.entity_id,
+                row.position,
+                &row.name,
+                &row.role,
+            )
+        }))
+        .any(|(a, b)| {
             a.feed_guid != b.feed_guid
                 || a.entity_type != b.entity_type
                 || a.entity_id != b.entity_id
@@ -4286,7 +4317,26 @@ fn source_entity_ids_changed(
     new: &[SourceEntityIdClaim],
 ) -> bool {
     existing.len() != new.len()
-        || existing.iter().zip(new.iter()).any(|(a, b)| {
+        || in_claim_order(existing, |row| {
+            (
+                &row.entity_type,
+                &row.entity_id,
+                row.position,
+                &row.scheme,
+                &row.value,
+            )
+        })
+        .into_iter()
+        .zip(in_claim_order(new, |row| {
+            (
+                &row.entity_type,
+                &row.entity_id,
+                row.position,
+                &row.scheme,
+                &row.value,
+            )
+        }))
+        .any(|(a, b)| {
             a.feed_guid != b.feed_guid
                 || a.entity_type != b.entity_type
                 || a.entity_id != b.entity_id
@@ -4300,7 +4350,26 @@ fn source_entity_ids_changed(
 
 fn source_entity_links_changed(existing: &[SourceEntityLink], new: &[SourceEntityLink]) -> bool {
     existing.len() != new.len()
-        || existing.iter().zip(new.iter()).any(|(a, b)| {
+        || in_claim_order(existing, |row| {
+            (
+                &row.entity_type,
+                &row.entity_id,
+                row.position,
+                &row.link_type,
+                &row.url,
+            )
+        })
+        .into_iter()
+        .zip(in_claim_order(new, |row| {
+            (
+                &row.entity_type,
+                &row.entity_id,
+                row.position,
+                &row.link_type,
+                &row.url,
+            )
+        }))
+        .any(|(a, b)| {
             a.feed_guid != b.feed_guid
                 || a.entity_type != b.entity_type
                 || a.entity_id != b.entity_id
@@ -4318,7 +4387,24 @@ fn source_release_claims_changed(
     new: &[SourceReleaseClaim],
 ) -> bool {
     existing.len() != new.len()
-        || existing.iter().zip(new.iter()).any(|(a, b)| {
+        || in_claim_order(existing, |row| {
+            (
+                &row.entity_type,
+                &row.entity_id,
+                &row.claim_type,
+                row.position,
+            )
+        })
+        .into_iter()
+        .zip(in_claim_order(new, |row| {
+            (
+                &row.entity_type,
+                &row.entity_id,
+                &row.claim_type,
+                row.position,
+            )
+        }))
+        .any(|(a, b)| {
             a.feed_guid != b.feed_guid
                 || a.entity_type != b.entity_type
                 || a.entity_id != b.entity_id
@@ -4335,7 +4421,14 @@ fn source_item_enclosures_changed(
     new: &[SourceItemEnclosure],
 ) -> bool {
     existing.len() != new.len()
-        || existing.iter().zip(new.iter()).any(|(a, b)| {
+        || in_claim_order(existing, |row| {
+            (&row.entity_type, &row.entity_id, row.position, &row.url)
+        })
+        .into_iter()
+        .zip(in_claim_order(new, |row| {
+            (&row.entity_type, &row.entity_id, row.position, &row.url)
+        }))
+        .any(|(a, b)| {
             a.feed_guid != b.feed_guid
                 || a.entity_type != b.entity_type
                 || a.entity_id != b.entity_id
@@ -4362,7 +4455,14 @@ fn source_item_transcripts_changed(
     new: &[SourceItemTranscript],
 ) -> bool {
     existing.len() != new.len()
-        || existing.iter().zip(new.iter()).any(|(a, b)| {
+        || in_claim_order(existing, |row| {
+            (&row.entity_type, &row.entity_id, row.position, &row.url)
+        })
+        .into_iter()
+        .zip(in_claim_order(new, |row| {
+            (&row.entity_type, &row.entity_id, row.position, &row.url)
+        }))
+        .any(|(a, b)| {
             a.feed_guid != b.feed_guid
                 || a.entity_type != b.entity_type
                 || a.entity_id != b.entity_id
@@ -4381,14 +4481,17 @@ fn source_platform_claims_changed(
     new: &[SourcePlatformClaim],
 ) -> bool {
     existing.len() != new.len()
-        || existing.iter().zip(new.iter()).any(|(a, b)| {
-            a.feed_guid != b.feed_guid
-                || a.platform_key != b.platform_key
-                || a.url != b.url
-                || a.owner_name != b.owner_name
-                || a.source != b.source
-                || a.extraction_path != b.extraction_path
-        })
+        || in_claim_order(existing, |row| (&row.platform_key, &row.url))
+            .into_iter()
+            .zip(in_claim_order(new, |row| (&row.platform_key, &row.url)))
+            .any(|(a, b)| {
+                a.feed_guid != b.feed_guid
+                    || a.platform_key != b.platform_key
+                    || a.url != b.url
+                    || a.owner_name != b.owner_name
+                    || a.source != b.source
+                    || a.extraction_path != b.extraction_path
+            })
 }
 
 // ── build_diff_events ───────────────────────────────────────────────────────
