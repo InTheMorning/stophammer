@@ -2061,12 +2061,6 @@ dependencies = [
 
 [[package]]
 name = "roxmltree"
-version = "0.20.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
-
-[[package]]
-name = "roxmltree"
 version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907"
@@ -2540,7 +2534,6 @@ dependencies = [
  "ratatui",
  "rcgen 0.13.2",
  "reqwest",
- "roxmltree 0.20.0",
  "rusqlite",
  "rustls-pemfile",
  "serde",
@@ -2573,7 +2566,7 @@ source = "git+https://github.com/InTheMorning/stophammer-parser?rev=46a86baf6eec
 dependencies = [
  "chrono",
  "regex",
- "roxmltree 0.21.2",
+ "roxmltree",
  "serde",
  "serde_json",
  "url",
