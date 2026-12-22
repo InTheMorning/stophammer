@@ -5,10 +5,11 @@ its rule.
 
 ## Scope
 
-This plan holds each open item of an Accepted ADR, and the research that can
-lead to a decision. A Proposed ADR is not in scope: ADR 0055 waits for a
-crawler outside the host of the primary. Version control holds the items that
-are complete.
+This plan holds open items of Accepted ADRs, and the research that can lead to
+a decision. The list of the open checks is "Open Checks" in
+[`AGENTS.md`](../../AGENTS.md). A Proposed ADR is not in scope: ADR 0055
+waits for a crawler outside the host of the primary. Version control holds the
+items that are complete.
 
 ## Items
 
@@ -25,7 +26,10 @@ code.
 ## Item 9: Stations On Podcast Feeds
 
 A V4V music station that runs 24 hours a day usually has `medium` `podcast`.
-The medium check rejects such a feed, so the index does not see the station.
+A node with only the `music` group rejects such a feed. A node with the
+`podcast` group admits it only by the rule of
+[ADR 0114](../adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md). That
+rule does not count a live item as an episode.
 First collect sample feeds, for example from the relay or from the Podcast
 Index API. Then decide if the index admits a `podcast` feed for its live items
 only.

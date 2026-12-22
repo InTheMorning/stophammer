@@ -55,7 +55,7 @@ needs no pass.
 
 ### 2. The pass is an open item until it runs
 
-When a release deploys such an ADR, the "Open Items" section of `AGENTS.md`
+When a release deploys such an ADR, the "Open Checks" section of `AGENTS.md`
 names the pass. The item stays until the operator runs the pass and the check
 of §1 gives the expected result.
 
@@ -94,4 +94,4 @@ Manual, because a test cannot see a deploy or a pass of the operator:
 - The review of an ADR that adds a value from a feed body checks that its
   "Consequences" section states the pass of §1.
 - The release record of such an ADR checks that `AGENTS.md` names the pass
-  in "Open Items" (§2).
+  in "Open Checks" (§2).

@@ -32,7 +32,7 @@ The v4vmm operator reviewed each item on 2026-09-24 and 2026-09-25.
 | 11 | A feed search hit gives its release date and its named feeds | API field and include additions | Draft - 2026-10-23. Not sent. On 2026-10-25 the v4vmm operator decided to send it after the walk of the saved search checks |
 | 12 | A track gives its season, and the index keeps the license | API field and parser additions | Draft - 2026-11-04. The v4vmm operator agreed on 2026-11-04 that v4vmm writes this request. No HitIt packet waits for it |
 | 13 | A total for each list of feeds and names | API field addition | Draft - 2026-11-05. Not sent. HitIt ADR 0098 Decision 4 shows no count for All until a total exists |
-| 14 | The title filter of a track and the kind filter of unknown feeds | Search correction and API parameter addition | Answered - 2026-11-07. Part 1: Stophammer ADR 0085 is built and not released. Part 2 is declined, and the answer gives the filters that an app sends |
+| 14 | The title filter of a track and the kind filter of unknown feeds | Search correction and API parameter addition | Answered - 2026-11-07. Part 1: Release 0.19.0 holds it (Stophammer ADR 0085). Part 2 is declined, and the answer gives the filters that an app sends |
 | 15 | A sort direction for each list of feeds and names | API parameter addition | Delivered - 2026-11-07 |
 | 16 | Playlist links in the publisher view | API field and route addition | Live in release 0.21.0 on 2026-11-17 (ADR 0102) |
 | 17 | The unconfirmed publisher of a playlist row | API field addition | Live in release 0.21.0 on 2026-11-17 (ADR 0102 §5a) |
@@ -425,7 +425,7 @@ The weakest part: the count is useful but not necessary. HitIt shows no count fo
 
 The v4vmm operator sent this request on 2026-11-06. Until Stophammer answers, `kind:single`, `kind:album` and `kind:ep` show no Index rows, and a track `title:` shows no track of a release title only.
 
-**Status.** Answered - 2026-11-07. Part 1: Stophammer ADR 0085 is built and not released. Part 2 is declined, and the answer gives the filters that an app sends.
+**Status.** Answered - 2026-11-07. Part 1: Release 0.19.0 holds it (Stophammer ADR 0085). Part 2 is declined, and the answer gives the filters that an app sends.
 
 ### 15. A Sort Direction For Each List Of Feeds And Names
 

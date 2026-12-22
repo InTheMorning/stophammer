@@ -10,7 +10,10 @@
 > rule for this repository. Stophammer checked every statement in it on
 > 2026-09-22 and found each one correct. The evidence is in
 > [the verification record](../reviews/v4vmm-musicindex-api-change-request-verification.md).
-> The decisions are ADR 0042, ADR 0043 and ADR 0044. All three are Proposed.
+> The decisions are [ADR 0042](../adr/archive/0042-query-responses-name-the-field-owner.md),
+> [ADR 0043](../adr/archive/0043-feed-publication-date-records-its-source-element.md)
+> and [ADR 0044](../adr/archive/0044-api-contract-declares-its-fields.md).
+> All three are Accepted and archived, because tests enforce their rules.
 
 ## Purpose
 
