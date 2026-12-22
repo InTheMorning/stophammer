@@ -28,14 +28,41 @@ fn cert_needs_renewal_missing_file() {
     ));
 }
 
-/// `cert_needs_renewal` returns true when the cert expires in < 30 days.
+/// `cert_needs_renewal` returns true when a 90-day cert has < 30 days left.
 #[test]
 fn cert_needs_renewal_short_lived() {
     let dir = unique_tempdir("short_lived");
     let cert_path = dir.join("cert.pem");
 
-    // Generate a self-signed cert valid for only 10 days.
-    let (cert_pem, _key_pem) = generate_test_cert(10);
+    // A cert that started 80 days ago and has 10 days left.
+    let (cert_pem, _key_pem) = generate_test_cert_from(80, 10);
+    std::fs::write(&cert_path, &cert_pem).unwrap();
+
+    assert!(tls::cert_needs_renewal(cert_path.to_str().unwrap()));
+}
+
+/// `cert_needs_renewal` returns false for a new 6-day cert, the validity of
+/// a Let's Encrypt certificate for an IP address. With a rule of 30 days,
+/// the node asked for a new certificate at each check.
+#[test]
+fn cert_needs_renewal_new_six_day_cert_is_not_due() {
+    let dir = unique_tempdir("six_day_new");
+    let cert_path = dir.join("cert.pem");
+
+    let (cert_pem, _key_pem) = generate_test_cert(6);
+    std::fs::write(&cert_path, &cert_pem).unwrap();
+
+    assert!(!tls::cert_needs_renewal(cert_path.to_str().unwrap()));
+}
+
+/// `cert_needs_renewal` returns true for a 6-day cert in its last third.
+#[test]
+fn cert_needs_renewal_six_day_cert_in_last_third_is_due() {
+    let dir = unique_tempdir("six_day_old");
+    let cert_path = dir.join("cert.pem");
+
+    // A cert that started 5 days ago and has 1 day left.
+    let (cert_pem, _key_pem) = generate_test_cert_from(5, 1);
     std::fs::write(&cert_path, &cert_pem).unwrap();
 
     assert!(tls::cert_needs_renewal(cert_path.to_str().unwrap()));
@@ -181,8 +208,14 @@ fn unique_tempdir(name: &str) -> std::path::PathBuf {
 /// Generate a self-signed certificate + private key valid for `days` days from
 /// now. Returns `(cert_pem, key_pem)`.
 fn generate_test_cert(days: u32) -> (String, String) {
+    generate_test_cert_from(0, days)
+}
+
+/// Generate a self-signed certificate + private key that started
+/// `days_ago` days before now and is valid for `days` more days.
+fn generate_test_cert_from(days_ago: u32, days: u32) -> (String, String) {
     let mut params = rcgen::CertificateParams::new(vec!["localhost".to_string()]).unwrap();
-    params.not_before = time::OffsetDateTime::now_utc();
+    params.not_before = time::OffsetDateTime::now_utc() - time::Duration::days(i64::from(days_ago));
     params.not_after = time::OffsetDateTime::now_utc() + time::Duration::days(i64::from(days));
     let key_pair = rcgen::KeyPair::generate().unwrap();
     let cert = params.self_signed(&key_pair).unwrap();

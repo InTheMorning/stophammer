@@ -555,12 +555,11 @@ async fn serve_with_optional_tls(
                 ))
             })?;
         }
-        tls::spawn_renewal_task(config);
-
         let rustls_config =
             axum_server::tls_rustls::RustlsConfig::from_pem_file(&cert_path, &key_path)
                 .await
                 .map_err(|err| startup_error(format!("failed to load TLS cert/key: {err}")))?;
+        tls::spawn_renewal_task(config, rustls_config.clone());
 
         let addr: std::net::SocketAddr = bind_addr.parse().map_err(|err| {
             startup_error(format!(

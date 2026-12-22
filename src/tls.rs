@@ -20,10 +20,17 @@ use tokio::sync::oneshot;
 
 /// Interval between TLS certificate renewal checks (12 hours).
 ///
-/// Balances between timely renewal and unnecessary ACME traffic. Since
-/// certificates are renewed 30 days before expiry, a 12-hour check
-/// cadence provides ample margin.
+/// Balances between timely renewal and unnecessary ACME traffic. The
+/// shortest renewal window is one third of a 160-hour certificate, so a
+/// 12-hour check cadence provides ample margin.
 const RENEWAL_CHECK_INTERVAL_SECS: u64 = 12 * 60 * 60;
+
+/// The longest renewal window: a certificate is renewed at most this long
+/// before its expiry (ADR 0019).
+const RENEWAL_WINDOW_MAX: time::Duration = time::Duration::days(30);
+
+/// The ACME profile that Let's Encrypt needs for an IP address identifier.
+const SHORTLIVED_PROFILE: &str = "shortlived";
 
 /// TLS configuration read from environment variables.
 // HIGH-02 PathBuf fields — 2026-03-13
@@ -58,8 +65,13 @@ impl TlsConfig {
     }
 }
 
-/// Returns `true` if the certificate at `cert_path` is missing or expires within
-/// 30 days. This is the signal to (re-)provision via ACME.
+/// Returns `true` if the certificate at `cert_path` is missing or is in its
+/// renewal window. This is the signal to (re-)provision via ACME.
+///
+/// The renewal window is the last third of the validity period, and at most
+/// 30 days. A 90-day certificate renews with fewer than 30 days left. A
+/// 160-hour certificate for an IP address renews with fewer than 53 hours
+/// left (ADR 0019).
 // TLS hardening compliant — 2026-03-12
 #[must_use]
 // HIGH-02 Path param — 2026-03-13
@@ -75,11 +87,35 @@ pub fn cert_needs_renewal(cert_path: impl AsRef<std::path::Path>) -> bool {
 
     // Check the leaf (first) certificate's expiry.
     let leaf_der = &certs[0];
-    expiry_from_der(leaf_der).is_none_or(|not_after| {
-        let now = time::OffsetDateTime::now_utc();
-        let remaining = not_after - now;
-        remaining.whole_days() < 30
+    validity_from_der(leaf_der).is_none_or(|(not_before, not_after)| {
+        renewal_due(not_before, not_after, time::OffsetDateTime::now_utc())
     })
+}
+
+/// Gives `true` when `now` is in the renewal window of a certificate.
+///
+/// The window is the last third of the validity period, and at most
+/// [`RENEWAL_WINDOW_MAX`].
+fn renewal_due(
+    not_before: time::OffsetDateTime,
+    not_after: time::OffsetDateTime,
+    now: time::OffsetDateTime,
+) -> bool {
+    let third: time::Duration = (not_after - not_before) / 3;
+    let window = third.min(RENEWAL_WINDOW_MAX);
+    not_after - now < window
+}
+
+/// Gives the ACME profile of an order.
+///
+/// An IP address identifier needs the `shortlived` profile of Let's Encrypt.
+/// The order names that profile only when the server offers it, because an
+/// order with an unknown profile fails. A DNS name uses the server default.
+fn order_profile<'a>(
+    is_ip: bool,
+    mut offered: impl Iterator<Item = &'a str>,
+) -> Option<&'static str> {
+    (is_ip && offered.any(|name| name == SHORTLIVED_PROFILE)).then_some(SHORTLIVED_PROFILE)
 }
 
 /// Runs the ACME http-01 challenge flow using `instant-acme`.
@@ -138,9 +174,17 @@ pub async fn provision_certificate(
         .parse::<std::net::IpAddr>()
         .map_or_else(|_| Identifier::Dns(config.domain.clone()), Identifier::Ip);
 
+    let profile = order_profile(
+        matches!(identifier, Identifier::Ip(_)),
+        account.profiles().map(|meta| meta.name),
+    );
     let identifiers = [identifier];
+    let mut new_order = NewOrder::new(&identifiers);
+    if let Some(profile) = profile {
+        new_order = new_order.profile(profile);
+    }
     let mut order = account
-        .new_order(&NewOrder::new(&identifiers))
+        .new_order(&new_order)
         .await
         .map_err(|e| format!("ACME new_order error: {e}"))?;
 
@@ -210,9 +254,11 @@ pub async fn provision_certificate(
 }
 
 /// Spawns a background task that checks cert expiry every 12 hours and
-/// calls `provision_certificate` when fewer than 30 days remain.
+/// calls `provision_certificate` when the certificate is in its renewal
+/// window. After a renewal, the task loads the new certificate and key into
+/// `rustls_config`, so the running server uses them with no restart.
 // TLS hardening compliant — 2026-03-12
-pub fn spawn_renewal_task(config: TlsConfig) {
+pub fn spawn_renewal_task(config: TlsConfig, rustls_config: axum_server::tls_rustls::RustlsConfig) {
     tokio::spawn(async move {
         let interval = std::time::Duration::from_secs(RENEWAL_CHECK_INTERVAL_SECS);
         loop {
@@ -221,6 +267,18 @@ pub fn spawn_renewal_task(config: TlsConfig) {
                 tracing::info!("TLS certificate needs renewal — starting ACME provisioning");
                 if let Err(e) = provision_certificate(&config).await {
                     tracing::error!(error = %e, "TLS renewal failed");
+                    continue;
+                }
+                match rustls_config
+                    .reload_from_pem_file(&config.cert_path, &config.key_path)
+                    .await
+                {
+                    Ok(()) => tracing::info!("TLS certificate loaded after renewal"),
+                    Err(e) => tracing::error!(
+                        error = %e,
+                        "TLS certificate renewed, but the server could not load it. \
+                         Restart the node to use the new certificate."
+                    ),
                 }
             }
         }
@@ -367,14 +425,15 @@ fn parse_pem_certs(pem_bytes: &[u8]) -> Vec<Vec<u8>> {
     certs
 }
 
-/// Extract the `notAfter` timestamp from a DER-encoded X.509 certificate.
+/// Extract the `notBefore` and `notAfter` timestamps from a DER-encoded
+/// X.509 certificate.
 ///
 /// Navigates the ASN.1 structure:
-///   Certificate -> `tbsCertificate` -> validity -> `notAfter`
+///   Certificate -> `tbsCertificate` -> validity -> `notBefore`, `notAfter`
 ///
 /// Uses proper TLV (Tag-Length-Value) walking rather than a naive byte scan
 /// to avoid false positives from data bytes that happen to match time tags.
-fn expiry_from_der(der: &[u8]) -> Option<time::OffsetDateTime> {
+fn validity_from_der(der: &[u8]) -> Option<(time::OffsetDateTime, time::OffsetDateTime)> {
     // Certificate is a SEQUENCE; enter it.
     let tbs = asn1_enter_sequence(der)?;
     // tbsCertificate is the first element — also a SEQUENCE.
@@ -401,7 +460,9 @@ fn expiry_from_der(der: &[u8]) -> Option<time::OffsetDateTime> {
     let validity_data = asn1_enter_sequence(&tbs_inner[pos..])?;
 
     // notBefore
-    let (_, consumed) = asn1_read_tlv(validity_data)?;
+    let not_before_tag = *validity_data.first()?;
+    let (not_before_value, consumed) = asn1_read_tlv(validity_data)?;
+    let not_before = parse_asn1_time(not_before_tag, not_before_value)?;
     // notAfter
     let remaining = &validity_data[consumed..];
     if remaining.is_empty() {
@@ -409,7 +470,7 @@ fn expiry_from_der(der: &[u8]) -> Option<time::OffsetDateTime> {
     }
     let tag = remaining[0];
     let (value, _) = asn1_read_tlv(remaining)?;
-    parse_asn1_time(tag, value)
+    Some((not_before, parse_asn1_time(tag, value)?))
 }
 
 /// Read a DER length field starting at `data[0]`. Returns `(length, bytes_consumed)`.
@@ -495,5 +556,62 @@ fn parse_asn1_time(tag: u8, value: &[u8]) -> Option<time::OffsetDateTime> {
             Some(time::PrimitiveDateTime::new(date, t).assume_utc())
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SHORTLIVED_PROFILE, order_profile, renewal_due};
+
+    const START: time::OffsetDateTime = time::macros::datetime!(2026-01-01 0:00 UTC);
+
+    #[test]
+    fn a_90_day_certificate_renews_with_fewer_than_30_days_left() {
+        let end = START + time::Duration::days(90);
+        assert!(!renewal_due(START, end, end - time::Duration::days(31)));
+        assert!(renewal_due(START, end, end - time::Duration::days(29)));
+    }
+
+    #[test]
+    fn a_160_hour_certificate_renews_in_its_last_third() {
+        let end = START + time::Duration::hours(160);
+        // A new certificate is not due. The old rule of 30 days made it due
+        // at each check.
+        assert!(!renewal_due(START, end, START));
+        assert!(!renewal_due(START, end, end - time::Duration::hours(54)));
+        assert!(renewal_due(START, end, end - time::Duration::hours(53)));
+    }
+
+    #[test]
+    fn a_long_certificate_renews_at_most_30_days_before_its_end() {
+        let end = START + time::Duration::days(365);
+        assert!(!renewal_due(START, end, end - time::Duration::days(31)));
+        assert!(renewal_due(START, end, end - time::Duration::days(29)));
+    }
+
+    #[test]
+    fn an_expired_certificate_is_due() {
+        let end = START + time::Duration::days(90);
+        assert!(renewal_due(START, end, end + time::Duration::days(1)));
+    }
+
+    #[test]
+    fn an_ip_order_names_the_shortlived_profile_when_the_server_offers_it() {
+        let offered = ["classic", "tlsserver", "shortlived"];
+        assert_eq!(
+            order_profile(true, offered.into_iter()),
+            Some(SHORTLIVED_PROFILE)
+        );
+    }
+
+    #[test]
+    fn an_ip_order_names_no_profile_when_the_server_offers_none() {
+        assert_eq!(order_profile(true, std::iter::empty()), None);
+        assert_eq!(order_profile(true, ["classic"].into_iter()), None);
+    }
+
+    #[test]
+    fn a_dns_order_names_no_profile() {
+        assert_eq!(order_profile(false, ["shortlived"].into_iter()), None);
     }
 }

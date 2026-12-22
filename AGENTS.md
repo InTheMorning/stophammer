@@ -136,11 +136,20 @@ release, except the work in the next list.
   orchestrator request of 2026-12-21 (musicindex ADR 0158). The record is
   `docs/tasks/adr-0133-task-001-agreed-role-filter.md`. Only the node
   changes. Only the candidate `v0.26.0-rc.14` holds it.
+- The TLS of the node ([ADR 0019](docs/adr/0019-tls-acme-let-s-encrypt.md))
+  renews a certificate in the last third of its validity time, at most 30
+  days before its end. The server loads a renewed certificate with no
+  restart. An order for an IP address names the `shortlived` profile. The
+  API explorer has no default base URL, so it uses the address of its page.
+  Only the node changes. No candidate holds it.
 
 ### Open Checks
 
 Each line gives the owner, the condition and the next action.
 
+- ADR 0019: no test sends an order for an IP address to Let's Encrypt. The
+  first node that sets `TLS_DOMAIN` to an IP address shows if the order with
+  the `shortlived` profile passes.
 - ADR 0122: count the `ADR 0067` lines of the primary log of the `refresh` of
   2026-12-06, to see how many feeds the first pass under ADR 0122 counted.
 - ADR 0098 §2: count the feeds with a recipient of `type="lightning"` in the

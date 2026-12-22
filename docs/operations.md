@@ -543,10 +543,14 @@ Requirements:
 - The ACME challenge server binds port 80 temporarily during provisioning
 
 On startup, the node:
-1. Checks if a valid certificate exists with >30 days remaining
+1. Checks if a valid certificate exists that is not in its renewal window
 2. If not, provisions via ACME http-01 (temporary port 80 listener)
 3. Starts HTTPS on the `BIND` port
-4. Spawns a renewal task that checks every 12 hours
+4. Spawns a renewal task that checks every 12 hours. After a renewal, the
+   server uses the new certificate with no restart.
+
+The renewal window is the last third of the validity time, and at most 30
+days. A 90-day certificate renews when it has fewer than 30 days left.
 
 ### Tier 2: IP-based TLS
 
@@ -559,9 +563,9 @@ CRAWL_TOKEN=secret \
 ./stophammer
 ```
 
-The node asks for a new certificate when the certificate has fewer than 30
-days left. A 6-day certificate always has fewer, so the node asks for a new
-certificate at each check, which is each 12 hours.
+A 160-hour certificate renews when it has fewer than 53 hours left, which is
+after approximately 4.5 days. The order names the `shortlived` profile when the
+ACME server offers it.
 
 ### Plain HTTP Fallback
 
