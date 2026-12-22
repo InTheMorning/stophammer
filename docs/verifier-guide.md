@@ -131,7 +131,7 @@ default chain is `content_hash,feed_guid,podcast_support,music_podcast,enclosure
 ([ADR 0114](adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) §2).
 
 ```bash
-# Default (all built-ins in recommended order)
+# Default chain
 VERIFIER_CHAIN=content_hash,medium_music,feed_guid,v4v_payment,enclosure_type
 
 # Skip medium_music for feeds that don't set podcast:medium yet
@@ -284,9 +284,9 @@ VERIFIER_CHAIN=content_hash,medium_music,feed_guid,v4v_payment,enclosure_type
 
 - **File:** `src/verifiers/v4v_payment.rs`
 - **Effect:** Rejects feeds that do not participate in V4V payments
-- **Result:** `Pass` if the feed has at least one valid feed-level payment route (non-empty address, positive split); `Fail` otherwise
+- **Result:** `Pass` if each track has a valid route or a valid feed-level fallback. `Fail` if it does not.
 - **Env vars:** None
-- **Notes:** Validates both feed-level and track-level routes for normal music feeds. Tracks with no routes of their own are valid (they fall back to feed-level routes). Tracks that declare routes but list no valid recipients are rejected. `publisher` and `musicL` feeds are source-layer containers and are payment-exempt.
+- **Notes:** A valid route has a non-empty address and a positive split. A feed with no tracks needs a valid feed-level route. A declared feed-level block must be valid. `musicL` and `person` feeds are payment-exempt.
 
 ### enclosure_type
 
@@ -299,8 +299,8 @@ VERIFIER_CHAIN=content_hash,medium_music,feed_guid,v4v_payment,enclosure_type
 ### payment_route_sum
 
 - **File:** `src/verifiers/payment_route_sum.rs`
-- **Effect:** Rejects feeds where any track's payment route splits do not sum to 100
-- **Result:** `Pass` if all tracks with routes have splits summing to 100; `Fail` otherwise
+- **Effect:** Rejects feeds where the route splits of a track payment block do not sum to 100
+- **Result:** `Pass` if each track payment block has splits that sum to 100. `Fail` if it does not.
 - **Env vars:** None
 - **Notes:** **Not in the default chain.** This is an optional strict-mode verifier. Many real-world feeds have splits that do not sum to exactly 100 (rounding, platform fees). Enable it only if your deployment requires strict split enforcement.
 

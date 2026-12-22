@@ -11,7 +11,7 @@ It stores the accepted data in SQLite.
 
 A node holds one or two medium groups:
 
-- `music` admits a feed with `podcast:medium=music` and a `podcast:value` payment route on each item that passes validation.
+- `music` admits a feed with `podcast:medium=music` or `musicL` when each item has a `podcast:value` payment route that passes validation. An item with no route of its own uses the feed-level route. A feed with no items needs a feed-level route that passes validation.
 - `podcast` admits an audio podcast by the songs that it plays. The `music_podcast` verifier shows all episodes or selected episodes, or it refuses the feed. An allow list can admit all episodes of a feed. [ADR 0114](adr/0114-a-music-podcast-is-admitted-by-its-known-songs.md) gives the rule.
 
 In the group `podcast`, the `podcast_support` verifier also needs a `podcast:value` block that passes validation or a `podcast:funding` tag.
@@ -71,8 +71,11 @@ The feed and track rows give the most frequent values directly:
 - `release_artist` and `track_artist` give the artist names.
 - `publisher_text` gives the trimmed `itunes:owner` name.
 - `publisher_feed_title` gives the title of the feed that this feed names as its publisher. It is null when the node cannot find that feed.
-- `source_ids` gives each npub from `podcast:txt purpose="npub"`.
-- `source_contributors` gives the name, role, `href`, `img` and `npub` of each `podcast:person`.
+
+A request with `include=` adds these values:
+
+- `include=source_ids` adds `source_ids`. It gives each npub from `podcast:txt purpose="npub"`.
+- `include=source_contributors` adds `source_contributors`. It gives the name, role, `href`, `img` and `npub` of each `podcast:person`.
 
 When a feed changes its GUID, a read of the previous GUID gives `404` with `superseded_by`.
 `superseded_by` gives the new GUID.
@@ -202,13 +205,14 @@ FEED_GUID=feed-guid-here SEARCH_QUERY=artist-name ./tests/load_test.sh
 
 ### Run the gate before a commit
 
-CI runs the same four steps.
+CI runs these checks.
 
 ```bash
 cargo build
 cargo test
 cargo clippy --all-targets -- -D warnings
 cargo fmt -- --check
+cargo deny check advisories
 ```
 
 ## Documentation Map

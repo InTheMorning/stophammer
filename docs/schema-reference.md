@@ -52,8 +52,9 @@ Notes:
   (ADR 0080 section 5). The empty text means that the URL has no host. The
   node derives the value from `feed_url` at each write, and the fill at open
   sets it on each row where it is null. The signed `FeedUpserted` event does
-  not carry this value. The column has no index. The `host` and `not_host`
-  filters of `GET /v1/search` read it. Migration 0057 adds the column.
+  not carry this value. The `host` and `not_host` filters of `GET /v1/search`
+  read it. Migration 0057 adds the column, and migration 0081 indexes it with
+  `feed_guid`.
 - `publisher` means publisher by default. It has no host exception. ADR 0049
   section 5.
 - `release_artist_source` is nullable. It names the value that
@@ -117,8 +118,8 @@ This table stores recipient rows for local `podcast:valueTimeSplit` blocks.
 ### `feed_remote_items_raw`
 Purpose: raw feed-level `podcast:remoteItem` declarations.
 Notes:
-- preserves position, `medium`, target GUID, target URL, and `rel`, all
-  optional except position, medium, and target GUID
+- preserves position, `medium`, target GUID, target URL, and `rel`. Position
+  and target GUID are required. The other values are optional.
 - `rel` is nullable. The Podcast Namespace does not define `rel` on
   `podcast:remoteItem`, so the value is non-standard. Migration 0035.
 - `remote_item_guid` and `remote_item_title` hold the `itemGuid` and `title`

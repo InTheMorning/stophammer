@@ -297,23 +297,27 @@ Debian packages and an `SHA256SUMS-deb-<version>.txt` file.
 The compose file intentionally uses runnable sample env files:
 
 - [primary.compose.env.example](../packaging/env/primary.compose.env.example)
+- [live-relay.compose.env.example](../packaging/env/live-relay.compose.env.example)
 - [podping-listener.compose.env.example](../packaging/env/podping-listener.compose.env.example)
 - [crawler-gossip.compose.env.example](../packaging/env/crawler-gossip.compose.env.example)
 - [crawler-import.compose.env.example](../packaging/env/crawler-import.compose.env.example)
 - [crawler-import-wavlake.compose.env.example](../packaging/env/crawler-import-wavlake.compose.env.example)
 - [crawler-podcastindex.compose.env.example](../packaging/env/crawler-podcastindex.compose.env.example)
 
-Additional Docker-specific templates are also shipped for custom compose
-services that are not part of the default root stack:
+The community template is for a custom Compose service that the root stack does not have:
 
 - [community.compose.env.example](../packaging/env/community.compose.env.example)
+
+The `stophammer-crawler` service uses this template:
+
 - [crawler-feed.compose.env.example](../packaging/env/crawler-feed.compose.env.example)
 
 Copy them into local ignored `*.compose.env` files before using the compose stack.
-The default stack now includes an in-network `podping-listener` service based on
-`podping.alpha`'s `gossip-listener`, with a shared `podping-listener-data` volume for
-the listener's node key, peer cache, `archive.db`, and the SSE stream that
-`gossip` consumes at `http://podping-listener:8089/events`.
+The default stack has an in-network `podping-listener` service.
+It uses the InTheMorning fork of `podping-gossipwatcher`.
+The shared `podping-listener-data` volume holds the node key, peer cache and
+`archive.db`. The `gossip` service reads the SSE stream at
+`http://podping-listener:8089/events`.
 One-shot `podping-listener-init` and `crawler-init` services fix named-volume ownership
 before the long-running non-root containers start.
 
@@ -421,8 +425,8 @@ one-shot service. Follow these steps:
 
    The dry run sends no URL to the pipeline.
 3. Read the report line on standard error. Its form is
-   `podcastindex: rows=8601 held=8403 candidates=198 waiting=142 sent=56
-   accepted=56 rejected=0 import_gap=none`. A failed candidate waits 7 days.
+   `podcastindex: rows=8601 held=8403 candidates=198 url_differences=2
+   waiting=142 sent=56 accepted=56 rejected=0 import_gap=none`. A failed candidate waits 7 days.
 4. Remove `PODCASTINDEX_DRY_RUN`, and start the timer
    `stophammer-podcastindex.timer`, or schedule the Compose command. ADR 0081
    §1 gives the interval of 3 hours. A pass must not start while `import`
@@ -465,7 +469,7 @@ The primary node:
 - Signs accepted events with its ed25519 key
 - Fans out new events to all registered community nodes via `POST /sync/push`
 - Serves the full API (read, write, admin, sync)
-- Rejects a submission at the ingest check when its GUID or URL matches a `feed_blocks` row ([ADR 0053](adr/0053-a-correction-stays-applied.md) section 1)
+- Rejects a submission at the ingest check when its GUID or URL matches a `feed_blocks` row ([ADR 0053](adr/0053-a-correction-stays-applied.md) section 1). A row with a group lets a feed of that group pass ([ADR 0113](adr/0113-a-block-can-apply-to-one-group.md))
 
 **Required env vars:** `CRAWL_TOKEN`
 
@@ -551,10 +555,13 @@ For nodes with a public IP but no domain. Let's Encrypt supports IP address cert
 ```bash
 TLS_DOMAIN=203.0.113.42 \
 TLS_ACME_EMAIL=admin@example.com \
+CRAWL_TOKEN=secret \
 ./stophammer
 ```
 
-Certificates renew every ~5 days instead of every 60.
+The node asks for a new certificate when the certificate has fewer than 30
+days left. A 6-day certificate always has fewer, so the node asks for a new
+certificate at each check, which is each 12 hours.
 
 ### Plain HTTP Fallback
 
@@ -674,8 +681,8 @@ A reserved item needs two settings:
   `deploy-live-relay.sh` refuses a recreate when `ADMIN_TOKEN` is set and the
   volume is missing.
 
-The relay runbook `docs/runbooks/reserved-live-items.md` has the procedures to
-reserve, back up and recover. Do not recreate this service with unrelated
+The runbook `docs/runbooks/reserved-live-items.md` of the relay repository has
+the procedures to reserve, back up and recover. Do not recreate this service with unrelated
 deploys. A recreate removes each ephemeral item.
 
 ### Deploy
@@ -687,7 +694,8 @@ deploys. A recreate removes each ephemeral item.
 Builds a static musl binary from a local Live-Metadata-Relay checkout, ships it
 to the VPS, builds the `musicindex-live-relay` stage of `Dockerfile.deploy`
 there, sets `STOPHAMMER_LIVE_RELAY_IMAGE` in the remote `.env`, recreates the
-service, and verifies `/v1/liveitems/health` through the public URL.
+service, and verifies `/v1/liveitems/health` through the public URL. It does
+not verify when `RELAY_SKIP_VERIFY=1` or when it has no public URL.
 
 Override the source checkout with `RELAY_SRC_DIR=`. The script refuses to run if
 that path is not the `musicindex-live-relay` crate, and warns when the checkout
@@ -824,11 +832,11 @@ Flags:
 |------|-------------|
 | `--readonly` | Emit the read-only node spec. Default is the primary (full) spec. |
 
-The live runtime also serves both variants:
+The live runtime serves one variant:
 
-- `GET /openapi.json` — full spec
-- `GET /openapi-readonly.json` — read-only spec
-- `GET /api-explorer` — themed Swagger UI pointing at the full spec
+- `GET /openapi.json` — the full spec on a primary, the read-only spec on a
+  community node
+- `GET /api` and `GET /api.html` — the API explorer
 
 ### Load testing
 
@@ -839,9 +847,10 @@ FEED_GUID=feed-guid-here SEARCH_QUERY=artist-name ./tests/load_test.sh
 
 ### Publisher Link Corrective Pass
 
-`stophammer-crawler refresh` reads `GET /v1/feeds/recent?medium=all` on the
-node, then runs the crawl pipeline over that corpus. ADR 0047 owns the mode.
-Today the route lists each feed the index holds, music and publisher alike.
+`stophammer-crawler refresh` reads the feed list of each open group and
+`GET /node/publisher-feeds` on the node (ADR 0110 §9.3). The feed list of the
+group `music` is `GET /v1/feeds/recent?medium=all`. The mode then runs the
+crawl pipeline over that corpus. ADR 0047 owns the mode.
 Each feed with no dated item comes after each feed that has one. Before ADR
 0047 task 002, the paging stopped at the first such feed. Now a `refresh` pass
 reaches the publisher feeds, and it needs no separate list read from the
@@ -882,6 +891,9 @@ not run a plain `VACUUM` in the container:
 | Writes | None, because `primary` is stopped | Each write waits for the lock and fails after its time limit |
 | After a stop | The old file is not changed | SQLite returns to the old state |
 | Return | The old file stays until you delete it | Only a backup |
+
+The steps need `sqlite3` in the `primary` image. A release image has it. An
+image that `deploy.sh` builds from `Dockerfile.deploy` does not have it.
 
 The API gives no answer from step 2 to step 4. The time depends on the disk:
 the step reads the full database two times and writes it one time. Do each
@@ -1031,11 +1043,13 @@ off the conditional GET for that pass, so each fetch returns a full body. A
 batch pass prints one summary line at the end:
 
 ```
-fetch: ok=N not_modified=N rate_limited=N other=N
+fetch: ok=N not_modified=N rate_limited=N other=N wasted_200=N
 ```
 
 `ok` counts `200`, `not_modified` counts `304`, `rate_limited` counts `429`,
 and `other` counts each remaining result, including a failed connection.
+`wasted_200` counts each `200` answer to a conditional request with a body
+that did not change (ADR 0072 §6).
 
 A host that answers `429` gets a longer delay (ADR 0104 §6). Each increase
 writes one line, for example `crawl: host wavlake.com answered 429, delay now
@@ -1076,16 +1090,16 @@ ls -lh stophammer.db
 
 **Sync lag (community nodes)**
 
-Check `GET /sync/events?after_seq=0&limit=1` on both the primary and community nodes. Compare `next_seq` values. A large gap indicates the community node is behind.
+Read the pages of `GET /sync/events` on the primary and on the community node. Start with `after_seq=0`. Send each `next_seq` as the next `after_seq` until `has_more` is `false`. Then compare the last `next_seq` values. A large gap indicates the community node is behind.
 
 ```bash
 # Primary
 curl -s -H "X-Sync-Token: $SYNC_TOKEN" \
-  http://primary:8008/sync/events?after_seq=999999&limit=1 | jq .next_seq
+  'http://primary:8008/sync/events?after_seq=0&limit=1000' | jq '{next_seq, has_more}'
 
 # Community
 curl -s -H "X-Sync-Token: $SYNC_TOKEN" \
-  http://community:8009/sync/events?after_seq=999999&limit=1 | jq .next_seq
+  'http://community:8009/sync/events?after_seq=0&limit=1000' | jq '{next_seq, has_more}'
 ```
 
 **Push failures**
@@ -1106,7 +1120,7 @@ Returns `ok` with status 200. Use as a liveness probe in Docker, Kubernetes, or 
 curl -s -H "X-Sync-Token: $SYNC_TOKEN" http://primary:8008/sync/peers | jq
 ```
 
-Check `last_push_at` timestamps. A peer with a stale `last_push_at` is either down or unreachable.
+Check `last_push_at` timestamps. `last_push_at` is the time of the last push that succeeded. A stale value means that the peer is down or unreachable, or that the primary had no new event.
 
 ---
 
@@ -1117,7 +1131,7 @@ Check `last_push_at` timestamps. A peer with a stale `last_push_at` is either do
 | SQLite database | ~1 MB per 1,000 ingested feeds | Includes feeds, tracks, routes, events, search index |
 | Events table | ~3 KB per event | Append-only; grows indefinitely |
 | WAL file | Up to ~1 MB during writes | Checkpointed automatically by SQLite |
-| Signing key | 64 bytes | Static |
+| Signing key | 32 bytes | Static |
 | TLS certificates | ~5 KB | Renewed in place |
 | Feed cache (`feed_cache.db`) | About 30 MB to 50 MB per 10,000 feeds | The 2026-04-03 snapshot is the source of this estimate |
 
@@ -1143,8 +1157,8 @@ The node recovers its sync cursor from the database on startup. No data is lost.
 2. **Restart the primary last.** While the primary is down:
    - Community nodes cannot receive pushes
    - After `PUSH_TIMEOUT_SECS` (default 90s), they fall back to polling
-   - After the primary restarts, community nodes re-register on their next poll cycle
-3. To force immediate re-registration, restart the community nodes after the primary is up.
+   - A community node registers only at its start. The primary keeps its peers in the database, so it pushes to them again after its restart
+3. To register a community node again, restart it after the primary is up.
 
 **A code upgrade that adds a signed event type needs this order too.** Deploy
 each community node before the primary node sends the new type. An old
@@ -1159,6 +1173,9 @@ docker compose restart community1
 docker compose restart community2
 docker compose restart primary
 ```
+
+The root `docker-compose.yml` has no community service. `community1` and
+`community2` are examples of the services of a custom stack.
 
 ---
 
@@ -1268,7 +1285,7 @@ restart does not write the hold again. The release signs no event.
 
 The primary counts a refusal only from the held source URL. It counts a feed
 with a body when a medium check, admission check, verifier, or publisher check
-refuses it. It ignores limits, blocks, invalid crawl tokens, and node errors.
+refuses it. It ignores limits, blocks with no group, invalid crawl tokens, and node errors. A block with a group counts a refusal of a feed that is not in that group.
 
 The first counted refusal keeps the feed and sets `retire_pending: true` in
 the answer. A second counted refusal after 24 hours or more retires the feed

@@ -25,6 +25,14 @@ surface.
 The `/v1` paths serve the `music` group. The `/music/v1` paths give the same
 answers. Each other held group uses `/{group}/v1`.
 
+### GET /api and GET /api.html
+
+Give the HTML API explorer.
+
+### GET /openapi.json
+
+Gives the OpenAPI document for the node mode.
+
 ### GET /health
 
 Liveness probe. Returns plain text `ok`.
@@ -36,7 +44,7 @@ Liveness probe. Returns plain text `ok`.
 
 ### GET /node/info
 
-Returns this node's ed25519 public key, git revision, and assembly time.
+Returns the ed25519 public key, the version, the git revision, the assembly time and the medium groups of this node.
 
 - **Authentication:** None
 - **Response:**
@@ -44,6 +52,7 @@ Returns this node's ed25519 public key, git revision, and assembly time.
 ```json
 {
   "node_pubkey": "0805c402f021e6e0dfbb6b2f5d34628f7b166b075a0170e6e5e293c50b3b55e2",
+  "version": "0.26.0",
   "git_revision": "a1b2c3d-dirty",
   "built_at": "2026-09-25T10:30:45Z",
   "mediums": [
@@ -56,6 +65,7 @@ Returns this node's ed25519 public key, git revision, and assembly time.
 | Field | Type | Meaning |
 |-------|------|---------|
 | `node_pubkey` | string | Hex-encoded ed25519 public key of this node |
+| `version` | string | The version of the node, from `Cargo.toml` |
 | `git_revision` | string \| null | Short git commit hash, with `-dirty` suffix if the working tree has changes. Null if the node was not assembled by `deploy.sh`. |
 | `built_at` | string \| null | ISO-8601 UTC timestamp of assembly. Null if the node was not assembled by `deploy.sh`. |
 | `mediums` | array | The medium groups of the node, in the sequence of `NODE_MEDIUMS` ([ADR 0110](adr/0110-a-node-holds-a-set-of-medium-groups.md) section 8.1). Each entry has `group` and `admission` (`open` or `list`). A community node gives the groups of its primary. A reader takes an absent field as `music` with `open`. |
@@ -100,11 +110,23 @@ GUID, source URL and last change time. The path uses the cursor, limit and
 
 ### PUT /ingest/admission/{group}
 
-Sets the URL list for a held group with `list` admission. Send the crawl token in the JSON body. The answer gives added and removed URLs. An empty list gives status 400.
+Sets the URL list for a held group with `list` admission. Only a primary has this route.
+The JSON body has `crawl_token` and `urls`, an array of strings.
+The answer has `added` and `removed`, each an array of URLs.
+
+| Code | Meaning |
+|------|---------|
+| 200  | Success |
+| 400  | `urls` is empty |
+| 403  | The crawl token is not valid |
+| 409  | The node does not hold the group with `list` admission |
 
 ### GET /v1/admission/{group}/unlisted
 
 Lists feeds in a held group when their source URLs are not on its list. Send the admin token in `X-Admin-Token`. A move from a listed URL keeps a feed out of this answer.
+Only a primary has this route. The answer is an array.
+Each row has `feed_guid`, `source_url`, `title` and `updated_at`, a Unix time.
+A group that the node does not hold with `list` admission gives status 409.
 
 ### POST /ingest/feed
 
@@ -305,7 +327,13 @@ over the limit of its group gives status 413.
 }
 ```
 
-`feed_data` is `null` when the crawler could not parse the feed (e.g. HTTP error). The verifier chain still runs to record the rejection.
+`force_reingest` is an optional boolean with the default `false`. With `true`, the node does not
+skip a feed with an unchanged content hash. `parse_error` is an optional string. It gives the parser
+error when a `2xx` answer has a body that does not parse (ADR 0121 §1).
+
+`feed_data` is `null` when the crawler could not parse the feed or received an HTTP error.
+The node handles gone reports and parse error reports before the verifier chain.
+Other submissions continue to the verifier chain.
 
 `redirects` lists each redirect hop the crawler followed, from `source_url`
 to `canonical_url`. Each hop has a `url` and an HTTP `status`. The list is
@@ -331,6 +359,12 @@ live-item payloads also support `alternate_enclosures`. `live_items` carries
 parsed `podcast:liveItem` entries; `pending` and `live` rows are staged in
 `live_events`, while `ended` rows with enclosures are promoted into normal
 tracks.
+
+Each `alternate_enclosures` entry can also give `is_default`, `bitrate`,
+`height`, `lang`, `codecs` and `sources` (ADR 0132). Each source has `uri`
+and an optional `content_type`. A missing `is_default` is `false`, and a
+missing `sources` is an empty list. A live item can give `live_values`, a
+list of entries with `uri` and an optional `protocol` (ADR 0125).
 
 `rel` is the raw `rel` attribute on a remote item. The Podcast Namespace does
 not specify `rel` on `podcast:remoteItem`. The API marks this value as
@@ -361,8 +395,7 @@ these rules:
     "uuid-2",
     "uuid-3"
   ],
-  "warnings": ["[enclosure_type] track 'xyz' has video enclosure type 'video/mp4'"],
-  "source_url": null
+  "warnings": ["[enclosure_type] track 'xyz' has video enclosure type 'video/mp4'"]
 }
 ```
 
@@ -373,12 +406,15 @@ these rules:
 | `reason` | string? | Rejection reason when `accepted` is `false` |
 | `events_emitted` | string[] | UUIDs of events emitted, in emission order |
 | `warnings` | string[] | Non-fatal verifier warnings stored with the events |
-| `source_url` | string? | The stored source URL of the held record. Given only when `reason` is `source_conflict` (ADR 0051 section 5) |
+| `source_url` | string? | The stored source URL of the held record. Given only when `reason` is `source_conflict` (ADR 0051 section 5). Absent in each other answer |
+| `retire_pending` | bool? | `true` when a counted refusal waits for a later retirement (ADR 0110 section 10.5). Absent in each other answer |
 
 | Code | Meaning |
 |------|---------|
 | 200  | Accepted, rejected, or no-change (check `accepted` and `no_change` fields) |
-| 400  | Missing `feed_data`, or track count exceeds 500 |
+| 400  | The body is not JSON. Or `feed_data` is missing after verification. Or the track count exceeds the limit of the feed group. Or a publisher feed has more than 1,000 remote items |
+| 413  | The body exceeds the limit of its group, or the limit of a publisher feed or a person feed |
+| 422  | The JSON body does not have the form of the request |
 | 429  | Rate limit exceeded |
 | 500  | Internal error |
 
@@ -454,7 +490,7 @@ section 2).
 |-------|---------|---------------------|
 | `source_gone_observed` | The first accepted report of a gone source. Or a second report less than 24 hours after the first | Keep crawling. Report again on the next gone answer |
 | `source_gone` | A second accepted report, 24 hours or more after the first. The record is retired | Stop crawling this URL |
-| `source_gone_ignored` | The node did not accept the report. The URL is not a stored source URL. Or a redirect carried it. Or the report is a `404` from a host that is not listed | Nothing to do |
+| `source_gone_ignored` | The node did not accept the report. The URL is not a stored source URL. Or a redirect carried it. Or the canonical URL differs from the source URL | Nothing to do |
 
 The node counts a refusal only when two conditions are true: the submission
 has a body, and its URL is the stored source URL of a feed in the index
@@ -685,8 +721,8 @@ Paginated event log for community nodes to poll.
 | Field | Type | Description |
 |-------|------|-------------|
 | `events` | Event[] | Events after the cursor, ordered by `seq` |
-| `has_more` | bool | `true` if more events exist beyond this page |
-| `next_seq` | i64 | `seq` of the last returned event (use as next `after_seq`) |
+| `has_more` | bool | `true` when the page holds `limit` events. The next page can be empty |
+| `next_seq` | i64 | `seq` of the last returned event, or `after_seq` when the page is empty. Use it as the next `after_seq` |
 
 | Code | Meaning |
 |------|---------|
@@ -844,9 +880,9 @@ Set-diff catch-up for nodes rejoining after downtime. The community node sends t
 | Field | Type | Description |
 |-------|------|-------------|
 | `send_to_node` | Event[] | Events the requesting node is missing |
-| `unknown_to_us` | EventRef[] | Events the node reported that the primary does not recognize (anomaly) |
-| `has_more` | bool | `true` when the response is truncated and reconcile pagination should continue |
-| `next_seq` | i64 | Cursor to use as the next `since_seq` when `has_more` is `true` |
+| `unknown_to_us` | EventRef[] | The entries of `have` that are not in the event references that the primary read: at most 50,000 after `since_seq` |
+| `has_more` | bool | `true` when more than 50,000 event references are after `since_seq`, or when the primary read 10,000 events. Continue the reconcile pagination |
+| `next_seq` | i64 | The highest `seq` of the event references that the primary read, or `since_seq` when it read none. Use it as the next `since_seq` when `has_more` is `true` |
 
 | Code | Meaning |
 |------|---------|
@@ -978,6 +1014,9 @@ about a publisher feed follows it:
     "publisher_feed_guid": "publisher-feed-guid",
     "language": "en",
     "explicit": false,
+    "episode_count": 1,
+    "newest_item_at": 1710288000,
+    "oldest_item_at": 1710288000,
     "copy_count": 0,
     "created_at": 1710288000,
     "updated_at": 1710288000,
@@ -989,7 +1028,9 @@ about a publisher feed follows it:
         "duration_secs": 240,
         "image_url": "https://example.com/cover.jpg",
         "track_image_url": null,
-        "feed_image_url": "https://example.com/cover.jpg"
+        "feed_image_url": "https://example.com/cover.jpg",
+        "track_number": null,
+        "publisher_text": null
       }
     ],
     "payment_routes": [
@@ -1141,7 +1182,8 @@ about a publisher feed follows it:
         "remote_release_artist_source": "itunes_author",
         "remote_episode_count": 12,
         "album_names_as": "publisher",
-        "album_names_rank": 1
+        "album_names_rank": 1,
+        "newest_item_at": null
       }
     ],
     "live_items": [
@@ -1583,7 +1625,8 @@ Lists source feeds in recent-source order for provenance/debugging workflows.
 - **Sequence:** the newest item comes first. A feed with no dated item, such
   as a publisher feed, comes after each feed that has one.
 - **Query parameters:** common pagination/include params plus optional
-  `medium`, `artist_key`, `named_feed_guid` and `reverse`.
+  `medium`, `artist_key`, `named_feed_guid`, `reverse`, `stated_rel` and
+  `two_way_links`.
 - **`reverse`:** `reverse=true` gives the oldest item first. A feed with no
   dated item still comes last, as in the usual sequence. `feed_guid`, the
   tie key, then ascends. `reverse` accepts only `true` and `false`. Any
@@ -1598,7 +1641,7 @@ Lists source feeds in recent-source order for provenance/debugging workflows.
   the set of `GET /v1/feeds/by-name?artist_key=<key>`. Needs `medium=music`,
   and conflicts with `named_feed_guid`. An unknown key gives an empty list.
   ADR 0089 section 1, with the capability `artist_newest`.
-- **Include `link_facts`:** each publisher row gives five more fields. A row
+- **Include `link_facts`:** each publisher row gives the link facts below. A row
   of another medium gives none of them. Without the include, no row gives
   them. ADR 0068 owns this include, and ADR 0071 section 2 adds
   `first_named_count`.
@@ -1607,6 +1650,7 @@ Lists source feeds in recent-source order for provenance/debugging workflows.
 |---|---|
 | `two_way_link_count` | The count of confirmed links: the `publisher_to_music` rows of the `publisher` view with `two_way_validated` true and a `role_agreement` that is not `"conflict"` |
 | `one_way_link_count` | The count of one-way links: the `publisher_to_music` rows of the `publisher` view with `two_way_validated` false. The album does not name this feed, or the node does not hold the album. A row with `"conflict"` is two-way, so it is in neither count. A playlist row and an album that names this feed without a row in its list are not in the count (ADR 0126 item 14) |
+| `two_way_playlist_link_count` | The count of confirmed `publisher_to_playlist` links (ADR 0102 §3) |
 | `cover_image_urls` | The image URLs of at most 4 linked releases. The sequence is: the `publisher_to_music` rows of `two_way_link_count`, then the confirmed `publisher_to_playlist` rows, then the rows of `one_way_link_count`. In each group, the sequence of the rows of the `publisher` view applies. The node skips a row with no image or with an image that is not a web URL. It does not remove a duplicate. The list can be empty (ADR 0126 item 14) |
 | `stated_rels` | The role tokens of the `publisher_rel` values of the rows of `two_way_link_count`: lowercased, different values only, sorted. `"artist producer"` gives `"artist"` and `"producer"`. Empty when no such row states one |
 | `agreed_roles` | The role tokens of the rows with `role_agreement` `"both"`, sorted. A role that only one side states is not in it |
@@ -1637,7 +1681,7 @@ it from these facts.
 | `two_way_validated` | `true` when the album names the feed and the feed lists the album (ADR 0049). A confirmed link also has a `role_agreement` that is not `"conflict"` (ADR 0076 §1) |
 
 **Filters (ADR 0068 §4):** with `medium=publisher`, two filters keep only some
-rows. Each filter gives the four fields above on each row.
+rows. Each filter gives the link facts above on each row.
 
 | Parameter | Rows that it keeps |
 |---|---|
@@ -1654,7 +1698,7 @@ with `has_more` true. Follow the cursor until `has_more` is false.
 | Code | Meaning |
 |------|---------|
 | 200  | Success |
-| 400  | A filter without `medium=publisher`, a `stated_rel` that is not one token, or a `two_way_links` value that is not `none`. `named_feed_guid` with a `medium` other than `music`, or with `artist_key`. A `reverse` value that is not `true` or `false`. A cursor with a direction that differs from `reverse` |
+| 400  | A filter without `medium=publisher`, a `stated_rel` that is not one token, or a `two_way_links` value that is not `none`. `artist_key` with a `medium` other than `music`. `named_feed_guid` with a `medium` other than `music`, or with `artist_key`. A `reverse` value that is not `true` or `false`. A cursor with a direction that differs from `reverse` |
 
 ---
 
@@ -1736,7 +1780,7 @@ Gives the feeds of one medium. The sequence is the stored sort key, then
   that names a feed the node does not hold. Needs `medium=music`, and
   conflicts with `artist_key`. A GUID that no release names gives an empty
   list. ADR 0076 section 2.
-- **Include `link_facts`:** each publisher row gives the five fields of
+- **Include `link_facts`:** each publisher row gives the link facts of
   `GET /v1/feeds/recent` with the same include (ADR 0068, ADR 0071 section
   1c).
 - **Include `named_feeds`:** each music row gives `named_feeds`, as on
@@ -1778,16 +1822,17 @@ The node does not fetch the URL. Read the feed at `href`.
      lowercase, and removes a default port.
   3. The same URL with the other one of `http` and `https`.
   4. Forms 2 and 3 with the trailing slash of the path added or removed.
-  5. For `https://wavlake.com/feed/<uuid>` only:
+  5. For a URL of the host `wavlake.com` with the path `/feed/<uuid>` only:
      `https://wavlake.com/feed/music/<uuid>` (ADR 0088 section 1a).
 - **The query string and the path keep their case and their text.** `?id=7` and
   `?id=8` are two URLs. Form 5 is the only rule for one host.
 - **Sources:** for one form, the `feed_url` of a feed comes first, then the URL
   of a copy (ADR 0058), then a URL that gave the GUID at an earlier ingest
   (ADR 0049 section 1). A copy URL gives the indexed record, not the copy.
-- A match whose feed the node no longer holds does not give that feed. When a
-  GUID change changed it in place, the answer is `404` with `superseded_by` (ADR 0106 section 3). Otherwise
-  the next match counts.
+- A match whose feed the node no longer holds does not give that feed. The
+  next match counts. When no match gives a held feed, and a GUID change
+  changed one of the matches in place, the answer is `404` with
+  `superseded_by` (ADR 0106 section 3).
 - A community node gives the same answer, because the copies and the URL
   observations are signed events.
 
@@ -1856,7 +1901,7 @@ number of those feeds. ADR 0123 section 2 owns this route.
 Lists confirmed playlist publishers from the stored copy (ADR 0102 section 6).
 The sequence is newest playlist date first, then publisher feed GUID. Each key is descending.
 `cursor` continues after its date and GUID. `limit` selects the maximum row count.
-Each row gives `feed` and `newest_playlist_at`.
+Each row gives the fields of a feed object and `newest_playlist_at`, all at the top level of the row.
 
 The shared filters apply before pagination (ADR 0126 items 53 to 57).
 Unsupported fields give `400` with `code=unsupported_filter` and the field name in `filter`.
@@ -1917,7 +1962,7 @@ sections 3 and 4 own this route.
   value gives `400`. ADR 0089 section 2, with the capability `artist_newest`.
 - **Cursor and sort:** a cursor of `sort=date` works only with `sort=date`, and
   a cursor of `sort=name` only with `name`. Each other case gives `400`.
-- **Include `link_facts`:** each `publisher` row gives the five fields of
+- **Include `link_facts`:** each `publisher` row gives the link facts of
   `GET /v1/feeds/recent` with the same include, with the same values. A
   `name` row gives none of them. The node calculates them in the build of
   the copy in memory. ADR 0071 section 2.
@@ -1972,7 +2017,9 @@ same text. The two rows can show together, each with its own `kind`.
       "feed_guid": null,
       "image_url": null,
       "release_count": 1,
-      "newest_release_at": 1710288000
+      "newest_release_at": 1710288000,
+      "release_track_counts": { "1": 1 },
+      "cover_image_urls": []
     },
     {
       "kind": "publisher",
@@ -2124,9 +2171,14 @@ while its list digest matches the list of the row. A resolution from before
 release 0.8.0 has no list digest, and a change of the list does not open it.
 A changed summary opens a resolved copy again.
 
+`resolution` is `null` for a row with no resolution. A resolution is an
+object with `decision`, `reason`, `resolved_at` and `current`. `resolved_at`
+is a Unix time. `current` is `true` while the resolution holds.
+
 `guid_origin` is `true` when the `UUIDv5` of the row's URL equals the feed
-GUID, and the `UUIDv5` of the record's source URL does not. This is an
-indication for the operator, not a rule.
+GUID. The node removes the scheme and one trailing slash from the URL before
+it calculates the `UUIDv5`. This is an indication for the operator, not a
+rule.
 
 `copies_over_limit` counts a mirror body that named a new URL after the
 feed's GUID held 20 rows (the ADR 0058 section 1a limit). This count is
@@ -2161,12 +2213,13 @@ the sequence of the copy. A publisher feed and a `musicL` feed list feeds
 with these entries. An album names its publisher with them.
 
 Each entry gives
-the raw `medium`, `feed_guid`, `feed_url` and `item_guid`. A host can write
+the raw `medium`, `feed_guid`, `feed_url` and `item_guid`. `feed_url` is
+`null` when the value is not a web URL. A host can write
 its own ID as `feedGuid`, so `feed_guid` does not always identify a feed.
 
 `resolved_feed_guid` is the indexed feed that the entry names, by its GUID or
 by its URL, as a publisher link resolves (ADR 0049 §3). It is `null` when the
-entry does not resolve. The four `remote_*` fields give the summary of that
+entry does not resolve. The five `remote_*` fields give the summary of that
 feed (ADR 0059), and they are `null` when the entry does not resolve.
 
 `differs_remote_items` compares the two lists by the resolved feeds, with the
@@ -2342,6 +2395,7 @@ above zero. ADR 0058 owns this route.
 | Code | Meaning |
 |------|---------|
 | 200  | Success |
+| 400  | The cursor is invalid |
 
 `feed_image_url` is the channel image of the indexed feed, never the image of a
 copy. It is null when the feed has no image or the image is not an `http` or
@@ -2358,7 +2412,7 @@ null when the record has no open copy, and is listed only because its
 Gives an empty list. The route stays for compatibility (ADR 0106 section 4).
 
 - **Authentication:** None
-- **Query parameters:** `cursor` and `limit`, at most 100.
+- **Query parameters:** the route accepts `cursor` and `limit` and does not use them.
 
 **Response (`200 OK`):**
 
@@ -2405,7 +2459,7 @@ Gives the live-event rows of every public feed. Each row also names its
 | View | Gives |
 |---|---|
 | `now` | Each `live` row with a confirming relay, or with no `scheduled_end`. Each other `live` row until one hour after its `scheduled_end`. |
-| `upcoming` | Each `pending` row until its `scheduled_end`. A `pending` row with no `scheduled_end`, until one hour after its `scheduled_start`. |
+| `upcoming` | Each `pending` row until its `scheduled_end`. A `pending` row with no `scheduled_end`, until one hour after its `scheduled_start`. A `pending` row with neither time is not in this view. |
 | `all` | Each row. The raw filters below apply. |
 
 | Filter | Values | Selects |
@@ -2496,7 +2550,7 @@ relay means the event is dead: the stream ended, or the relay never held it.
 Lists tracks that have the artist name given in `artist`. The name match ignores the case of ASCII letters only: `øystein` does not find `Øystein`. The response is paginated newest first.
 
 - **Authentication:** None
-- **Parameters:** `artist`, `limit`, `cursor`, `include`
+- **Parameters:** `artist`, required. `limit`, with the default 50 and the maximum 200. `cursor` and `include`
 - **Include options:** `podcast_plays`
 
 The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to each row. The node gives these fields only when the music path holds `podcast` (ADR 0115 section 3).
@@ -2608,7 +2662,7 @@ section 3).
 Lists shown podcast episodes that play this music track. The node serves this endpoint on `/v1` and `/music/v1` when it holds `podcast`.
 
 - **Authentication:** None
-- **Parameters:** `limit`, `cursor`
+- **Parameters:** `limit`, with the default 50 and the maximum 200, and `cursor`
 
 **Response (`200 OK`):**
 
@@ -2686,6 +2740,9 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
     "payment_routes": [...],
     "value_time_splits": [
       {
+        "block_index": 0,
+        "value_type": "lightning",
+        "value_method": "keysend",
         "start_time_secs": 0,
         "duration_secs": 60,
         "remote_feed_guid": "uuid",
@@ -2708,6 +2765,9 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
     ],
     "local_value_time_splits": [
       {
+        "block_index": 0,
+        "value_type": "lightning",
+        "value_method": "keysend",
         "position": 0,
         "start_time": 90.0,
         "duration": 30.0,
@@ -2952,7 +3012,7 @@ needs no call for each hit. ADR 0042 owns these fields.
   target feed in the group of the path (ADR 0110 section 7.6).
 - Feed results give `feed_image_url`, `release_artist`,
   `release_artist_source` and `episode_count`.
-- Feed and publisher results give `medium`, `release_kind` and
+- Feed, publisher and person results give `medium`, `release_kind` and
   `newest_item_at`. `medium` keeps its stored capitalization. A null value does
   not remove these keys. Track results do not give these fields (ADR 0094).
 - Track results give `feed_title`, `track_image_url`, `feed_image_url`,
@@ -2961,9 +3021,9 @@ needs no call for each hit. ADR 0042 owns these fields.
   the full record.
 
 - **Include `link_facts`:** each `publisher` row gives `two_way_link_count`,
-  `one_way_link_count`, `cover_image_urls`, `stated_rels`, `agreed_roles`,
-  `confirmed_release_artists` and
-  `first_named_count`, and `release_track_counts` (ADR 0092). The node
+  `one_way_link_count`, `cover_image_urls`, `two_way_playlist_link_count`,
+  `stated_rels`, `agreed_roles`, `confirmed_release_artists`,
+  `first_named_count` and `release_track_counts` (ADR 0092). The node
   calculates each value with the functions of
   `GET /v1/feeds/by-name?medium=publisher&include=link_facts`, over the same
   feed. A `feed` row and a `track` row give none of them. Without the
@@ -2984,7 +3044,7 @@ needs no call for each hit. ADR 0042 owns these fields.
 | `include` | string | none | Comma-separated include list. Supports `link_facts` |
 | `sort` | string | `relevance` with a word in `q`, `date` with no word | `relevance`, `name` or `date`. See the section on `sort` and `reverse` |
 | `reverse` | boolean | `false` | `true` reverses `name` and `date`. `relevance` cannot reverse |
-| `medium` | list | `music` | Comma-separated `music` and `musicL`. It selects feed rows. With no `type`, track rows stay in the results. `type=track`, `type=publisher` and `type=person` give `400`. A playlist hit has `entity_type = "feed"` (ADR 0094) |
+| `medium` | list | The main medium of the group of the path | Comma-separated `music` and `musicL` on the music path, or `podcast` and `podcastL` on the podcast path. It selects feed rows. With no `type`, track rows stay in the results. `type=track`, `type=publisher` and `type=person` give `400`. A playlist hit has `entity_type = "feed"` (ADR 0094) |
 | `artist` | text | none | Each word and phrase must be in the artist. Types `feed`, `track` and `publisher` |
 | `title` | text | none | Each word and phrase must be in the title. On a track, each word and phrase can be in the title of the track or in the title of its feed, but a phrase in double quotes must be in one title. Types `feed`, `track` and `publisher` |
 | `release` | text | none | Each word and phrase must be in the title of the feed. Types `feed` and `track`. No filter now reads only the title of the track |
@@ -3198,7 +3258,7 @@ The last row needs `type=publisher&include=link_facts`.
 | Code | Meaning |
 |------|---------|
 | 200  | Success |
-| 400  | `q` has no word, or a parameter is not valid |
+| 400  | `q` has no word and the request has no positive filter and no exclusion, or a parameter is not valid |
 
 ---
 
@@ -3222,6 +3282,7 @@ index (ADR 0071 section 5).
 {
   "api_version": "v1",
   "node_pubkey": "hex-pubkey",
+  "source": { "url": "https://github.com/InTheMorning/stophammer", "license": "AGPL-3.0-only", "version": "0.26.0", "git_revision": "a1b2c3d" },
   "medium_groups": ["music", "podcast"],
   "feed_problem_kinds": ["waiting_link", "non_web_url", "move_refused", "live_item_dropped", "video_enclosure", "ingest_warning", "source_gone", "source_refused"],
   "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "recent_tracks", "person_feeds", "feed_problems", "podcast_plays"],
@@ -3250,6 +3311,9 @@ index (ADR 0071 section 5).
   }
 }
 ```
+
+`source` gives the source of the running build: `url`, `license`, `version` and
+`git_revision`, which can be `null` (ADR 0131 §1).
 
 `feed_list` gives the include names of `GET /v1/feeds/recent` (ADR 0068).
 
@@ -3416,7 +3480,9 @@ parameter. Matching is partial (substring); case-insensitive by default.
         "title": "Track Title",
         "image_url": "https://example.com/track.jpg",
         "duration_secs": 240,
-        "track_number": 1
+        "track_number": 1,
+        "track_image_url": "https://example.com/track.jpg",
+        "feed_image_url": "https://example.com/cover.jpg"
       }
     ]
   },
@@ -3440,10 +3506,10 @@ owns this endpoint.
 ```json
 {
   "data": {
-    "listed_links": 40,
+    "listed_links": 35,
     "resolved_by_guid": 10,
     "resolved_by_feed_url": 25,
-    "unresolved": 5
+    "unresolved": 0
   },
   "pagination": { "cursor": null, "has_more": false },
   "meta": { "api_version": "v1", "node_pubkey": "hex-pubkey" }
@@ -3466,8 +3532,8 @@ the public proof flow, so each one needs the admin token.
 
 Updates a feed's mutable fields. Currently supports `feed_url` only. A
 `feed_url` change is a relocation (ADR 0058 section 5): the node also clears
-`last_build_date` and `declared_self_url`, in the same transaction, and needs
-a `reason`.
+`last_build_date`, `declared_self_url` and `declared_new_feed_url`, in the
+same transaction, and needs a `reason`.
 
 - **Authentication:** Admin token (`X-Admin-Token`)
 - **Available on:** Primary only
@@ -3484,7 +3550,8 @@ a `reason`.
 `reason` is required with `feed_url`, and must not be empty after trim.
 
 **Response:** `204 No Content` on success. Emits a `FeedUpserted` event, with
-`reason` in its payload, and fans out to peers.
+`reason` in its payload, and fans out to peers. A body with no `feed_url`
+changes nothing and emits no event.
 
 `declared_self_url` is local to the primary. It is not a field of the `Feed`
 model. The `FeedUpserted` event does not carry it. A community node does not
@@ -3518,7 +3585,7 @@ to retry.
 }
 ```
 
-**Response:** `204 No Content` on success. Emits a `TrackUpserted` event and fans out to peers.
+**Response:** `204 No Content` on success. Emits a `TrackUpserted` event and fans out to peers. A body with no `enclosure_url` changes nothing and emits no event.
 
 | Code | Meaning |
 |------|---------|
@@ -3539,13 +3606,13 @@ source `track_guid`. Currently supports `enclosure_url` only.
 
 **Request body:** same as `PATCH /v1/tracks/{guid}`.
 
-**Response:** `204 No Content` on success. Emits a `TrackUpserted` event and fans out to peers.
+**Response:** `204 No Content` on success. Emits a `TrackUpserted` event and fans out to peers. A body with no `enclosure_url` changes nothing and emits no event.
 
 | Code | Meaning |
 |------|---------|
 | 204  | Updated |
 | 403  | Missing or invalid admin token |
-| 404  | Track not found. A changed feed GUID also gives `superseded_by` (ADR 0106 section 3) |
+| 404  | Track not found in this feed |
 
 ---
 
@@ -3758,15 +3825,16 @@ The operator resolves an open copy of a feed (ADR 0058 section 4).
 | `reason` | string | Why the operator picked this decision |
 
 `keep_source` signs one `FeedCopyResolved` event. It carries the row's
-current `summary_digest`. The record does not change.
+current `summary_digest` and `remote_items_digest`. The record does not change.
 
 `relocate` calls the relocation of `PATCH /v1/feeds/{guid}`, with the row's
-own URL. This clears `last_build_date` and `declared_self_url`, and signs
-one `FeedUpserted` event. It then signs one `FeedCopyResolved` event, in the
+own URL. This clears `last_build_date`, `declared_self_url` and
+`declared_new_feed_url`, and signs one `FeedUpserted` event. It then signs one `FeedCopyResolved` event, in the
 same transaction.
 
-A resolution holds while the row's `summary_digest` stays the same. When the
-copy changes, the row opens again (ADR 0058 section 4).
+A resolution holds while the row's `summary_digest` stays the same, and while
+its list digest matches the list of the row. When the copy changes, the row
+opens again (ADR 0058 section 4).
 
 **Response (`200 OK`):**
 
@@ -3825,6 +3893,8 @@ The signature covers `event_id`, `event_type`, `payload_json`, `subject_guid`,
 | `artist_credit_created` | artist_id | Multi-artist credit created. The log holds this event only before release 0.3.0 (ADR 0034 §11). A node applies nothing for it. |
 | `feed_routes_replaced` | feed_guid | Feed-level payment routes replaced |
 | `feed_remote_items_replaced` | feed_guid | Feed-level `podcast:remoteItem` snapshot replaced |
+| `track_remote_items_replaced` | track_guid | Track-level `podcast:remoteItem` snapshot replaced |
+| `feed_list_value_replaced` | feed_guid | The list values of a `musicL` feed replaced |
 | `live_events_replaced` | feed_guid | Feed-level live-item snapshot replaced |
 | `source_contributor_claims_replaced` | feed_guid | Feed-level staged contributor claims replaced |
 | `source_entity_ids_replaced` | feed_guid | Feed-level staged entity IDs replaced |
@@ -3833,6 +3903,7 @@ The signature covers `event_id`, `event_type`, `payload_json`, `subject_guid`,
 | `source_item_enclosures_replaced` | feed_guid | Feed-level staged item enclosure snapshot replaced |
 | `source_item_transcripts_replaced` | feed_guid | Feed-level staged item transcript snapshot replaced |
 | `source_platform_claims_replaced` | feed_guid | Feed-level staged platform claims replaced |
+| `feed_url_observed` | feed_guid | A URL gave this `podcast:guid` |
 | `feed_blocked` | block_id | A feed GUID or URL was blocked from ingest |
 | `feed_unblocked` | block_id | A blocked feed GUID or URL was unblocked |
 | `feed_copy_observed` | feed_guid | A new or changed summary of a feed copy at a URL that is not the source (ADR 0058) |
@@ -3848,9 +3919,9 @@ The signature covers `event_id`, `event_type`, `payload_json`, `subject_guid`,
 
 | Method | Header / Field | Used By |
 |--------|---------------|---------|
-| Crawl token | `crawl_token` in request body | `POST /ingest/feed` |
+| Crawl token | `crawl_token` in request body | `POST /ingest/feed`, `PUT /ingest/admission/*` |
 | Sync token | `X-Sync-Token` header | `GET /sync/events`, `GET /sync/peers`, `POST /sync/register`, `POST /sync/reconcile` |
-| Admin token | `X-Admin-Token` header | `DELETE /v1/feeds/*`, `DELETE /v1/feeds/*/tracks/*`, `PATCH /v1/feeds/*`, `PATCH /v1/tracks/*`, `PATCH /v1/feeds/*/tracks/*`, `POST /v1/feeds/*/copies/resolve`, `POST /v1/blocks`, `GET /v1/blocks`, `DELETE /v1/blocks/*` |
+| Admin token | `X-Admin-Token` header | `DELETE /v1/feeds/*`, `DELETE /v1/feeds/*/tracks/*`, `PATCH /v1/feeds/*`, `PATCH /v1/tracks/*`, `PATCH /v1/feeds/*/tracks/*`, `POST /v1/feeds/*/copies/resolve`, `POST /v1/blocks`, `GET /v1/blocks`, `DELETE /v1/blocks/*`, `DELETE /v1/retired-source-holds/*`, `GET /v1/admission/*/unlisted` |
 
-ADR 0056 took the public proof flow offline. Each write route in this table
-needs the admin token. No route takes a bearer token.
+ADR 0056 took the public proof flow offline. Each `PATCH` route and each `DELETE` route in
+this table needs the admin token. No route takes a bearer token.

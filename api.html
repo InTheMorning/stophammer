@@ -198,6 +198,7 @@
     }
     .dot-GET { background: var(--system-green); }
     .dot-POST { background: var(--system-accent); }
+    .dot-PUT { background: var(--system-orange); }
     .dot-PATCH { background: var(--system-orange); }
     .dot-DELETE { background: var(--system-red); }
 
@@ -248,6 +249,7 @@
     }
     .bg-GET { background: var(--system-green); }
     .bg-POST { background: var(--system-accent); }
+    .bg-PUT { background: var(--system-orange); }
     .bg-PATCH { background: var(--system-orange); }
     .bg-DELETE { background: var(--system-red); }
 
@@ -508,7 +510,7 @@
 
 <script>
 const FIELDS = ['s-base', 's-bearer', 's-admin', 's-sync'];
-const METHOD_ORDER = ['GET', 'POST', 'PATCH', 'DELETE'];
+const METHOD_ORDER = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 function save() {
   FIELDS.forEach(id => localStorage.setItem('sh-api:' + id, document.getElementById(id).value));

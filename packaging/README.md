@@ -32,4 +32,5 @@ The units in `systemd/` are:
 | `stophammer-crawl.service` | A `crawl` of the URLs in `FEED_URLS` | `stophammer-crawl.timer`, each hour |
 | `stophammer-import.service` | The `import` pass | The operator starts it (ADR 0118) |
 
-`env/community.compose.env.example` and `env/crawler-feed.compose.env.example` are templates for services that the root `docker-compose.yml` does not define.
+`env/community.compose.env.example` is a template for a service that the root `docker-compose.yml` does not have.
+The `stophammer-crawler` service uses `env/crawler-feed.compose.env.example` as its template.

@@ -346,9 +346,14 @@ owns naming, imports, error types and documentation. `[lints]` in
 | `live`         | Pure ingest rules for a live item (ADR 0064)         |
 | `medium`       | Podcast `<podcast:medium>` handling                  |
 | `model`        | Core domain types (`Feed`, `Track`, `Artist`, …)     |
+| `music_podcast`| Admission rules for a music podcast (ADR 0114)       |
+| `node_mediums` | The medium groups of a node (ADR 0110)               |
 | `openapi`      | OpenAPI schema (utoipa) for the HTTP surface         |
+| `podcast_plays`| Reads of the podcast plays of a track (ADR 0115)     |
+| `problems`     | Warning texts and their problem kinds (ADR 0129)     |
 | `quality`      | Feed quality scoring heuristics                      |
 | `query`        | Read-only query routes                               |
+| `request_timing`| Summary of the request times of each route pattern  |
 | `search`       | FTS5 full-text search                                |
 | `signing`      | Ed25519 node-identity key management                 |
 | `sync`         | Event-log pagination and push/pull protocol          |
