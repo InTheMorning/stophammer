@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use axum::{
     Json,
-    extract::{Extension, Path, Query, RawQuery, State, rejection::JsonRejection},
+    extract::{Extension, Path, RawQuery, State, rejection::JsonRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 use stophammer_parser::medium_group::MediumGroup;
 use utoipa::ToSchema;
 
+use crate::api::Query;
 use crate::model::{
     Feed, LiveEvent, RouteRecipient, SourceItemEnclosure, ValueTimeSplit, ValueTimeSplitForm,
     guid_origin_matches, order_key, sort_key, web_link_for_read, web_url_or_none,
@@ -5987,7 +5988,7 @@ pub struct LiveItemsPage {
 /// Builds one page of `GET /v1/live-items` (ADR 0064 section 6).
 ///
 /// Reads every live-event row of a public feed after `params.cursor`
-/// (`db::get_live_events_after_cursor`), applies `params.view` at `now` —
+/// (`db::get_live_events_after_cursor_filtered`), applies `params.view` at `now` —
 /// and, with `view=all`, the raw filters — then takes up to `params`'s
 /// `limit` matching rows. The next cursor names the last matching row of
 /// this page, so the next call skips no matching row and repeats none.
@@ -8533,7 +8534,7 @@ fn parse_filter_fields(
             }
             continue;
         }
-        let phrases = crate::search::fts5_phrases(value);
+        let phrases = crate::search::text_filter_phrases(value);
         if phrases.is_empty() {
             return Err(filter_error(
                 "invalid_filter",
@@ -8556,14 +8557,15 @@ fn parse_filter_fields(
     Ok(filters)
 }
 
-// ADR 0126 item 54: a list medium selects the filter row type.
+// ADR 0126 item 54: a list medium selects the filter row type. A list
+// applies a filter to the row type `feed` or `publisher` only, so a list of
+// person feeds refuses each filter field (item 55).
 fn list_filter_types(medium: &str) -> &'static [&'static str] {
     use stophammer_parser::medium_group::{MediumClass, classify};
     match classify(Some(medium)) {
         MediumClass::Publisher => &["publisher"],
-        MediumClass::Person => &["person"],
         MediumClass::Group(_) => &["feed"],
-        MediumClass::NoGroup | MediumClass::Absent => &[],
+        MediumClass::Person | MediumClass::NoGroup | MediumClass::Absent => &[],
     }
 }
 
@@ -10284,10 +10286,10 @@ fn add_track_play_counts(
 
 /// Gives the SQL of `GET /v1/tracks?artist=`.
 ///
-/// The parameters are the artist name in lowercase, the group name and the
-/// limit. A subsequent page also has the time and the track GUID of the cursor.
-/// `idx_tracks_artist_created` holds the expression and the sequence, so a
-/// change here also needs a change of that index.
+/// The parameters are the order key of the artist name, the group name and
+/// the limit. A subsequent page also has the time and the track GUID of the
+/// cursor. `idx_tracks_artist_key_created` holds the column and the sequence,
+/// so a change here also needs a change of that index.
 fn artist_tracks_sql(after_cursor: bool) -> String {
     let after = if after_cursor {
         "AND (t.created_at, t.track_guid) < (?4, ?5) "
@@ -10299,7 +10301,7 @@ fn artist_tracks_sql(after_cursor: bool) -> String {
     format!(
         "SELECT {ARTIST_TRACK_COLUMNS} \
          FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
-         WHERE lower(t.track_artist) = ?1 \
+         WHERE t.artist_key = ?1 \
            AND {} \
            AND (?2 != 'podcast' OR t.hidden = 0) \
            {after}\
@@ -10322,9 +10324,10 @@ async fn handle_artist_tracks(
     Query(params): Query<ArtistTracksQuery>,
 ) -> Result<impl IntoResponse, api::ApiError> {
     let plays_allowed = podcast_plays_allowed(group, &state.groups);
-    // SQLite `lower()` in the SQL and in the index changes only ASCII letters.
-    // The Unicode rule gives "øystein", which is not the key of "Øystein".
-    let artist_lower = params.artist.to_ascii_lowercase();
+    // `tracks.artist_key` holds the order key of the name (ADR 0090 §2), so
+    // the letter case, an accent, the letters of `fold_letter` and a run of
+    // spaces do not change the match.
+    let artist_key_value = crate::model::order_key(&params.artist);
     let state2 = Arc::clone(&state);
     let result = tokio::task::spawn_blocking(move || {
         let conn = state2.db.reader().map_err(|e| api::ApiError {
@@ -10354,7 +10357,7 @@ async fn handle_artist_tracks(
             let mut stmt = conn.prepare(&artist_tracks_sql(true))?;
             stmt.query_map(
                 params![
-                    artist_lower,
+                    artist_key_value,
                     group.name(),
                     limit + 1,
                     cursor_ts,
@@ -10366,7 +10369,7 @@ async fn handle_artist_tracks(
         } else {
             let mut stmt = conn.prepare(&artist_tracks_sql(false))?;
             stmt.query_map(
-                params![artist_lower, group.name(), limit + 1],
+                params![artist_key_value, group.name(), limit + 1],
                 artist_track_item,
             )?
             .collect::<Result<_, _>>()?

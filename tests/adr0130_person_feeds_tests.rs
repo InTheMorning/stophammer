@@ -845,3 +845,40 @@ async fn hidden_episode_credits_and_listings_do_not_change_person_links() {
     assert_eq!(after["data"][0]["two_way_link_count"], 1, "{after}");
     assert_eq!(after["data"][0]["one_way_link_count"], 0, "{after}");
 }
+
+// ADR 0126 items 54 and 55: a list applies a filter to the row type `feed`
+// or `publisher`. A list of person feeds has neither row type, so it refuses
+// each filter field.
+#[tokio::test]
+async fn a_list_of_person_feeds_refuses_each_filter_field() {
+    let st = setup();
+    work(
+        &st,
+        json!([credit(Some(PERSON), Some("vocals"))]),
+        json!([]),
+    )
+    .await;
+    ingest(&st,PERSON,"https://example.com/person.xml",&json!({"raw_medium":"person","title":"Person Example","entity_ids":[{"position":0,"scheme":"nostr_npub","value":"npub1example"}],"links":[{"position":0,"link_type":"website","url":"https://example.com/artist"}],"remote_items":[listing(WORK,None,Some("vocals"),0)]}),1).await;
+    for route in ["feeds/recent", "feeds/by-name"] {
+        let plain = read(&st, &format!("/v1/{route}?medium=person")).await;
+        assert_eq!(
+            plain["data"].as_array().unwrap().len(),
+            1,
+            "{route}: {plain}"
+        );
+        for filter in [
+            "npub=npub1example",
+            "website=https%3A%2F%2Fexample.com%2Fartist",
+            "title=Person",
+        ] {
+            let uri = format!("/v1/{route}?medium=person&{filter}");
+            let (status, body) = send(&st, "GET", &uri, None).await;
+            assert_eq!(
+                status,
+                http::StatusCode::BAD_REQUEST,
+                "{uri}: {body}. ADR 0126 item 55: fix list_filter_types in src/query.rs."
+            );
+            assert_eq!(body["code"], "unsupported_filter", "{uri}: {body}");
+        }
+    }
+}

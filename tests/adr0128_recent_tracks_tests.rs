@@ -521,9 +521,11 @@ async fn the_read_uses_the_date_index() {
     assert!(!plan.contains("idx_tracks_recent"), "{plan}");
 }
 
-// SQLite `lower()` changes only ASCII letters, so the node must do the same.
+// The route compares the order key of the name (ADR 0090 §2), so the letter
+// case, the letters of `fold_letter`, an accent and a run of spaces do not
+// change the match.
 #[tokio::test]
-async fn the_artist_list_finds_a_name_with_a_capital_that_is_not_ascii() {
+async fn the_artist_list_finds_a_name_by_its_order_key() {
     let st = state(common::test_db_arc());
     let mut song = track("alpha", Some(100));
     song["author_name"] = json!("Øystein Berge");
@@ -531,15 +533,50 @@ async fn the_artist_list_finds_a_name_with_a_capital_that_is_not_ascii() {
     for (artist, count) in [
         ("%C3%98ystein%20Berge", 1),
         ("%C3%98YSTEIN%20berge", 1),
-        ("%C3%B8ystein%20berge", 0),
+        ("%C3%B8ystein%20berge", 1),
+        ("oystein%20berge", 1),
+        ("Oystein%20%20Berge", 1),
+        ("oystein", 0),
+        ("oystein%20berg", 0),
     ] {
         let page = get(&st, &format!("/v1/tracks?artist={artist}")).await;
         assert_eq!(
             page["data"].as_array().expect("data").len(),
             count,
-            "{artist}"
+            "{artist}: GET /v1/tracks compares model::order_key of `artist` with \
+             tracks.artist_key. Fix handle_artist_tracks in src/query.rs."
         );
     }
+}
+
+// A database of an earlier version has no key. The repair of `open_db` fills
+// it.
+#[test]
+fn a_track_with_no_artist_key_gets_it_at_the_next_open() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("key.db");
+    let path = path.to_str().expect("path");
+    {
+        let conn = stophammer::db::open_db(path);
+        conn.execute_batch(
+            "INSERT INTO feeds (feed_guid, feed_url, title, title_lower, created_at, updated_at) \
+             VALUES ('f1', 'https://example.com/f1.xml', 'F', 'f', 1, 1);
+             INSERT INTO tracks (track_guid, feed_guid, title, title_lower, track_artist, \
+             created_at, updated_at) VALUES ('t1', 'f1', 'T', 't', 'Øystein  Berge', 1, 1);
+             INSERT INTO tracks (track_guid, feed_guid, title, title_lower, created_at, \
+             updated_at) VALUES ('t2', 'f1', 'T', 't', 1, 1);",
+        )
+        .expect("rows of an earlier version");
+    }
+    let conn = stophammer::db::open_db(path);
+    let keys: Vec<Option<String>> = conn
+        .prepare("SELECT artist_key FROM tracks ORDER BY track_guid")
+        .expect("prepare")
+        .query_map([], |row| row.get(0))
+        .expect("query")
+        .collect::<Result<_, _>>()
+        .expect("rows");
+    assert_eq!(keys, vec![Some("oystein berge".to_string()), None]);
 }
 
 #[tokio::test]
@@ -550,11 +587,11 @@ async fn the_artist_list_reads_its_index_in_sequence() {
     for (after_cursor, search) in [
         (
             false,
-            "SEARCH t USING INDEX idx_tracks_artist_created (<expr>=?)",
+            "SEARCH t USING INDEX idx_tracks_artist_key_created (artist_key=?)",
         ),
         (
             true,
-            "SEARCH t USING INDEX idx_tracks_artist_created (<expr>=? AND (created_at,track_guid)<(?,?))",
+            "SEARCH t USING INDEX idx_tracks_artist_key_created (artist_key=? AND (created_at,track_guid)<(?,?))",
         ),
     ] {
         let sql = stophammer::query::artist_tracks_sql_for_test(after_cursor);
@@ -579,7 +616,7 @@ async fn the_artist_list_reads_its_index_in_sequence() {
         assert!(
             plan.starts_with(search) && !plan.contains("SCAN") && !plan.contains("TEMP B-TREE"),
             "migration 0079: the SQL of GET /v1/tracks?artist= must agree with \
-             idx_tracks_artist_created, or each request reads all tracks:\n{plan}"
+             idx_tracks_artist_key_created, or each request reads all tracks:\n{plan}"
         );
     }
 }
@@ -611,5 +648,42 @@ async fn the_capabilities_name_the_list() {
             "{}",
             field.name
         );
+    }
+}
+
+// A client reads each error body as JSON. The axum extractor gave a text
+// body for a query string that the handler cannot read.
+#[tokio::test]
+async fn a_query_string_that_a_route_cannot_read_gives_a_json_error_body() {
+    let st = state(common::test_db_arc());
+    for uri in [
+        "/v1/recent-tracks?limit=abc",
+        "/v1/tracks?artist=a&limit=abc",
+        "/v1/tracks",
+    ] {
+        let response = stophammer::api::build_router(Arc::clone(&st))
+            .oneshot(
+                Request::builder()
+                    .uri(uri)
+                    .body(Body::empty())
+                    .expect("build the request"),
+            )
+            .await
+            .expect("send the request");
+        assert_eq!(response.status(), http::StatusCode::BAD_REQUEST, "{uri}");
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("read the body")
+            .to_bytes();
+        let body: Value = serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+            panic!(
+                "{uri}: the body {:?} is not JSON. Use api::Query, not \
+                 axum::extract::Query, in the handler.",
+                String::from_utf8_lossy(&bytes)
+            )
+        });
+        assert!(body["error"].is_string(), "{uri}: {body}");
     }
 }

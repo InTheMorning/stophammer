@@ -994,3 +994,22 @@ async fn kind_single_matches_no_unknown_feed_and_the_count_finds_the_two_shapes(
         "ADR 0085 §6: kind=unknown&min_tracks=2 must find the longer feeds"
     );
 }
+
+#[tokio::test]
+async fn a_word_of_only_punctuation_in_a_text_filter_removes_no_row() {
+    let st = title_state();
+    for kind in ["type=track&", ""] {
+        let plain = sorted(&st, &format!("/v1/search?{kind}title=moonlight")).await;
+        assert!(!plain.is_empty(), "the fixture has rows for moonlight");
+        for value in ["moonlight+-", "-+moonlight", "moonlight+%E2%80%93+%22-%22"] {
+            let uri = format!("/v1/search?{kind}title={value}");
+            assert_eq!(
+                sorted(&st, &uri).await,
+                plain,
+                "ADR 0100 items 10 and 16: a filter reads the words of its value, and a word \
+                 of only punctuation is no index word ({uri}). Drop it in \
+                 search::text_filter_phrases."
+            );
+        }
+    }
+}

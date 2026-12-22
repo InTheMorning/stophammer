@@ -329,6 +329,9 @@ const MIGRATIONS: &[&str] = &[
     // the search index again with the letter fold of `fold_search_text`
     include_str!("../migrations/0084_search_index_letter_fold.sql"),
     include_str!("../migrations/0085_search_index_word_fold.sql"),
+    include_str!("../migrations/0086_search_index_compatibility_fold.sql"),
+    // Migration 87: the order key of the track artist name, and its index
+    include_str!("../migrations/0087_track_artist_key.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -930,6 +933,7 @@ pub fn try_open_db(path: impl AsRef<std::path::Path>) -> Result<Connection, DbEr
     ensure_feed_move_declaration_schema(&conn)?;
     ensure_feed_title_sort_schema(&conn)?;
     ensure_track_title_sort_schema(&conn)?;
+    ensure_track_artist_key_schema(&conn)?;
     ensure_feed_host_schema(&conn)?;
     ensure_copy_item_facts_schema(&conn)?;
     ensure_value_time_split_forms_schema(&mut conn)?;
@@ -940,6 +944,7 @@ pub fn try_open_db(path: impl AsRef<std::path::Path>) -> Result<Connection, DbEr
     ensure_search_index_feed_row_types(&mut conn)?;
     ensure_feed_title_sort_filled(&mut conn)?;
     ensure_track_title_sort_filled(&mut conn)?;
+    ensure_track_artist_key_filled(&mut conn)?;
     ensure_feed_host_filled(&mut conn)?;
     Ok(conn)
 }
@@ -1207,6 +1212,65 @@ fn ensure_track_title_sort_filled(conn: &mut Connection) -> Result<(), DbError> 
         tracks = rows.len(),
         elapsed_ms = started.elapsed().as_millis(),
         "db: filled tracks.title_sort from title"
+    );
+    Ok(())
+}
+
+/// Adds `tracks.artist_key` and its index when migration 0087 could not run.
+///
+/// Migration versions are array positions, so a database whose watermark
+/// already reached this migration's position never runs it.
+fn ensure_track_artist_key_schema(conn: &Connection) -> Result<(), DbError> {
+    if !table_has_column(conn, "tracks", "artist_key")? {
+        conn.execute_batch("ALTER TABLE tracks ADD COLUMN artist_key TEXT;")?;
+    }
+    conn.execute_batch(
+        "DROP INDEX IF EXISTS idx_tracks_artist_created;
+         CREATE INDEX IF NOT EXISTS idx_tracks_artist_key_created
+             ON tracks(artist_key, created_at DESC, track_guid DESC);",
+    )?;
+    Ok(())
+}
+
+/// Fills `tracks.artist_key` for each row that has an artist name and no key.
+///
+/// `SQLite` cannot make the key, so [`order_key`] makes it in Rust from the
+/// stored `track_artist`. `upsert_track` and `ingest_transaction` derive the
+/// value at each write, so a write never leaves such a row. A database with
+/// no such row skips the repair.
+fn ensure_track_artist_key_filled(conn: &mut Connection) -> Result<(), DbError> {
+    const MISSING: &str = "artist_key IS NULL AND track_artist IS NOT NULL";
+    let has_missing_key: bool = conn.query_row(
+        &format!("SELECT EXISTS(SELECT 1 FROM tracks WHERE {MISSING})"),
+        [],
+        |row| row.get(0),
+    )?;
+    if !has_missing_key {
+        return Ok(());
+    }
+
+    let started = std::time::Instant::now();
+    let tx = conn.transaction()?;
+    let rows: Vec<(String, String, String)> = tx
+        .prepare(&format!(
+            "SELECT feed_guid, track_guid, track_artist FROM tracks WHERE {MISSING}"
+        ))?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    {
+        let mut stmt = tx.prepare(
+            "UPDATE tracks SET artist_key = ?1 WHERE feed_guid = ?2 AND track_guid = ?3",
+        )?;
+        for (feed_guid, track_guid, artist) in &rows {
+            stmt.execute(params![order_key(artist), feed_guid, track_guid])?;
+        }
+    }
+    tx.commit()?;
+
+    tracing::info!(
+        tracks = rows.len(),
+        elapsed_ms = started.elapsed().as_millis(),
+        "db: filled tracks.artist_key from track_artist"
     );
     Ok(())
 }
@@ -1893,8 +1957,8 @@ pub fn upsert_track(conn: &Connection, track: &Track) -> Result<(), DbError> {
     conn.execute(
         "INSERT INTO tracks (track_guid, feed_guid, title, title_lower, pub_date, \
          duration_secs, image_url, publisher, language, enclosure_url, enclosure_type, enclosure_bytes, track_number, season, \
-         explicit, description, track_artist, track_artist_sort, created_at, updated_at, title_sort, hidden) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22) \
+         explicit, description, track_artist, track_artist_sort, created_at, updated_at, title_sort, hidden, artist_key) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23) \
          ON CONFLICT(feed_guid, track_guid) DO UPDATE SET \
            title            = excluded.title, \
            title_lower      = excluded.title_lower, \
@@ -1913,6 +1977,7 @@ pub fn upsert_track(conn: &Connection, track: &Track) -> Result<(), DbError> {
             track_artist     = excluded.track_artist, \
             track_artist_sort = excluded.track_artist_sort, \
             title_sort       = excluded.title_sort, \
+            artist_key       = excluded.artist_key, \
             hidden           = excluded.hidden, \
             updated_at       = excluded.updated_at",
         params![
@@ -1939,14 +2004,11 @@ pub fn upsert_track(conn: &Connection, track: &Track) -> Result<(), DbError> {
             // ADR 0084 §8: derived from `title` at each write, as for feeds.
             order_key(&track.title),
             i64::from(track.hidden),
+            // The key of `GET /v1/tracks?artist=`, derived from `track_artist`
+            // at each write.
+            track.track_artist.as_deref().map(order_key),
         ],
     )?;
-    Ok(())
-}
-
-/// Transitional no-op kept only so retired canonical tests and fixtures can
-/// compile while Phase 3 removes the remaining canonical schema.
-pub fn sync_canonical_state_for_feed(_conn: &Connection, _feed_guid: &str) -> Result<(), DbError> {
     Ok(())
 }
 
@@ -2338,35 +2400,6 @@ pub fn replace_feed_podroll(
     Ok(())
 }
 
-pub fn get_track_remote_items_for_track(
-    conn: &Connection,
-    track_guid: &str,
-) -> Result<Vec<TrackRemoteItemRaw>, DbError> {
-    let mut stmt = conn.prepare(
-        "SELECT id, feed_guid, track_guid, position, medium, remote_feed_guid, remote_feed_url, rel, source \
-         FROM track_remote_items_raw WHERE track_guid = ?1 ORDER BY position",
-    )?;
-    let rows = stmt.query_map(params![track_guid], |row| {
-        Ok(TrackRemoteItemRaw {
-            id: row.get(0)?,
-            feed_guid: row.get::<_, Option<String>>(1)?.unwrap_or_default(),
-            track_guid: row.get(2)?,
-            position: row.get(3)?,
-            medium: row.get(4)?,
-            remote_feed_guid: row.get(5)?,
-            remote_feed_url: row.get(6)?,
-            rel: row.get(7)?,
-            source: row.get(8)?,
-        })
-    })?;
-
-    let mut items = Vec::new();
-    for row in rows {
-        items.push(row?);
-    }
-    Ok(items)
-}
-
 pub fn get_track_remote_items_for_feed_track(
     conn: &Connection,
     feed_guid: &str,
@@ -2540,15 +2573,8 @@ pub fn get_live_events_for_feed(
 ///
 /// The `(feed_guid, live_item_guid)` primary key of `live_events` already
 /// orders and indexes this read; no migration adds an index for it.
-pub fn get_live_events_after_cursor(
-    conn: &Connection,
-    group: stophammer_parser::medium_group::MediumGroup,
-    cursor: Option<(&str, &str)>,
-) -> Result<Vec<LiveEvent>, DbError> {
-    get_live_events_after_cursor_filtered(conn, group, cursor, None)
-}
-
-// ADR 0126 item 60: the shared filter reads the feed of each live item.
+///
+/// ADR 0126 item 60: the shared filter reads the feed of each live item.
 pub(crate) fn get_live_events_after_cursor_filtered(
     conn: &Connection,
     group: stophammer_parser::medium_group::MediumGroup,
@@ -3793,25 +3819,6 @@ pub fn get_feed_by_guid(conn: &Connection, feed_guid: &str) -> Result<Option<Fee
     ).optional()?;
 
     Ok(result)
-}
-
-// ── list_all_feed_guids ─────────────────────────────────────────────────────
-
-/// Returns the `feed_guid` of every feed row in the database, in insertion order.
-///
-/// Used by the one-shot search/quality rebuild tool to iterate all feeds.
-///
-/// # Errors
-///
-/// Returns [`DbError`] if the SQL query fails.
-pub fn list_all_feed_guids(conn: &Connection) -> Result<Vec<String>, DbError> {
-    let mut stmt = conn.prepare("SELECT feed_guid FROM feeds ORDER BY rowid")?;
-    let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
-    let mut guids = Vec::new();
-    for row in rows {
-        guids.push(row?);
-    }
-    Ok(guids)
 }
 
 // ── get_track_by_guid ───────────────────────────────────────────────────────
@@ -8158,8 +8165,8 @@ pub fn ingest_transaction(
         tx.execute(
             "INSERT INTO tracks (track_guid, feed_guid, title, title_lower, pub_date, \
              duration_secs, image_url, publisher, language, enclosure_url, enclosure_type, enclosure_bytes, track_number, season, \
-             explicit, description, track_artist, track_artist_sort, created_at, updated_at, title_sort, hidden) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22) \
+             explicit, description, track_artist, track_artist_sort, created_at, updated_at, title_sort, hidden, artist_key) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23) \
              ON CONFLICT(feed_guid, track_guid) DO UPDATE SET \
                title            = excluded.title, \
                title_lower      = excluded.title_lower, \
@@ -8178,6 +8185,7 @@ pub fn ingest_transaction(
                track_artist     = excluded.track_artist, \
                track_artist_sort = excluded.track_artist_sort, \
                title_sort       = excluded.title_sort, \
+               artist_key       = excluded.artist_key, \
                hidden           = excluded.hidden, \
                updated_at       = excluded.updated_at",
             params![
@@ -8204,6 +8212,9 @@ pub fn ingest_transaction(
                 // ADR 0084 §8: derived from `title` at each write.
                 order_key(&track.title),
                 i64::from(track.hidden),
+                // The key of `GET /v1/tracks?artist=`, derived from `track_artist`
+                // at each write.
+                track.track_artist.as_deref().map(order_key),
             ],
         )?;
 

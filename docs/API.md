@@ -2547,7 +2547,7 @@ relay means the event is dead: the stream ended, or the relay never held it.
 
 ### GET /v1/tracks
 
-Lists tracks that have the artist name given in `artist`. The name match ignores the case of ASCII letters only: `øystein` does not find `Øystein`. The response is paginated newest first.
+Lists tracks that have the artist name given in `artist`. The match is on the full name. It ignores the letter case, an accent, and a run of spaces, and it reads the letters `ø`, `æ`, `œ`, `ß`, `ł`, `đ`, `þ`, `ð` and `ı` as their ASCII letters: `oystein berge` finds `Øystein Berge`. The response is paginated newest first.
 
 - **Authentication:** None
 - **Parameters:** `artist`, required. `limit`, with the default 50 and the maximum 200. `cursor` and `include`
@@ -2993,6 +2993,11 @@ The search also changes these texts, in the index and in `q`:
 - It joins single letters that have a full stop between them, so `SLAB`
   finds `S.L.A.B.`.
 - It reads the words `ft` and `featuring` as `feat`.
+- It reads a full-width form and a Latin ligature as their plain letters, so
+  `love` finds `ＬＯＶＥ` and `fire` finds `ﬁre`.
+
+A word of only punctuation, such as the `-` of `Song - Remix`, is no word of
+a text filter. A text filter with no other word gives 400.
 
 - **Constraint:** A feed with `raw_medium = 'music'` is indexed as `feed`,
   and its tracks are indexed as `track`. A feed with `raw_medium =

@@ -269,6 +269,24 @@ async fn a_list_above_the_limit_gives_400() {
 }
 
 #[tokio::test]
+async fn a_body_larger_than_two_mib_gives_400_and_no_results() {
+    let mut body = String::from(r#"{"tracks":[]}"#).into_bytes();
+    body.resize(2 * 1024 * 1024 + 1, b' ');
+    let body = String::from_utf8(body).expect("valid JSON text");
+    let (status, answer) = send(
+        api::build_router(two_group_state()),
+        Method::POST,
+        "/v1/track-batch",
+        &body,
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert!(answer["error"].is_string(), "{answer}");
+    assert!(answer.get("data").is_none(), "{answer}");
+}
+
+#[tokio::test]
 async fn an_old_feed_guid_gives_superseded_by() {
     let state = fixture().await;
     let new_guid = "12700000-0000-4000-8000-000000000004";

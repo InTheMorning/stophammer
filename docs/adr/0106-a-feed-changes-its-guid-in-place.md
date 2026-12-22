@@ -242,10 +242,9 @@ the operator route:
   the search rows of the record change to the new key.
 
 **The crawler.** `stophammer-crawler` is a separate repository. Its list of
-node answers that it does not cache names `guid_change_pending`
-(`is_uncached_node_answer` in `src/crawl.rs`). The node no longer sends that
-answer, so the entry has no effect. A change in that repository can remove
-it.
+node answers that it does not cache (`is_uncached_node_answer` in
+`src/crawl.rs`) no longer names `guid_change_pending`, because the node no
+longer sends that answer.
 
 **Tests that stay.**
 `tests/adr0079_retired_source_tests.rs` `a_guid_superseded_retire_gets_no_hold`

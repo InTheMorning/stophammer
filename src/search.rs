@@ -86,11 +86,17 @@ pub fn rowid_for(entity_type: &str, entity_id: &str) -> i64 {
 /// 4. Single letters with a full stop between them become one word, so
 ///    `SLAB` finds `S.L.A.B.`.
 /// 5. The words `ft` and `featuring` become `feat`.
+/// 6. A full-width form and a Latin ligature become their compatibility
+///    form, so `love` finds `ＬＯＶＥ` and `fire` finds `ﬁre`. This step is
+///    first, and the other steps read its result.
 ///
 /// Each other character stays as it is, and `unicode61` folds it as before.
 #[must_use]
 pub fn fold_search_text(text: &str) -> std::borrow::Cow<'_, str> {
-    let chars: Vec<char> = text.chars().collect();
+    let mut chars: Vec<char> = Vec::with_capacity(text.len());
+    for ch in text.chars() {
+        push_compatibility_form(&mut chars, ch);
+    }
     let word_char = |index: usize| chars.get(index).is_some_and(|ch| ch.is_alphanumeric());
     let word_start = |index: usize| index == 0 || !word_char(index - 1);
     let mut folded = String::with_capacity(text.len());
@@ -119,7 +125,7 @@ pub fn fold_search_text(text: &str) -> std::borrow::Cow<'_, str> {
         match ch {
             '\'' | '\u{2019}' | '\u{2018}' | '\u{02BC}'
                 if index > 0 && word_char(index - 1) && word_char(index + 1) => {}
-            '&' | '\u{FF06}' => folded.push_str(" and "),
+            '&' => folded.push_str(" and "),
             _ => push_folded_letter(&mut folded, ch),
         }
         index += 1;
@@ -128,6 +134,25 @@ pub fn fold_search_text(text: &str) -> std::borrow::Cow<'_, str> {
         std::borrow::Cow::Borrowed(text)
     } else {
         std::borrow::Cow::Owned(folded)
+    }
+}
+
+/// Appends `ch`, or its compatibility form when `ch` is a full-width form
+/// (`U+FF01` to `U+FF5E`, such as `Ｌ`) or a Latin ligature (`U+FB00` to
+/// `U+FB06`, such as `ﬁ`).
+///
+/// `unicode61` keeps these characters as they are, so `fire` did not find
+/// `ﬁre`. The compatibility form is the NFKD form, which [`order_key`] also
+/// uses.
+///
+/// [`order_key`]: crate::model::order_key
+fn push_compatibility_form(chars: &mut Vec<char>, ch: char) {
+    use unicode_normalization::UnicodeNormalization;
+
+    if matches!(ch, '\u{FF01}'..='\u{FF5E}' | '\u{FB00}'..='\u{FB06}') {
+        chars.extend(std::iter::once(ch).nfkd());
+    } else {
+        chars.push(ch);
     }
 }
 
@@ -329,12 +354,26 @@ pub fn delete_from_search_index(
 /// column filter or a prefix.
 #[must_use]
 pub fn fts5_phrases(input: &str) -> Vec<String> {
-    parse_phrases(input).0
+    parse_phrases(input, false).0
+}
+
+/// The phrases of a text filter: the phrases of [`fts5_phrases`] with no word
+/// of only punctuation.
+///
+/// A word such as the `-` of `Song - Remix` gives no index word. As a phrase
+/// behind a column name it matches no row, so the filter `title=Song - Remix`
+/// found nothing. ADR 0100 items 10 and 16 give each text filter the words of
+/// its value. `q` keeps each word (ADR 0078 §5).
+#[must_use]
+pub fn text_filter_phrases(input: &str) -> Vec<String> {
+    parse_phrases(input, true).0
 }
 
 /// The phrases of [`fts5_phrases`], and whether the last phrase is a word with
 /// no double quotes around it (ADR 0086 §1).
-fn parse_phrases(input: &str) -> (Vec<String>, bool) {
+///
+/// With `index_words_only`, a word of only punctuation is not in the result.
+fn parse_phrases(input: &str, index_words_only: bool) -> (Vec<String>, bool) {
     // Each `MATCH` value comes from this function, so the fold of the query
     // text is here.
     let cleaned: String = fold_search_text(input)
@@ -349,24 +388,37 @@ fn parse_phrases(input: &str) -> (Vec<String>, bool) {
         let Some(close) = after.find('"') else {
             break;
         };
-        last_is_word |= push_words(&mut phrases, &rest[..open]);
-        let words: Vec<&str> = after[..close].split_whitespace().collect();
+        last_is_word |= push_words(&mut phrases, &rest[..open], index_words_only);
+        let words: Vec<&str> = after[..close]
+            .split_whitespace()
+            .filter(|word| !index_words_only || has_index_word(word))
+            .collect();
         if !words.is_empty() {
             phrases.push(format!("\"{}\"", words.join(" ")));
             last_is_word = false;
         }
         rest = &after[close + 1..];
     }
-    last_is_word |= push_words(&mut phrases, rest);
+    last_is_word |= push_words(&mut phrases, rest, index_words_only);
     (phrases, last_is_word)
 }
 
-/// Adds each word of `text` to `phrases` as one quoted phrase. Returns whether
-/// `text` has a word.
-fn push_words(phrases: &mut Vec<String>, text: &str) -> bool {
+/// Tells if `unicode61` makes an index word from `word`.
+///
+/// A word of only punctuation, such as the `-` of `Song - Remix`, gives no
+/// index word. [`text_filter_phrases`] gives the reason to drop it.
+fn has_index_word(word: &str) -> bool {
+    word.chars().any(char::is_alphanumeric)
+}
+
+/// Adds each word of `text` to `phrases` as one quoted phrase. With
+/// `index_words_only`, it adds only a word that has an index word. Returns
+/// whether it added a word.
+fn push_words(phrases: &mut Vec<String>, text: &str, index_words_only: bool) -> bool {
     let before = phrases.len();
     phrases.extend(
         text.split_whitespace()
+            .filter(|word| !index_words_only || has_index_word(word))
             .map(|word| format!("\"{}\"", word.replace('"', "\"\""))),
     );
     phrases.len() > before
@@ -386,7 +438,7 @@ pub fn fts5_query_from_words(input: &str) -> String {
 /// phrase of `input` is text in double quotes, or when `input` has no word.
 #[must_use]
 pub fn fts5_prefix_query(input: &str) -> Option<String> {
-    let (phrases, last_is_word) = parse_phrases(input);
+    let (phrases, last_is_word) = parse_phrases(input, false);
     last_is_word.then(|| format!("{}*", phrases.join(" ")))
 }
 
@@ -1312,27 +1364,6 @@ pub struct DatedSearchResult {
     pub date: Option<i64>,
 }
 
-/// Searches the index rows with filters and no `q`, newest first (ADR 0080 §6).
-///
-/// The order is `date DESC NULLS LAST, rowid ASC`. `entity_type_filter` of
-/// `None` reads feed and track rows in one query.
-///
-/// `cursor` is the position of the last row of the previous page: its date
-/// and its rowid. The page starts after that position.
-///
-/// # Errors
-///
-/// Returns [`DbError`] if the query fails.
-pub fn search_by_date(
-    conn: &Connection,
-    filters: &SearchFilters,
-    entity_type_filter: Option<&str>,
-    limit: i64,
-    cursor: Option<(Option<i64>, i64)>,
-) -> Result<Vec<DatedSearchResult>, DbError> {
-    search_by_date_with_medium(conn, filters, entity_type_filter, None, limit, cursor)
-}
-
 /// ADR 0094 §1: the condition on the row type of a search with no `q` or with
 /// a `sort`. `medium` selects the feed row types of `type=feed` and of a
 /// request with no `type`.
@@ -1370,7 +1401,14 @@ fn row_types(
     }
 }
 
-/// Searches dated rows with an optional feed medium scope.
+/// Searches the index rows with filters and no `q`, newest first (ADR 0080
+/// §6), with an optional feed medium scope.
+///
+/// The order is `date DESC NULLS LAST, rowid ASC`. `entity_type_filter` of
+/// `None` reads feed and track rows in one query.
+///
+/// `cursor` is the position of the last row of the previous page: its date
+/// and its rowid. The page starts after that position.
 ///
 /// # Errors
 ///
@@ -1541,7 +1579,7 @@ fn push_key_cursor(
 ///
 /// This is one query form for both sorts and both directions. `query` can
 /// have no word. The rows are then the rows of the filters, as in
-/// [`search_by_date`], with `rank` 0. With a word, `rank` is the BM25 score,
+/// [`search_by_date_with_medium`], with `rank` 0. With a word, `rank` is the BM25 score,
 /// as in [`search_filtered`]. A filter selects rows and never changes `rank`.
 ///
 /// The order is the key, with a row that has no key last in both directions,

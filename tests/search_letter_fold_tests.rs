@@ -10,6 +10,10 @@
 // Orchestrator probe of 2026-12-22: `fold_search_text` also folds an
 // apostrophe in a word, `&`, single letters with a full stop between them,
 // and the words `ft` and `featuring`. Migration 0085 fills the index again.
+//
+// Audit item 17 of 2026-12-22: `fold_search_text` also reads a full-width
+// form and a Latin ligature as their plain letters. Migration 0086 fills the
+// index again.
 
 mod common;
 
@@ -130,14 +134,29 @@ fn the_migration_makes_the_repair_fill_an_existing_index_again() {
             [],
         )
         .expect("old entity row");
-        // The state before the last migration, which empties the index. Its
-        // version is its position in the list (ADR 0046).
-        conn.execute(
-            "DELETE FROM schema_migrations \
-             WHERE version = (SELECT MAX(version) FROM schema_migrations)",
-            [],
-        )
-        .expect("remove the migration record");
+        // Each migration that changes the fold has the same statement. The
+        // runner executes the file of a migration that a database does not
+        // have (ADR 0046).
+        for migration in [
+            include_str!("../migrations/0084_search_index_letter_fold.sql"),
+            include_str!("../migrations/0085_search_index_word_fold.sql"),
+            include_str!("../migrations/0086_search_index_compatibility_fold.sql"),
+        ] {
+            conn.execute(
+                "INSERT INTO search_entities(rowid, entity_type, entity_id) \
+                 VALUES(1, 'feed', 'old') ON CONFLICT DO NOTHING",
+                [],
+            )
+            .expect("old entity row");
+            conn.execute_batch(migration).expect("migration");
+            let entities: i64 = conn
+                .query_row("SELECT COUNT(*) FROM search_entities", [], |row| row.get(0))
+                .expect("count");
+            assert_eq!(
+                entities, 0,
+                "the migration deletes each row of search_entities"
+            );
+        }
     }
     let conn = stophammer::db::open_db(path.to_str().expect("path"));
     let entities: i64 = conn
@@ -145,7 +164,7 @@ fn the_migration_makes_the_repair_fill_an_existing_index_again() {
         .expect("count");
     assert_eq!(
         entities, 0,
-        "migration 0084 deletes each row of search_entities, so the repair of \
+        "search_entities stays empty at the next open, so the repair of \
          ensure_search_index_text_columns fills the index again"
     );
 }
@@ -206,4 +225,20 @@ fn ft_feat_and_featuring_are_the_same_word() {
     assert_eq!(ids(&conn, "Ash Row ft. Lena Voss"), ["long"]);
     // A longer word that starts with the letters does not change.
     assert_eq!(search::fold_search_text("Feather Loft"), "Feather Loft");
+}
+
+#[test]
+fn a_full_width_form_and_a_ligature_are_their_plain_letters() {
+    let conn = common::test_db();
+    add(&conn, "feed-1", "ＬＯＶＥ Band", "ﬁre and ﬂood");
+    add(&conn, "feed-2", "Love Band", "Fire");
+    add(&conn, "feed-3", "Other", "Third");
+
+    let both = vec!["feed-1".to_string(), "feed-2".to_string()];
+    for query in ["love", "ＬＯＶＥ", "ｌｏｖｅ", "fire", "ﬁre"] {
+        assert_eq!(ids(&conn, query), both, "the query {query:?}");
+    }
+    assert_eq!(ids(&conn, "flood"), vec!["feed-1".to_string()]);
+    assert_eq!(search::fold_search_text("ﬃ ﬆ １２"), "ffi st 12");
+    assert_eq!(search::fold_search_text("Ａ＆Ｂ"), "A and B");
 }

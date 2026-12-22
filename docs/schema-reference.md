@@ -99,11 +99,16 @@ Key columns:
 - `season`
 - `description`
 - `track_artist_sort`
+- `artist_key`
 - `created_at`
 - `updated_at`
 
 Notes:
 - the primary key is `feed_guid` and `track_guid`.
+- `artist_key` is `model::order_key(track_artist)`, and it is null when the
+  track has no artist name. Each write derives it, and a node does not copy
+  it from an event. `GET /v1/tracks?artist=` reads it through the index
+  `idx_tracks_artist_key_created`. Migration 0087 adds the column.
 - `title` is the track title in v1.
 - `title_sort` is `model::sort_key(title)`. Each write derives it, and a node does
   not copy it from an event. It has no index (ADR 0084 section 8).
@@ -687,8 +692,8 @@ Notes:
 - the text of each column has the nine letters of `fold_letter` in
   `src/model.rs` as their ASCII letters, for example `ø` as `o`. It also has
   the changes of `fold_search_text` in `src/search.rs` for an apostrophe in
-  a word, `&`, single letters with a full stop between them, and the words
-  `ft` and `featuring`. The node changes the query text with the same
+  a word, `&`, single letters with a full stop between them, the words
+  `ft` and `featuring`, a full-width form and a Latin ligature. The node changes the query text with the same
   function
 - the table holds no entity type, entity ID or medium. `search_entities` maps
   each rowid to its entity (ADR 0022)

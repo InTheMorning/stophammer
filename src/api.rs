@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{DefaultBodyLimit, Path, Query, State},
+    extract::{DefaultBodyLimit, FromRequestParts, Path, State},
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::{delete, get, patch, post, put},
@@ -1957,6 +1957,37 @@ struct ErrorBody {
     error: String,
 }
 
+/// The query string of a request, read into `T`.
+///
+/// This type takes the place of [`axum::extract::Query`] in each handler. A
+/// query string that `T` cannot read gives status `400` with the JSON error
+/// body of [`ApiError`]. The axum extractor gives a text body, which a client
+/// that reads each error as JSON cannot read.
+#[derive(Debug, Clone, Copy)]
+pub struct Query<T>(pub T);
+
+impl<T, S> FromRequestParts<S> for Query<T>
+where
+    T: serde::de::DeserializeOwned,
+    S: Send + Sync,
+{
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        state: &S,
+    ) -> Result<Self, Self::Rejection> {
+        match axum::extract::Query::<T>::from_request_parts(parts, state).await {
+            Ok(axum::extract::Query(value)) => Ok(Self(value)),
+            Err(rejection) => Err(ApiError {
+                status: StatusCode::BAD_REQUEST,
+                message: rejection.body_text(),
+                www_authenticate: None,
+            }),
+        }
+    }
+}
+
 impl IntoResponse for ApiError {
     // RFC 6750 compliant — 2026-03-12
     fn into_response(self) -> Response {
@@ -3229,20 +3260,17 @@ async fn handle_ingest_feed(
                 www_authenticate: None,
             })?;
 
-            // ADR 0053 section 1: a block on the declared GUID or on either
-            // URL rejects the submission, after the crawl-token check and
-            // before the verifier chain runs.
+            // ADR 0053 section 1: a block on the declared GUID, on either
+            // URL or on a redirect hop rejects the submission, after the
+            // crawl-token check and before the verifier chain runs.
             let block_guid = req.feed_data.as_ref().map(|fd| fd.feed_guid.as_str());
             let medium = req.feed_data.as_ref().map(|feed_data| {
                 stophammer_parser::medium_group::classify(feed_data.raw_medium.as_deref())
             });
-            if let Some(block) = db::find_feed_block(
-                &reader,
-                block_guid,
-                &[&req.source_url, &req.canonical_url],
-                medium,
-            )?
-            {
+            let mut block_urls = Vec::with_capacity(2 + req.redirects.len());
+            block_urls.extend([req.source_url.as_str(), req.canonical_url.as_str()]);
+            block_urls.extend(req.redirects.iter().map(|hop| hop.url.as_str()));
+            if let Some(block) = db::find_feed_block(&reader, block_guid, &block_urls, medium)? {
                 if let Some(group) = block.allowed_group.as_deref() {
                     tracing::info!(
                         block_id = block.block_id.as_str(),

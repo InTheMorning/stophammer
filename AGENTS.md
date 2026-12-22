@@ -147,10 +147,32 @@ release, except the work in the next list.
   for the orchestrator request of 2026-12-22. `fold_letter` in `src/model.rs`
   is the one table of the letters. `fold_search_text` in `src/search.rs`
   also removes an apostrophe in a word, reads `&` as `and`, joins single
-  letters with a full stop between them, and reads `ft` and `featuring` as
-  `feat`. Migrations 0084 and 0085 empty `search_entities`, so the first
+  letters with a full stop between them, reads `ft` and `featuring` as
+  `feat`, and reads a full-width form and a Latin ligature as their plain
+  letters. Migrations 0084 to 0086 empty `search_entities`, so the first
   start of a node with this change fills the search index again before it
   gives an answer. Only the node changes. No candidate holds it.
+- The corrections of the audit of 2026-12-22, for the orchestrator request of
+  that date. Only the candidates after `v0.26.0-rc.14` can hold them, and no
+  candidate holds them:
+  - An ingest compares each claim layer with no dependence on the row order
+    (`in_claim_order` in `src/db.rs`), so the same feed data writes no
+    replace event.
+  - Migration 0087 adds `tracks.artist_key`, the order key of the artist
+    name. `GET /v1/tracks?artist=` compares it, so `oystein berge` finds
+    `Øystein Berge`. The first start fills the column.
+  - The block check of an ingest reads each redirect hop (ADR 0053 §1).
+  - A word of only punctuation is no word of a text filter (ADR 0100 items
+    10 and 16).
+  - A list of person feeds refuses each filter field (ADR 0126 item 55).
+  - `api::Query` takes the place of the axum extractor, so a query string
+    that a route cannot read gives a JSON error body.
+  - The parser gives `remote_items_without_feed_guid`, the count of the
+    `podcast:remoteItem` elements with no `feedGuid`, and reads an entity
+    after a bare `&`. The node pin of the parser does not have these two
+    changes.
+  - The crawler uses `is_public_ip` of `musicindex-fetch-guard` (musicindex
+    ADR 0104).
 
 ### Open Checks
 
