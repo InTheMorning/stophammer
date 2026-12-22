@@ -149,9 +149,11 @@ Each line gives the owner, the condition and the next action.
   release 0.24.0 holds it. Its "Open Checks" give the check after the deploy.
   On 2026-11-29 the label feed gives `200`, so the check is open.
 - [ADR 0132](docs/adr/0132-an-alternate-enclosure-keeps-each-source.md):
-  the candidate `v0.26.0-rc.14` holds it. The refill pass and the refill
-  check of its "Consequences" are open until the check passes
-  (ADR 0077 §2).
+  the candidate `v0.26.0-rc.14` holds it. The refill pass ran on the primary.
+  On 2026-12-22 its log gave `fetch: ok=12950 not_modified=0 rate_limited=0
+  other=428 wasted_200=0` and `crawl: done`. The refill check of its
+  "Consequences" is open until the two counts pass on a database copy
+  (ADR 0077 §2). The `--backup` of the next deploy gives that copy.
 - [ADR 0107](docs/adr/0107-a-feed-keeps-its-podroll.md): release 0.24.0 holds
   it. The refill pass and the refill check of its "Consequences" are open
   until the check passes (ADR 0077 §2).
