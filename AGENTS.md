@@ -145,9 +145,12 @@ release, except the work in the next list.
 - The search reads the nine letters that `order_key` changes as their ASCII
   letters, in the index and in the query text, so `oystein` finds `Øystein`,
   for the orchestrator request of 2026-12-22. `fold_letter` in `src/model.rs`
-  is the one table of the letters. Migration 0084 empties `search_entities`,
-  so the first start of a node with this change fills the search index again
-  before it gives an answer. Only the node changes. No candidate holds it.
+  is the one table of the letters. `fold_search_text` in `src/search.rs`
+  also removes an apostrophe in a word, reads `&` as `and`, joins single
+  letters with a full stop between them, and reads `ft` and `featuring` as
+  `feat`. Migrations 0084 and 0085 empty `search_entities`, so the first
+  start of a node with this change fills the search index again before it
+  gives an answer. Only the node changes. No candidate holds it.
 
 ### Open Checks
 

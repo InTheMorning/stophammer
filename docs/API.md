@@ -2985,6 +2985,15 @@ letters, in the index and in `q`: `ø` as `o`, `æ` as `ae`, `œ` as `oe`, `ß` 
 `ss`, `ł` as `l`, `đ` as `d`, `þ` as `th`, `ð` as `d` and `ı` as `i`. Thus
 `oystein` and `Øystein` find the same rows.
 
+The search also changes these texts, in the index and in `q`:
+
+- It removes an apostrophe that has a letter or a digit on each side, so
+  `cant` and `can't` find `Can’t`.
+- It reads `&` as the word `and`, so `Lock and Key` finds `Lock & Key`.
+- It joins single letters that have a full stop between them, so `SLAB`
+  finds `S.L.A.B.`.
+- It reads the words `ft` and `featuring` as `feat`.
+
 - **Constraint:** A feed with `raw_medium = 'music'` is indexed as `feed`,
   and its tracks are indexed as `track`. A feed with `raw_medium =
   'publisher'` is indexed as `publisher`. A `musicL` feed is indexed as a

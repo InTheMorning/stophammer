@@ -158,9 +158,10 @@ fn a_title_prefix_hit_comes_before_a_whole_word_hit_across_two_fields() {
     put(
         &conn,
         "f-flood",
-        "T.E.A.L",
+        // The search joins `T.E.A.L` into one word, so the name has spaces.
+        "T E A L",
         "THE FLOOD",
-        "T.E.A.L - THE FLOOD",
+        "T E A L - THE FLOOD",
     );
     put(&conn, "f-low", "LIlA", "On The Low", "");
     put(

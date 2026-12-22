@@ -69,39 +69,109 @@ pub fn rowid_for(entity_type: &str, entity_id: &str) -> i64 {
     (hasher.finish() & 0x7FFF_FFFF_FFFF_FFFF).cast_signed()
 }
 
-/// Folds the letters that the `unicode61` tokenizer keeps, for the indexed
-/// text and for the query text.
+/// Folds the text that the `unicode61` tokenizer reads differently from a
+/// person, for the indexed text and for the query text.
 ///
-/// `unicode61` removes a diacritic only from a letter that has a Unicode
-/// decomposition. It keeps `ø`, `æ`, `œ`, `ß`, `ł`, `đ`, `þ`, `ð` and `ı`, so
-/// `oystein` did not find `Øystein`. This function changes each such letter,
-/// in each letter case, to the ASCII text of [`crate::model::fold_letter`].
+/// The index and each `MATCH` value use this one function, so the two sides
+/// of a match always have the same form. The function applies these rules:
+///
+/// 1. A letter with no Unicode decomposition. `unicode61` keeps `ø`, `æ`,
+///    `œ`, `ß`, `ł`, `đ`, `þ`, `ð` and `ı`, so `oystein` did not find
+///    `Øystein`. Each such letter, in each letter case, becomes the ASCII text
+///    of [`crate::model::fold_letter`].
+/// 2. An apostrophe in a word. `unicode61` divides `Can't` into `can` and
+///    `t`. The function removes a straight or curved apostrophe that has a
+///    letter or a digit on each side, so `cant` finds `Can’t`.
+/// 3. `&` becomes the word `and`, so `Lock and Key` finds `Lock & Key`.
+/// 4. Single letters with a full stop between them become one word, so
+///    `SLAB` finds `S.L.A.B.`.
+/// 5. The words `ft` and `featuring` become `feat`.
+///
 /// Each other character stays as it is, and `unicode61` folds it as before.
-/// The index and each `MATCH` value use this one function, so a query with
-/// `ø` and a query with `o` find the same rows.
 #[must_use]
 pub fn fold_search_text(text: &str) -> std::borrow::Cow<'_, str> {
-    let folds = |ch: char| {
-        ch.to_lowercase()
-            .any(|lower| crate::model::fold_letter(lower).is_some())
-    };
-    if !text.chars().any(folds) {
-        return std::borrow::Cow::Borrowed(text);
-    }
+    let chars: Vec<char> = text.chars().collect();
+    let word_char = |index: usize| chars.get(index).is_some_and(|ch| ch.is_alphanumeric());
+    let word_start = |index: usize| index == 0 || !word_char(index - 1);
     let mut folded = String::with_capacity(text.len());
-    for ch in text.chars() {
-        if folds(ch) {
-            for lower in ch.to_lowercase() {
-                match crate::model::fold_letter(lower) {
-                    Some(ascii) => folded.push_str(ascii),
-                    None => folded.push(lower),
+    let mut index = 0;
+    while index < chars.len() {
+        let ch = chars[index];
+        if word_start(index) && ch.is_alphabetic() {
+            if let Some(end) = initials_end(&chars, index) {
+                for &letter in chars[index..end].iter().filter(|ch| **ch != '.') {
+                    push_folded_letter(&mut folded, letter);
                 }
+                folded.push(' ');
+                index = end;
+                continue;
             }
+            let end = (index..chars.len())
+                .find(|&at| !word_char(at))
+                .unwrap_or(chars.len());
+            let word: String = chars[index..end].iter().collect();
+            if word.eq_ignore_ascii_case("ft") || word.eq_ignore_ascii_case("featuring") {
+                folded.push_str("feat");
+                index = end;
+                continue;
+            }
+        }
+        match ch {
+            '\'' | '\u{2019}' | '\u{2018}' | '\u{02BC}'
+                if index > 0 && word_char(index - 1) && word_char(index + 1) => {}
+            '&' | '\u{FF06}' => folded.push_str(" and "),
+            _ => push_folded_letter(&mut folded, ch),
+        }
+        index += 1;
+    }
+    if folded == text {
+        std::borrow::Cow::Borrowed(text)
+    } else {
+        std::borrow::Cow::Owned(folded)
+    }
+}
+
+/// Appends `ch`, or the ASCII text of [`crate::model::fold_letter`] when the
+/// lowercase form of `ch` is in that table.
+fn push_folded_letter(folded: &mut String, ch: char) {
+    if ch
+        .to_lowercase()
+        .any(|lower| crate::model::fold_letter(lower).is_some())
+    {
+        for lower in ch.to_lowercase() {
+            match crate::model::fold_letter(lower) {
+                Some(ascii) => folded.push_str(ascii),
+                None => folded.push(lower),
+            }
+        }
+    } else {
+        folded.push(ch);
+    }
+}
+
+/// Gives the end of a run of single letters with a full stop after each one,
+/// such as `S.L.A.B.` or `U.S.A`, that starts at `start`.
+///
+/// The run has two letters or more. The last letter can have no full stop.
+/// A letter that starts a longer word ends the run before it, so `A.HODL`
+/// is not a run.
+fn initials_end(chars: &[char], start: usize) -> Option<usize> {
+    let word_char = |index: usize| chars.get(index).is_some_and(|ch| ch.is_alphanumeric());
+    let mut letters = 0;
+    let mut end = start;
+    while chars.get(end).is_some_and(|ch| ch.is_alphabetic()) {
+        if chars.get(end + 1) == Some(&'.') {
+            letters += 1;
+            end += 2;
+        } else if !word_char(end + 1) && letters > 0 {
+            letters += 1;
+            end += 1;
+            break;
         } else {
-            folded.push(ch);
+            break;
         }
     }
-    std::borrow::Cow::Owned(folded)
+    (letters >= 2).then_some(end)
 }
 
 /// Inserts or replaces a row in the `search_index` FTS5 table and its

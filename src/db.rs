@@ -328,6 +328,7 @@ const MIGRATIONS: &[&str] = &[
     // Migration 84: delete each row of search_entities, so the repair fills
     // the search index again with the letter fold of `fold_search_text`
     include_str!("../migrations/0084_search_index_letter_fold.sql"),
+    include_str!("../migrations/0085_search_index_word_fold.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement

@@ -6,6 +6,10 @@
 // `model::fold_letter`, in the indexed text and in each `MATCH` value.
 // Migration 0084 makes the repair fill the index of an existing database
 // again.
+//
+// Orchestrator probe of 2026-12-22: `fold_search_text` also folds an
+// apostrophe in a word, `&`, single letters with a full stop between them,
+// and the words `ft` and `featuring`. Migration 0085 fills the index again.
 
 mod common;
 
@@ -126,7 +130,7 @@ fn the_migration_makes_the_repair_fill_an_existing_index_again() {
             [],
         )
         .expect("old entity row");
-        // The state before migration 0084, which is the last migration. Its
+        // The state before the last migration, which empties the index. Its
         // version is its position in the list (ADR 0046).
         conn.execute(
             "DELETE FROM schema_migrations \
@@ -144,4 +148,62 @@ fn the_migration_makes_the_repair_fill_an_existing_index_again() {
         "migration 0084 deletes each row of search_entities, so the repair of \
          ensure_search_index_text_columns fills the index again"
     );
+}
+
+#[test]
+fn an_apostrophe_in_a_word_does_not_divide_the_word() {
+    let conn = common::test_db();
+    add(&conn, "curved", "", "We Can\u{2019}t Have Nice Things");
+    add(&conn, "straight", "", "That's How It Goes");
+    assert_eq!(ids(&conn, "We Cant Have Nice Things"), ["curved"]);
+    assert_eq!(ids(&conn, "We Can't Have Nice Things"), ["curved"]);
+    assert_eq!(ids(&conn, "Thats How It Goes"), ["straight"]);
+    assert_eq!(ids(&conn, "That\u{2019}s How It Goes"), ["straight"]);
+    // An apostrophe that is not in a word stays a separator.
+    assert_eq!(
+        search::fold_search_text("rockin' 'n' roll"),
+        "rockin' 'n' roll"
+    );
+}
+
+#[test]
+fn and_finds_an_ampersand_in_each_direction() {
+    let conn = common::test_db();
+    add(&conn, "sign", "", "Lock & Key");
+    add(&conn, "word", "", "Salt and Stone");
+    add(&conn, "joined", "", "Rock&Roll Heart");
+    assert_eq!(ids(&conn, "Lock and Key"), ["sign"]);
+    assert_eq!(ids(&conn, "Lock & Key"), ["sign"]);
+    assert_eq!(ids(&conn, "\"Lock and Key\""), ["sign"]);
+    assert_eq!(ids(&conn, "Salt & Stone"), ["word"]);
+    assert_eq!(ids(&conn, "rock and roll"), ["joined"]);
+}
+
+#[test]
+fn letters_with_a_full_stop_between_them_are_one_word() {
+    let conn = common::test_db();
+    add(&conn, "stops", "", "S.L.A.B.");
+    add(&conn, "open", "", "Made in the U.S.A");
+    assert_eq!(ids(&conn, "SLAB"), ["stops"]);
+    assert_eq!(ids(&conn, "s.l.a.b."), ["stops"]);
+    assert_eq!(ids(&conn, "usa"), ["open"]);
+    // A letter before a longer word, and the full stops of a sentence, are
+    // not such a run.
+    assert_eq!(search::fold_search_text("A.HODL"), "A.HODL");
+    assert_eq!(search::fold_search_text("I Am... Sasha"), "I Am... Sasha");
+    assert_eq!(search::fold_search_text("wavlake.com"), "wavlake.com");
+    assert_eq!(search::fold_search_text("Vol. 2"), "Vol. 2");
+}
+
+#[test]
+fn ft_feat_and_featuring_are_the_same_word() {
+    let conn = common::test_db();
+    add(&conn, "ft", "", "Willow Brown (ft. Scream Mail)");
+    add(&conn, "long", "", "Ash Row featuring Lena Voss");
+    assert_eq!(ids(&conn, "Willow Brown feat Scream Mail"), ["ft"]);
+    assert_eq!(ids(&conn, "Willow Brown featuring Scream Mail"), ["ft"]);
+    assert_eq!(ids(&conn, "Willow Brown ft Scream Mail"), ["ft"]);
+    assert_eq!(ids(&conn, "Ash Row ft. Lena Voss"), ["long"]);
+    // A longer word that starts with the letters does not change.
+    assert_eq!(search::fold_search_text("Feather Loft"), "Feather Loft");
 }
