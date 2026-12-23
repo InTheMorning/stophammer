@@ -204,6 +204,8 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0107](docs/adr/0107-a-feed-keeps-its-podroll.md): release 0.24.0 holds
   it. The refill pass and the refill check of its "Consequences" are open
   until the check passes (ADR 0077 §2).
+- [ADR 0134](docs/adr/0134-the-log-drops-its-repeated-replace-events.md) is
+  Proposed. No code is written. The operator selects an option of the record.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
   4, 5 and 6 stay open.

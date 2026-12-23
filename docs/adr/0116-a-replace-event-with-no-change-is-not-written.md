@@ -4,6 +4,7 @@
 Accepted on 2026-12-23. The operator accepted the change of meaning of
 `observed_at` (item 2) and asked for a separate record for the events that the
 log already holds (item 4).
+[ADR 0134](0134-the-log-drops-its-repeated-replace-events.md) is that record.
 
 On 2026-11-30 the orchestrator session sent recommendation S4 of the
 research note `musicindex-research/research_notes/performance/README.md`
