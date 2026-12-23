@@ -851,3 +851,38 @@ async fn the_command_refuses_a_database_that_a_process_uses() {
     assert!(error.to_string().contains("locked"), "{error}");
     assert!(!target.exists(), "no new file");
 }
+
+/// A process that stops with no close leaves a `-wal` and a `-shm` file.
+#[tokio::test]
+async fn the_command_accepts_the_side_files_of_a_stopped_process() {
+    let dir = tempfile::tempdir().expect("temp folder");
+    let origin = database_file(dir.path()).await;
+    let user = rusqlite::Connection::open(&origin).expect("open");
+    user.execute_batch(
+        "PRAGMA journal_mode = WAL; \
+         INSERT INTO feed_crawl_cache (feed_url, content_hash, crawled_at) VALUES ('u', 'h', 1);",
+    )
+    .expect("write to the -wal file");
+    // A copy of the files of an open database is the state after a kill.
+    let stopped = tempfile::tempdir().expect("temp folder");
+    for name in ["node.db", "node.db-wal", "node.db-shm"] {
+        std::fs::copy(dir.path().join(name), stopped.path().join(name)).expect("copy");
+    }
+    let source = stopped.path().join("node.db");
+    let target = stopped.path().join("node.db.vacuum");
+
+    let report = stophammer::event_log::write_reduced_database(&source, &target)
+        .expect("no process uses the database");
+
+    assert_eq!(report.removed, 28);
+    assert_eq!(file_names(stopped.path()), ["node.db", "node.db.vacuum"]);
+    let rows: i64 = rusqlite::Connection::open(&target)
+        .expect("open")
+        .query_row(
+            "SELECT COUNT(*) FROM feed_crawl_cache WHERE feed_url = 'u'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("count");
+    assert_eq!(rows, 1, "the new file holds the write of the -wal file");
+}

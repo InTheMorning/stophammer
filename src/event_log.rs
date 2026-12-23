@@ -283,9 +283,15 @@ fn newest_events(conn: &Connection) -> Result<HashSet<(i64, String, String)>, Db
     Ok(newest.into_values().collect())
 }
 
-/// Moves the `-wal` file of `path` into the database file.
+/// Moves the `-wal` file of `path` into the database file, and removes the
+/// side files.
 fn close_wal(path: &Path) -> Result<(), DbError> {
     let conn = open_exclusive(path)?;
+    conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+    conn.close().map_err(|(_, e)| DbError::from(e))?;
+    // An exclusive connection does not use the `-shm` file, so it does not
+    // delete one that a stopped process left. The last usual connection does.
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
     conn.close().map_err(|(_, e)| DbError::from(e))?;
     for side_file in [with_suffix(path, "-wal"), with_suffix(path, "-shm")] {

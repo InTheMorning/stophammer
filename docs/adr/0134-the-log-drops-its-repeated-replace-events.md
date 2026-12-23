@@ -5,8 +5,9 @@ Accepted on 2026-12-23 by the operator, with option C.
 
 `src/event_log.rs` holds the removal, and the `stophammer` command
 `remove-repeated-events` runs it. The tests are in
-`tests/write_amp_claim_layers_tests.rs`. The step did not run on the primary.
-It waits for a release with the correction of ADR 0116, and for the operator.
+`tests/write_amp_claim_layers_tests.rs`. The step ran on the primary on
+2026-12-23 with `v0.26.0-rc.16`. It removed 340,843 of 682,374 events, and the
+checks of §5 passed.
 
 - Bar: difficult to change. A removed event can come back only from a backup.
 - Uses:

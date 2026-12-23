@@ -1055,8 +1055,8 @@ docker compose run -T --rm --no-deps --entrypoint /bin/sh primary -c '
 
 [ADR 0134](adr/0134-the-log-drops-its-repeated-replace-events.md) owns this
 step. It removes the old replace events that repeat the previous event, and it
-compacts the database in the same operation. It is necessary one time on the
-primary. It is optional on a community node. Use the steps above, with these
+compacts the database in the same operation. It ran on the primary on
+2026-12-23. It is optional on a community node. Use the steps above, with these
 changes:
 
 1. In place of step 1, run this check while `primary` runs. It changes nothing.
