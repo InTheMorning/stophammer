@@ -12,8 +12,8 @@ static GLOBAL: MiMalloc = MiMalloc;
 use std::process::ExitCode;
 
 use stophammer::{
-    api, blocks, community, db, db_pool, live, node_mediums, query, request_timing, signing, tls,
-    verify,
+    api, blocks, community, db, db_pool, event_log, live, node_mediums, query, request_timing,
+    signing, tls, verify,
 };
 
 #[tokio::main]
@@ -28,6 +28,14 @@ async fn main() -> ExitCode {
             Err(_) => ExitCode::FAILURE,
         };
     }
+    // ADR 0134 §5: the removal of the repeated events is a command, not a node.
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args
+        .first()
+        .is_some_and(|arg| arg == REMOVE_REPEATED_EVENTS)
+    {
+        return remove_repeated_events(&args[1..]);
+    }
     init_tracing();
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
@@ -35,6 +43,45 @@ async fn main() -> ExitCode {
             tracing::error!(error = %err, "startup failed");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// The command of ADR 0134. The operations guide searches the binary for this
+/// name before the step, because an earlier binary starts a node instead.
+const REMOVE_REPEATED_EVENTS: &str = "remove-repeated-events";
+
+/// Writes a copy of a database without its repeated events (ADR 0134 §5).
+fn remove_repeated_events(paths: &[std::ffi::OsString]) -> ExitCode {
+    use std::io::Write as _;
+    let [source, target] = paths else {
+        let _ = writeln!(
+            std::io::stderr(),
+            "usage: stophammer {REMOVE_REPEATED_EVENTS} DATABASE NEW_FILE"
+        );
+        return ExitCode::from(2);
+    };
+    let written = match event_log::write_reduced_database(source.as_ref(), target.as_ref()) {
+        Ok(report) => writeln!(
+            std::io::stdout(),
+            "events before {}, removed {}, highest seq {}\n\
+             database {} bytes, new file {} bytes, -wal file of the copy {} bytes\n\
+             checks of the new file: ok",
+            report.events_before,
+            report.removed,
+            report.highest_seq,
+            report.bytes_before,
+            report.bytes_after,
+            report.wal_bytes,
+        ),
+        Err(err) => {
+            let _ = writeln!(std::io::stderr(), "STOP: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if written.is_ok() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }
 

@@ -716,7 +716,9 @@ Columns:
 ## Events and Replication
 
 ### `events`
-Purpose: append-only signed event log for all replicated mutations.
+Purpose: signed event log for all replicated mutations. A node only adds
+events. The operator step of ADR 0134 removes the repeated replace events, so
+`seq` can have gaps.
 Key columns:
 - `event_id`
 - `event_type`

@@ -1022,7 +1022,7 @@ docker compose run -T --rm --no-deps --entrypoint /bin/sh primary -c '
     db="${DB_PATH:-/data/stophammer.db}"
     old="$db.before-vacuum"
     [ -s "$db" ] || { echo "STOP: no database at $db"; exit 1; }
-    rm -fv "$db.vacuum" "$db.vacuum-journal"
+    rm -fv "$db.vacuum" "$db.vacuum-journal" "$db.vacuum.work"*
     if [ -e "$old" ] && [ "$(stat -c %i "$db")" = "$(stat -c %i "$old")" ]; then
         rm -v "$old"
         echo "DONE: the old database is in its place"
@@ -1033,6 +1033,90 @@ docker compose run -T --rm --no-deps --entrypoint /bin/sh primary -c '
     fi
 ' </dev/null
 ```
+
+#### Remove the repeated events of the log
+
+[ADR 0134](adr/0134-the-log-drops-its-repeated-replace-events.md) owns this
+step. It removes the old replace events that repeat the previous event, and it
+compacts the database in the same operation. It is necessary one time on the
+primary. It is optional on a community node. Use the steps above, with these
+changes:
+
+1. In place of step 1, run this check while `primary` runs. It changes nothing.
+   It must show `DONE`. If it shows `STOP`, do not stop a service.
+
+   ```bash
+   docker compose exec -T primary /bin/sh -c '
+       set -eu
+       db="${DB_PATH:-/data/stophammer.db}"
+       [ -s "$db" ] || { echo "STOP: no database at $db"; exit 1; }
+       grep -q remove-repeated-events "$(command -v stophammer)" || { echo "STOP: this version does not have the command"; exit 1; }
+       command -v sqlite3 >/dev/null || { echo "STOP: this image does not have sqlite3"; exit 1; }
+       for f in "$db.vacuum" "$db.vacuum.work" "$db.before-vacuum"; do
+           [ ! -e "$f" ] || { echo "STOP: $f exists"; exit 1; }
+       done
+       size=$(($(cat "$db" "$db-wal" 2>/dev/null | wc -c) / 1024))
+       need=$((3 * size + 524288))
+       free=$(df -Pk "$(dirname "$db")" | tail -n1 | tr -s " " | cut -d" " -f4)
+       echo "database ${size} KiB, necessary ${need} KiB, free ${free} KiB"
+       [ "$free" -gt "$need" ] || { echo "STOP: not enough free space"; exit 1; }
+       echo "DONE"
+   ' </dev/null
+   ```
+
+   The necessary space is for a copy, the `-wal` file of the copy and the new
+   file. Each of them is at most approximately as large as the database. An
+   earlier version does not know the command, and it starts a node instead.
+   Thus the check looks for the command first.
+
+2. Mark the backup from before the removal. It is the only copy of the removed
+   events, and it has no end date. The backup that `deploy.sh --backup` made in
+   the deploy of this version holds each repeated event, because this version
+   makes no new one. If that deploy made no backup, make one first. Run this
+   command in the Stophammer folder of the computer that holds `backups/`. It
+   moves the newest backup to `backups/keep/`. The command must show the name of
+   the correct backup.
+
+   ```bash
+   mkdir -p backups/keep
+   newest="$(ls backups/stophammer-*Z.db | tail -n 1)"
+   mv -nv "$newest"* backups/keep/
+   ```
+
+3. Do step 2 of the steps above. It stops `gossip` and `primary`.
+
+4. In place of step 3, run this command. It must show the number of removed
+   events, `checks of the new file: ok` and `DONE`. The rules of step 3 for
+   `STOP` apply.
+
+   ```bash
+   docker compose run -T --rm --no-deps --entrypoint /bin/sh primary -c '
+       set -eu
+       db="${DB_PATH:-/data/stophammer.db}"
+       new="$db.vacuum"
+       old="$db.before-vacuum"
+       [ -s "$db" ] || { echo "STOP: no database at $db"; exit 1; }
+       [ ! -e "$old" ] || { echo "STOP: $old exists"; exit 1; }
+       grep -q remove-repeated-events "$(command -v stophammer)" || { echo "STOP: this version does not have the command"; exit 1; }
+       stophammer remove-repeated-events "$db" "$new" || { echo "STOP: the command failed"; exit 1; }
+       for f in "$db-wal" "$db-shm" "$new-wal" "$new-shm" "$new-journal"; do
+           [ ! -e "$f" ] || { rm -f "$new"; echo "STOP: $f exists"; exit 1; }
+       done
+       chmod "$(stat -c %a "$db")" "$new"
+       sync
+       ln "$db" "$old"
+       mv -f "$new" "$db"
+       sync
+       ls -l "$db"*
+       echo "DONE"
+   ' </dev/null
+   ```
+
+   The command changes no event of the old file. It writes a copy, removes the
+   events there and writes the new file from the copy. Then it compares the
+   two files (ADR 0134 §5).
+
+5. Do steps 4 to 6 of the steps above. The way to go back is also the same.
 
 ### Fetch Cache
 
@@ -1086,7 +1170,7 @@ source-first API:
 
 **Disk space (events table)**
 
-The `events` table grows monotonically (append-only log). Each event is ~1-5 KB of JSON. At 10,000 events/day, expect ~10-50 MB/day of growth. Monitor the database file size:
+A node adds events to the `events` table and changes none. Only the operator step "Remove the repeated events of the log" deletes events (ADR 0134). Each event is ~1-5 KB of JSON. At 10,000 events/day, expect ~10-50 MB/day of growth. Monitor the database file size:
 
 ```bash
 ls -lh stophammer.db
@@ -1133,7 +1217,7 @@ Check `last_push_at` timestamps. `last_push_at` is the time of the last push tha
 | Component | Growth Rate | Notes |
 |-----------|------------|-------|
 | SQLite database | ~1 MB per 1,000 ingested feeds | Includes feeds, tracks, routes, events, search index |
-| Events table | ~3 KB per event | Append-only; grows indefinitely |
+| Events table | ~3 KB per event | A node only adds events. ADR 0134 gives the one removal step |
 | WAL file | Up to ~1 MB during writes | Checkpointed automatically by SQLite |
 | Signing key | 32 bytes | Static |
 | TLS certificates | ~5 KB | Renewed in place |

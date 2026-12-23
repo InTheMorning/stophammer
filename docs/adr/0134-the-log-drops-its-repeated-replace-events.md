@@ -1,11 +1,12 @@
 # ADR 0134: The Log Drops Its Repeated Replace Events
 
 ## Status
-Proposed on 2026-12-23. The operator must accept this record before the
-removal code is written. No code is written.
+Accepted on 2026-12-23 by the operator, with option C.
 
-The operator asked for this record on 2026-12-23, with the acceptance of
-ADR 0116.
+`src/event_log.rs` holds the removal, and the `stophammer` command
+`remove-repeated-events` runs it. The tests are in
+`tests/write_amp_claim_layers_tests.rs`. The step did not run on the primary.
+It waits for a release with the correction of ADR 0116, and for the operator.
 
 - Bar: difficult to change. A removed event can come back only from a backup.
 - Uses:
@@ -67,7 +68,7 @@ The removal makes the file 44 % smaller. The time on the test computer was
 
 ## Decision
 
-The recommendation is option C.
+Option C.
 
 ### 1. The rule
 
@@ -123,47 +124,38 @@ community node, with the signature checks. No event was rejected.
 
 1. The primary runs a version that holds ADR 0116 in full. An earlier version
    makes repeated platform events again.
-2. The operator makes a backup and keeps it. It is the only copy of the
-   removed events.
+2. The operator makes a backup before the step and marks it. The mark is the
+   folder `backups/keep/` in the checkout of the operator. The backup is the
+   only copy of the removed events. It has no end date: it stays in that folder
+   and in the backup server of that computer, and nothing removes it.
 3. The step is an addition to "Compact the database of the primary" of
-   [the operations guide](../operations.md). With `gossip` and `primary`
-   stopped, it does these steps:
+   [the operations guide](../operations.md). It examines the free disk space
+   before it stops a service. With `gossip` and `primary` stopped, it does
+   these steps:
    1. Write a copy of the database.
    2. Delete the repeated events in the copy.
    3. Write the new file from the copy with `VACUUM INTO`.
    4. Do the checks of item 5.
    5. Put the new file in the place of the old file.
 4. The step needs free disk space for the copy, its `-wal` file and the new
-   file. For the measured file, the copy and the new file are 3.3 GB. The size
-   of the `-wal` file was not measured. A copy on a different computer is not
-   an alternative, because the writes after the copy would be lost.
+   file. The largest `-wal` file was 969,370,112 bytes for the measured file, so
+   the three files were 4.2 GB together. The delete is one transaction, and a
+   transaction writes each page at most one time to the `-wal` file. Thus that
+   file is at most approximately as large as the database, and the step asks
+   for three times the size of the database and 512 MiB. A copy on a different
+   computer is not an alternative, because the writes after the copy would be
+   lost.
 5. The checks are `integrity_check`, equal row counts for each table except
    `events`, an equal highest `seq`, and an equal set of the newest event of
    each type and subject.
 6. The return path is the old file, as in the operations guide. A return after
    the start of `primary` removes the writes that came after the start.
 
-## Open Points For The Operator
-
-1. Accept option C, or select a different option.
-2. The log then does not show each time that the primary saw an equal layer.
-   An auditor can still verify each event that stays. Decide how long to keep
-   the backup of section 5 item 2.
-
 ## Consequences
 
 - The database file of the primary becomes approximately 44 % smaller one
   time. ADR 0116 makes the subsequent growth slower.
 - A backup, a copy and a first sync of a new node need less time and space.
-- `docs/operations.md` says that the log is append-only. The commit of the
-  removal code corrects that text.
-- The acceptance criteria of the task are mechanical:
-  - A test removes the repeated events of a log and finds the last event of
-    each group.
-  - A test finds that a `feed_retired` and a `feed_guid_changed` event end a
-    group.
-  - A test applies the full log and the reduced log to two empty nodes and
-    finds equal source rows, also `observed_at`.
-  - A test starts a node with a cursor in the middle of a group and finds the
-    rows of the primary.
-  - A test finds that the next event after the removal has a new `seq`.
+- The log does not show each time that the primary saw an equal layer. An
+  auditor can still verify each event that stays, and the marked backup holds
+  the removed events.

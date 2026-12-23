@@ -516,3 +516,338 @@ async fn a_changed_normal_role_writes_an_event() {
         .expect("count rows");
     assert_eq!(earlier, 0, "the event also replaces the rows");
 }
+
+// ── ADR 0134: the removal of the repeated events ─────────────────────────────
+
+const REPLAY_TOKEN: &str = "write-amp-claims-token";
+const REPLAY_FEED: &str = "write-amp-claims";
+
+fn sign_event(
+    conn: &rusqlite::Connection,
+    signer: &stophammer::signing::NodeSigner,
+    event_type: &EventType,
+    payload: &serde_json::Value,
+    subject: &str,
+) -> i64 {
+    stophammer::db::insert_event(
+        conn,
+        &uuid::Uuid::new_v4().to_string(),
+        event_type,
+        &payload.to_string(),
+        subject,
+        signer,
+        common::now(),
+        &[],
+    )
+    .expect("insert event")
+    .0
+}
+
+/// Writes one more event for each source layer, as a node before ADR 0116 did:
+/// a new `observed_at`, and the rows in the opposite sequence.
+fn repeat_each_layer(
+    conn: &rusqlite::Connection,
+    signer: &stophammer::signing::NodeSigner,
+    observed_at: i64,
+) -> Vec<i64> {
+    SOURCE_LAYERS
+        .iter()
+        .map(|(event_type, table)| {
+            let newest: String = conn
+                .query_row(
+                    "SELECT payload_json FROM events WHERE event_type = ?1 \
+                     ORDER BY seq DESC LIMIT 1",
+                    [event_name(event_type)],
+                    |row| row.get(0),
+                )
+                .expect("newest payload");
+            let mut payload: serde_json::Value = serde_json::from_str(&newest).expect("payload");
+            for rows in payload
+                .as_object_mut()
+                .expect("object")
+                .values_mut()
+                .filter_map(serde_json::Value::as_array_mut)
+            {
+                rows.reverse();
+                for row in rows {
+                    row["observed_at"] = observed_at.into();
+                }
+            }
+            conn.execute(
+                &format!("UPDATE {table} SET observed_at = ?1"),
+                [observed_at],
+            )
+            .expect("write the rows of the primary");
+            sign_event(conn, signer, event_type, &payload, REPLAY_FEED)
+        })
+        .collect()
+}
+
+/// A primary with three equal events of each layer, then a changed entity ID,
+/// then two more events of each layer.
+async fn primary_with_repeated_events() -> (
+    Arc<Mutex<rusqlite::Connection>>,
+    Arc<stophammer::api::AppState>,
+    [Vec<i64>; 4],
+) {
+    let db = common::test_db_arc();
+    let state = test_app_state_with_crawl_token(Arc::clone(&db), REPLAY_TOKEN);
+    ingest(
+        stophammer::api::build_router(Arc::clone(&state)),
+        &all_layers_payload(REPLAY_TOKEN, "hash-1"),
+    )
+    .await;
+    let (second, third) = {
+        let conn = db.lock().expect("lock db");
+        (
+            repeat_each_layer(&conn, &state.signer, 2_000),
+            repeat_each_layer(&conn, &state.signer, 3_000),
+        )
+    };
+    let mut changed = all_layers_payload(REPLAY_TOKEN, "hash-2");
+    changed["feed_data"]["entity_ids"][0]["value"] = "npub1new".into();
+    ingest(stophammer::api::build_router(Arc::clone(&state)), &changed).await;
+    let (fourth, fifth) = {
+        let conn = db.lock().expect("lock db");
+        (
+            repeat_each_layer(&conn, &state.signer, 4_000),
+            repeat_each_layer(&conn, &state.signer, 5_000),
+        )
+    };
+    (db, state, [second, third, fourth, fifth])
+}
+
+fn all_events(db: &Arc<Mutex<rusqlite::Connection>>) -> Vec<stophammer::event::Event> {
+    stophammer::db::get_events_since(&db.lock().expect("lock db"), 0, 10_000).expect("events")
+}
+
+fn remove_repeated(db: &Arc<Mutex<rusqlite::Connection>>) -> usize {
+    stophammer::event_log::remove_repeated_events(&mut db.lock().expect("lock db"))
+        .expect("remove the repeated events")
+}
+
+async fn apply(
+    community: &Arc<Mutex<rusqlite::Connection>>,
+    events: Vec<stophammer::event::Event>,
+) {
+    let summary = stophammer::apply::apply_events(
+        stophammer::db_pool::DbPool::from_writer_only(Arc::clone(community)),
+        events,
+        None,
+    )
+    .await;
+    assert_eq!(summary.rejected, 0, "the community node applies each event");
+}
+
+#[tokio::test]
+async fn the_removal_keeps_the_last_event_of_each_group() {
+    let (db, state, [_, third, _, fifth]) = primary_with_repeated_events().await;
+    let full = all_events(&db);
+    let changed_ids_seq = full
+        .iter()
+        .filter(|event| event.event_type == EventType::SourceEntityIdsReplaced)
+        .nth(3)
+        .expect("the changed entity IDs")
+        .seq;
+
+    let removed = remove_repeated(&db);
+
+    // Six layers have one group of five events. The entity IDs have a group
+    // of three events and a group of three events.
+    assert_eq!(removed, 6 * 4 + 2 + 2, "ADR 0134 §1");
+    let kept = all_events(&db);
+    let mut expected = fifth.clone();
+    let ids_layer = SOURCE_LAYERS
+        .iter()
+        .position(|(event_type, _)| *event_type == EventType::SourceEntityIdsReplaced)
+        .expect("entity IDs");
+    expected.push(third[ids_layer]);
+    expected.sort_unstable();
+    assert_eq!(
+        kept.iter()
+            .filter(|event| is_source_layer(&event.event_type))
+            .map(|event| event.seq)
+            .collect::<Vec<_>>(),
+        expected,
+        "ADR 0134 §1: the last event of each group stays"
+    );
+    assert!(changed_ids_seq > third[ids_layer]);
+    let other = |events: &[stophammer::event::Event]| {
+        events
+            .iter()
+            .filter(|event| !is_source_layer(&event.event_type))
+            .map(|event| (event.seq, event.signature.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(other(&kept), other(&full), "no other event changes");
+    assert_eq!(remove_repeated(&db), 0, "a second removal finds no event");
+
+    let highest = full.last().expect("events").seq;
+    let next = sign_event(
+        &db.lock().expect("lock db"),
+        &state.signer,
+        &EventType::FeedRetired,
+        &serde_json::json!({"feed_guid": "other", "reason": null}),
+        "other",
+    );
+    assert_eq!(next, highest + 1, "ADR 0134 §2: no seq is used again");
+}
+
+#[test]
+fn a_retired_feed_and_a_changed_guid_end_a_group() {
+    let signer = common::temp_signer("adr-0134-group-limits");
+    let claims = |guid: &str, observed_at: i64| {
+        serde_json::json!({"feed_guid": guid, "claims": [
+            {"feed_guid": guid, "scheme": "s", "value": "v", "observed_at": observed_at}
+        ]})
+    };
+    let change = serde_json::json!({
+        "source_url": "https://example.com/f", "old_guid": "old", "new_guid": "new"
+    });
+    let retire = serde_json::json!({"feed_guid": "old", "reason": null});
+    // The limit, its payload, its subject, and the subject of the two claims.
+    let cases = [
+        (Some((EventType::FeedRetired, &retire, "old")), "old", 0),
+        (Some((EventType::FeedGuidChanged, &change, "new")), "old", 0),
+        (Some((EventType::FeedGuidChanged, &change, "new")), "new", 0),
+        // An event of a different subject is no limit.
+        (Some((EventType::FeedRetired, &retire, "old")), "new", 1),
+        (None, "old", 1),
+    ];
+    for (limit, subject, expected) in cases {
+        let mut conn = common::test_db();
+        let claim_event = EventType::SourceEntityIdsReplaced;
+        sign_event(&conn, &signer, &claim_event, &claims(subject, 1), subject);
+        let name = format!("{limit:?} for {subject}");
+        if let Some((event_type, payload, limit_subject)) = limit {
+            sign_event(&conn, &signer, &event_type, payload, limit_subject);
+        }
+        sign_event(&conn, &signer, &claim_event, &claims(subject, 2), subject);
+        assert_eq!(
+            stophammer::event_log::remove_repeated_events(&mut conn).expect("remove"),
+            expected,
+            "ADR 0134 §1 item 2: {name}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_node_gets_the_rows_of_the_primary_from_the_short_log() {
+    let (db, _state, [second, _, fourth, _]) = primary_with_repeated_events().await;
+    let full = all_events(&db);
+    let primary_rows = source_rows(&db.lock().expect("lock db"));
+    remove_repeated(&db);
+    let short = all_events(&db);
+    assert!(short.len() < full.len());
+
+    for (name, events) in [("full", &full), ("short", &short)] {
+        let community = common::test_db_arc();
+        apply(&community, events.clone()).await;
+        assert_eq!(
+            source_rows(&community.lock().expect("lock db")),
+            primary_rows,
+            "ADR 0134 §3: the rows from the {name} log, with observed_at"
+        );
+    }
+
+    // Each cursor is in the middle of a group.
+    for cursor in second.iter().chain(&fourth) {
+        let community = common::test_db_arc();
+        let (applied, _): (Vec<_>, Vec<_>) =
+            full.iter().cloned().partition(|event| event.seq <= *cursor);
+        apply(&community, applied).await;
+        let rest = short
+            .iter()
+            .filter(|event| event.seq > *cursor)
+            .cloned()
+            .collect();
+        apply(&community, rest).await;
+        assert_eq!(
+            source_rows(&community.lock().expect("lock db")),
+            primary_rows,
+            "ADR 0134 §2 item 3: the rows of a node with the cursor {cursor}"
+        );
+    }
+}
+
+/// A database file with the log of [`primary_with_repeated_events`].
+async fn database_file(dir: &std::path::Path) -> std::path::PathBuf {
+    let (db, _state, _) = primary_with_repeated_events().await;
+    let path = dir.join("node.db");
+    db.lock()
+        .expect("lock db")
+        .execute("VACUUM INTO ?1", [path.to_str().expect("UTF-8 path")])
+        .expect("write the database file");
+    path
+}
+
+fn file_names(dir: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .expect("read folder")
+        .map(|entry| {
+            entry
+                .expect("entry")
+                .file_name()
+                .into_string()
+                .expect("name")
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+#[tokio::test]
+async fn the_command_writes_a_new_file_and_keeps_the_old_one() {
+    let dir = tempfile::tempdir().expect("temp folder");
+    let source = database_file(dir.path()).await;
+    let target = dir.path().join("node.db.vacuum");
+    let events = |path: &std::path::Path| -> i64 {
+        rusqlite::Connection::open(path)
+            .expect("open")
+            .query_row("SELECT COUNT(*) FROM events", [], |row| row.get(0))
+            .expect("count")
+    };
+    let before = events(&source);
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_stophammer"))
+        .arg("remove-repeated-events")
+        .args([&source, &target])
+        .output()
+        .expect("run the command");
+
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(output.status.success(), "{output:?}");
+    assert!(text.contains("removed 28,"), "{text}");
+    assert!(text.contains("checks of the new file: ok"), "{text}");
+    assert_eq!(
+        file_names(dir.path()),
+        ["node.db", "node.db.vacuum"],
+        "the command leaves no copy and no side file"
+    );
+    assert_eq!(events(&source), before, "the old file keeps its events");
+    assert_eq!(events(&target), before - 28);
+
+    // The new file exists now, so a second run stops and does not change it.
+    let error = stophammer::event_log::write_reduced_database(&source, &target)
+        .expect_err("the target exists");
+    assert!(error.to_string().contains("exists"), "{error}");
+    assert_eq!(events(&target), before - 28);
+}
+
+#[tokio::test]
+async fn the_command_refuses_a_database_that_a_process_uses() {
+    let dir = tempfile::tempdir().expect("temp folder");
+    let source = database_file(dir.path()).await;
+    let target = dir.path().join("node.db.vacuum");
+    let user = rusqlite::Connection::open(&source).expect("open");
+    user.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
+        .expect("WAL mode");
+    let _: i64 = user
+        .query_row("SELECT COUNT(*) FROM events", [], |row| row.get(0))
+        .expect("read");
+
+    let error = stophammer::event_log::write_reduced_database(&source, &target)
+        .expect_err("a process uses the database");
+    assert!(error.to_string().contains("locked"), "{error}");
+    assert!(!target.exists(), "no new file");
+}

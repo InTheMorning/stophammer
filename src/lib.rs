@@ -56,6 +56,7 @@ pub mod community;
 pub mod db;
 pub mod db_pool;
 pub mod event;
+pub mod event_log;
 pub mod ingest;
 pub mod live;
 pub mod medium;
