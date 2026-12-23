@@ -1400,6 +1400,9 @@ verifier chain. A value block is optional.
 `persons` entries in an ingest accept `feed_guid` and `feed_url`.
 `remote_items` entries of a feed also accept `role` and `group_name`.
 
+In each `source_*` row, `observed_at` is the time of the last change of that
+layer for the feed (ADR 0116). It is not the time of the last crawl.
+
 Each `source_contributors` row also gives these fields:
 
 | Field | Value |

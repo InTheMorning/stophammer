@@ -1,8 +1,9 @@
 # ADR 0116: A Replace Event With No Change Is Not Written
 
 ## Status
-Proposed on 2026-11-30. The operator must accept this record before code
-changes. No code is written.
+Accepted on 2026-12-23. The operator accepted the change of meaning of
+`observed_at` (item 2) and asked for a separate record for the events that the
+log already holds (item 4).
 
 On 2026-11-30 the orchestrator session sent recommendation S4 of the
 research note `musicindex-research/research_notes/performance/README.md`
@@ -31,8 +32,18 @@ log.
   holds all rows of that layer, and each row has `observed_at`.
 - A crawl that gets the same body makes no event, because the content hash
   is the same. A body with a new episode or a new `lastBuildDate` is a
-  changed body. It makes a new event for each layer, also when the rows of
-  the layer did not change.
+  changed body. The node then compares each layer with its stored rows.
+- The log holds events that repeat the previous payload for four reasons:
+  - Until commit `dbbf70a` (2026-10-02) the comparison read `observed_at`, so
+    each changed body made a new event for each layer with rows.
+  - Until commit `ef754df` (2026-12-22) it compared the rows by position. The
+    stored rows and the new rows had different sequences.
+  - The sequence key of the platform claims was the platform and the URL. Two
+    claims can have the same platform and URL, and a different
+    `extraction_path`. The backup `stophammer-20261223T065712Z.db` has 7,009
+    such groups. The commit that accepts this record corrects the key.
+  - A `feed_retired` event deletes the rows of the feed. The next event of
+    each layer can have the payload of an earlier event, and it is necessary.
 - The research note counted the events of the backup
   `stophammer-20261130T224433Z.db`. 275,795 of 557,635 events (49 %) have
   the same payload as the previous event of the same type and subject when
@@ -51,46 +62,44 @@ log.
   possibly misses a time field of that type.
 - Each community node gets each event through sync and the push batches of
   ADR 0112. An event that is not written is not sent.
-- The API gives `observed_at` on the source rows (`docs/API.md`). The
-  value is now the time of the last accepted body. After this decision it is
-  the time of the last body that changed the layer.
+- The API gives `observed_at` on the source rows (`docs/API.md`). Before this
+  decision, the primary wrote a new value for each accepted changed body, also
+  when it wrote no event. A community node did not get that value. In the
+  backup of 2026-12-23, 28,159 of 194,932 source rows of the primary have a
+  different `observed_at` than the same rows of a node that applied its log.
 
 ## Decision
 
-1. The primary compares the payload of a `*_replaced` event of a source
-   layer with the current rows of that layer for the same feed. It ignores
-   each `observed_at`. When the two are equal, the primary does not write the
-   event. The primary compares in the ingest
-   transaction, against the rows in the database. It does not read the
-   event log.
+1. The primary compares the new rows of a source layer with the stored rows
+   of that layer for the same feed. It ignores each `observed_at` and the
+   sequence of the rows. When the two are equal, the primary does not write
+   the event. The comparison and the ingest transaction use the same writer
+   connection under one lock, so no other write comes between them. The
+   comparison does not read the event log.
 2. When the primary does not write the event, the rows of the layer do not
-   change. Each row keeps its `observed_at`.
-3. Item 1 applies to each `*_replaced` event of a source layer. A test lists
-   the types. A new type is in the list or is named as an exception in this
-   record.
+   change. Each row keeps its `observed_at`. Thus `observed_at` is the time
+   of the last change of the layer.
+3. Item 1 applies to each `*_replaced` event of a source layer. These are the
+   layers: contributor claims, entity IDs, entity links, release claims, item
+   enclosures, item transcripts and platform claims. A test lists the types.
+   A new type is in the list or is named as an exception in this record. The
+   exceptions are the replace events with no `observed_at`: `routes_replaced`,
+   `feed_routes_replaced`, `feed_remote_items_replaced`,
+   `track_remote_items_replaced`, `feed_list_value_replaced` and
+   `live_events_replaced`.
 4. The events in the log do not change. This record does not remove or
    compact an event. A removal changes the sequence numbers that ADR 0036
    signs and the catch-up of a community node, so it needs its own record.
 
-## Open Points For The Operator
-
-1. Accept or reject the change of meaning of `observed_at` in the API
-   (Context, last item). A client that shows "last seen" from this field
-   then shows the time of the last change. musicindex.org, HitIt and Studio
-   must be examined before the acceptance.
-2. Decide if a compaction of the existing events is wanted. Without it, the
-   file does not become smaller. Only its growth becomes slower.
-
 ## Consequences
 
-- Inference: the growth of the `events` table falls by approximately one
-  half, from the count of the research note.
-- Sync and push send fewer events. A community node gets the same rows.
-- The ingest transaction reads the current rows of each layer before it
-  writes. The reads use the index on the feed GUID of each table.
-- The acceptance criteria of the task are mechanical:
-  - A test ingests the same layer twice with a different body and finds one
-    event of that type.
-  - A test ingests a changed layer and finds two events.
-  - A test compares the rows of a community node with the rows of the
-    primary after the two ingests.
+- The `events` table grows more slowly. Sync and push send fewer events.
+- A community node gets the same rows as the primary, with the same
+  `observed_at`, for each layer that changes after this decision. A row that
+  the primary wrote again before this decision keeps its later value until the
+  layer changes.
+- A new rule for `role_norm` writes an event at the next changed body of the
+  feed, because the comparison reads `role_norm`.
+- `tests/write_amp_claim_layers_tests.rs` guards items 1 to 3 for each of the
+  seven layers. It also compares the rows of a community node with the rows of
+  the primary.

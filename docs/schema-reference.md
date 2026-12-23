@@ -313,6 +313,11 @@ Notes:
   `[]`. `live_value_uri` and `live_value_protocol` give the first entry.
   Migration 0077.
 
+### `observed_at` in the source layers
+In the seven `source_*` tables from `source_contributor_claims` to
+`source_platform_claims`, `observed_at` is the time of the last change of the
+layer for the feed (ADR 0116).
+
 ### `source_contributor_claims`
 Purpose: preserved contributor evidence such as `podcast:person` and other contributor claims.
 Columns:

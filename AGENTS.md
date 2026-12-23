@@ -173,6 +173,11 @@ release, except the work in the next list.
     changes.
   - The crawler uses `is_public_ip` of `musicindex-fetch-guard` (musicindex
     ADR 0104).
+- [ADR 0116](docs/adr/0116-a-replace-event-with-no-change-is-not-written.md):
+  an equal source layer writes no event and keeps its rows, so `observed_at`
+  is the time of the last change of the layer. Only the node changes. The
+  candidate `v0.26.0-rc.15` compares the layers, but it writes the rows again
+  and it can repeat a platform event. No candidate holds the correction.
 
 ### Open Checks
 
@@ -199,9 +204,6 @@ Each line gives the owner, the condition and the next action.
 - [ADR 0107](docs/adr/0107-a-feed-keeps-its-podroll.md): release 0.24.0 holds
   it. The refill pass and the refill check of its "Consequences" are open
   until the check passes (ADR 0077 §2).
-- [ADR 0116](docs/adr/0116-a-replace-event-with-no-change-is-not-written.md)
-  is Proposed. No code is written. Its "Open Points For The Operator" give
-  the two decisions.
 - [ADR 0110](docs/adr/0110-a-node-holds-a-set-of-medium-groups.md) is
   Accepted. Release 0.24.0 holds tasks 001 to 011. Its §12 open points 1, 3,
   4, 5 and 6 stay open.

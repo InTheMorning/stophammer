@@ -4289,6 +4289,7 @@ fn source_contributor_claims_changed(
                 row.position,
                 &row.name,
                 &row.role,
+                &row.source,
             )
         })
         .into_iter()
@@ -4299,6 +4300,7 @@ fn source_contributor_claims_changed(
                 row.position,
                 &row.name,
                 &row.role,
+                &row.source,
             )
         }))
         .any(|(a, b)| {
@@ -4308,6 +4310,7 @@ fn source_contributor_claims_changed(
                 || a.position != b.position
                 || a.name != b.name
                 || a.role != b.role
+                || a.role_norm != b.role_norm
                 || a.group_name != b.group_name
                 || a.href != b.href
                 || a.img != b.img
@@ -4488,17 +4491,31 @@ fn source_platform_claims_changed(
     new: &[SourcePlatformClaim],
 ) -> bool {
     existing.len() != new.len()
-        || in_claim_order(existing, |row| (&row.platform_key, &row.url))
-            .into_iter()
-            .zip(in_claim_order(new, |row| (&row.platform_key, &row.url)))
-            .any(|(a, b)| {
-                a.feed_guid != b.feed_guid
-                    || a.platform_key != b.platform_key
-                    || a.url != b.url
-                    || a.owner_name != b.owner_name
-                    || a.source != b.source
-                    || a.extraction_path != b.extraction_path
-            })
+        || in_claim_order(existing, |row| {
+            (
+                &row.platform_key,
+                &row.extraction_path,
+                &row.url,
+                &row.owner_name,
+            )
+        })
+        .into_iter()
+        .zip(in_claim_order(new, |row| {
+            (
+                &row.platform_key,
+                &row.extraction_path,
+                &row.url,
+                &row.owner_name,
+            )
+        }))
+        .any(|(a, b)| {
+            a.feed_guid != b.feed_guid
+                || a.platform_key != b.platform_key
+                || a.url != b.url
+                || a.owner_name != b.owner_name
+                || a.source != b.source
+                || a.extraction_path != b.extraction_path
+        })
 }
 
 // ── build_diff_events ───────────────────────────────────────────────────────
@@ -7961,191 +7978,34 @@ pub fn ingest_transaction(
         insert_live_event(&tx, &live_event)?;
     }
 
-    // 3e. Replace staged source contributor claims for this feed
-    tx.execute(
-        "DELETE FROM source_contributor_claims WHERE feed_guid = ?1",
-        params![feed.feed_guid],
-    )?;
-    for claim in &source_contributor_claims {
-        tx.execute(
-            "INSERT INTO source_contributor_claims \
-             (feed_guid, entity_type, entity_id, position, name, role, role_norm, group_name, href, img, npub, \
-              source, extraction_path, observed_at, target_feed_guid, target_feed_url) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
-            params![
-                &claim.feed_guid,
-                &claim.entity_type,
-                &claim.entity_id,
-                claim.position,
-                &claim.name,
-                &claim.role,
-                &claim.role_norm,
-                &claim.group_name,
-                &claim.href,
-                &claim.img,
-                &claim.npub,
-                &claim.source,
-                &claim.extraction_path,
-                claim.observed_at,
-                &claim.target_feed_guid,
-                &claim.target_feed_url,
-            ],
+    // 3e. Replace the rows of each source layer that has a replace event.
+    // ADR 0116 item 2: a layer with no event keeps its rows and their
+    // `observed_at`, so the primary and a community node hold the same rows.
+    let has_event = |event_type: &EventType| event_rows.iter().any(|r| r.event_type == *event_type);
+    if has_event(&EventType::SourceContributorClaimsReplaced) {
+        replace_source_contributor_claims_for_feed(
+            &tx,
+            &feed.feed_guid,
+            &source_contributor_claims,
         )?;
     }
-
-    // 3f. Replace staged source identity claims for this feed
-    tx.execute(
-        "DELETE FROM source_entity_ids WHERE feed_guid = ?1",
-        params![feed.feed_guid],
-    )?;
-    for claim in &source_entity_ids {
-        tx.execute(
-            "INSERT INTO source_entity_ids \
-             (feed_guid, entity_type, entity_id, position, scheme, value, source, extraction_path, observed_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            params![
-                &claim.feed_guid,
-                &claim.entity_type,
-                &claim.entity_id,
-                claim.position,
-                &claim.scheme,
-                &claim.value,
-                &claim.source,
-                &claim.extraction_path,
-                claim.observed_at,
-            ],
-        )?;
+    if has_event(&EventType::SourceEntityIdsReplaced) {
+        replace_source_entity_ids_for_feed(&tx, &feed.feed_guid, &source_entity_ids)?;
     }
-
-    // 3g. Replace staged source entity links for this feed
-    tx.execute(
-        "DELETE FROM source_entity_links WHERE feed_guid = ?1",
-        params![feed.feed_guid],
-    )?;
-    for link in &source_entity_links {
-        tx.execute(
-            "INSERT INTO source_entity_links \
-             (feed_guid, entity_type, entity_id, position, link_type, url, source, extraction_path, observed_at, label) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-            params![
-                &link.feed_guid,
-                &link.entity_type,
-                &link.entity_id,
-                link.position,
-                &link.link_type,
-                &link.url,
-                &link.source,
-                &link.extraction_path,
-                link.observed_at,
-                &link.label,
-            ],
-        )?;
+    if has_event(&EventType::SourceEntityLinksReplaced) {
+        replace_source_entity_links_for_feed(&tx, &feed.feed_guid, &source_entity_links)?;
     }
-
-    // 3h. Replace staged release claims for this feed
-    tx.execute(
-        "DELETE FROM source_release_claims WHERE feed_guid = ?1",
-        params![feed.feed_guid],
-    )?;
-    for claim in &source_release_claims {
-        tx.execute(
-            "INSERT INTO source_release_claims \
-             (feed_guid, entity_type, entity_id, position, claim_type, claim_value, source, extraction_path, observed_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-            params![
-                &claim.feed_guid,
-                &claim.entity_type,
-                &claim.entity_id,
-                claim.position,
-                &claim.claim_type,
-                &claim.claim_value,
-                &claim.source,
-                &claim.extraction_path,
-                claim.observed_at,
-            ],
-        )?;
+    if has_event(&EventType::SourceReleaseClaimsReplaced) {
+        replace_source_release_claims_for_feed(&tx, &feed.feed_guid, &source_release_claims)?;
     }
-
-    // 3i. Replace staged item enclosures for this feed
-    tx.execute(
-        "DELETE FROM source_item_enclosures WHERE feed_guid = ?1",
-        params![feed.feed_guid],
-    )?;
-    for enclosure in &source_item_enclosures {
-        tx.execute(
-            "INSERT INTO source_item_enclosures \
-             (feed_guid, entity_type, entity_id, position, url, mime_type, bytes, rel, title, is_primary, source, extraction_path, observed_at, is_default, bitrate, height, lang, codecs, sources) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
-            params![
-                &enclosure.feed_guid,
-                &enclosure.entity_type,
-                &enclosure.entity_id,
-                enclosure.position,
-                &enclosure.url,
-                &enclosure.mime_type,
-                enclosure.bytes,
-                &enclosure.rel,
-                &enclosure.title,
-                enclosure.is_primary,
-                &enclosure.source,
-                &enclosure.extraction_path,
-                enclosure.observed_at,
-                enclosure.is_default,
-                enclosure.bitrate,
-                enclosure.height,
-                &enclosure.lang,
-                &enclosure.codecs,
-                serde_json::to_string(&enclosure.sources)?,
-            ],
-        )?;
+    if has_event(&EventType::SourceItemEnclosuresReplaced) {
+        replace_source_item_enclosures_for_feed(&tx, &feed.feed_guid, &source_item_enclosures)?;
     }
-
-    // 3j. Replace staged item transcripts for this feed
-    tx.execute(
-        "DELETE FROM source_item_transcripts WHERE feed_guid = ?1",
-        params![feed.feed_guid],
-    )?;
-    for transcript in &source_item_transcripts {
-        tx.execute(
-            "INSERT INTO source_item_transcripts \
-             (feed_guid, entity_type, entity_id, position, url, mime_type, language, rel, source, extraction_path, observed_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            params![
-                &transcript.feed_guid,
-                &transcript.entity_type,
-                &transcript.entity_id,
-                transcript.position,
-                &transcript.url,
-                &transcript.mime_type,
-                &transcript.language,
-                &transcript.rel,
-                &transcript.source,
-                &transcript.extraction_path,
-                transcript.observed_at,
-            ],
-        )?;
+    if has_event(&EventType::SourceItemTranscriptsReplaced) {
+        replace_source_item_transcripts_for_feed(&tx, &feed.feed_guid, &source_item_transcripts)?;
     }
-
-    // 3k. Replace staged platform claims for this feed
-    tx.execute(
-        "DELETE FROM source_platform_claims WHERE feed_guid = ?1",
-        params![feed.feed_guid],
-    )?;
-    for claim in &source_platform_claims {
-        tx.execute(
-            "INSERT INTO source_platform_claims \
-             (feed_guid, platform_key, url, owner_name, source, extraction_path, observed_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                &claim.feed_guid,
-                &claim.platform_key,
-                &claim.url,
-                &claim.owner_name,
-                &claim.source,
-                &claim.extraction_path,
-                claim.observed_at,
-            ],
-        )?;
+    if has_event(&EventType::SourcePlatformClaimsReplaced) {
+        replace_source_platform_claims_for_feed(&tx, &feed.feed_guid, &source_platform_claims)?;
     }
 
     // 4a. Collect existing track GUIDs for this feed before upserting.
