@@ -795,6 +795,23 @@ This uses SQLite's built-in online backup API and is safe to run while the node 
 
 If running on ZFS, Btrfs, or LVM, take a filesystem-level snapshot. This is atomic and safe for WAL-mode SQLite.
 
+### Local backups
+
+`deploy.sh --backup` downloads the backup to `backups/` in the Stophammer
+folder of your computer, and it compares the SHA-256 sums. When they are equal,
+it keeps the newest three backups there, with the new one. It deletes the older
+ones and shows the name of each one. `scripts/store-backup.sh` holds this rule.
+
+- A backup is `stophammer-<UTC stamp>.db` with its `-wal` and `-shm` files. The
+  script does not delete a file with a different name.
+- If the download or the check fails, the script deletes nothing. The new files
+  then stay in `backups/incoming-<UTC stamp>/`, and the backup stays on the VPS.
+- To keep a backup with no end date, move its files to `backups/keep/`. The
+  script does not read that folder, and it does not count those backups.
+
+Before you do "Remove the repeated events of the log", move the backup from
+before that step to `backups/keep/`. Its step 2 gives the command.
+
 ### Signing Key Backup
 
 The signing key is critical. If lost, a new key is generated on next start and all existing community nodes will reject events signed by the new key.

@@ -62,7 +62,9 @@ usage: deploy.sh [all|indexer|crawler] [--rebuild] [--backup] [--no-cache]
               restart, the script downloads the copy to ./backups/ in this
               repository, compares SHA-256 sums, and then deletes the copy on
               the VPS. If the download or the comparison fails, the VPS copy
-              stays.
+              stays. After a correct comparison, the script keeps the newest
+              three copies in ./backups/ and deletes the older ones. It does
+              not read ./backups/keep/.
   --no-cache  pass --no-cache to docker buildx build (crawler only)
   --release VERSION
               build nothing. Deploy the GHCR images of VERSION, for example
@@ -550,11 +552,13 @@ fi
 
 if [[ "${backup}" -eq 1 ]]; then
     local_backup_dir="${LOCAL_DIR}/backups"
-    mkdir -p "${local_backup_dir}"
+    # A copy that is not verified stays in this folder and is not a backup.
+    download_dir="${local_backup_dir}/incoming-${backup_stamp}"
+    mkdir -p "${download_dir}"
 
     echo ":: Downloading backup ${backup_stamp} to ${local_backup_dir}"
     if ! remote_primary_sh "${backup_files_sh}"'tar -cf - "$@"' \
-        | tar -C "${local_backup_dir}" -xf -; then
+        | tar -C "${download_dir}" -xf -; then
         echo >&2 "error: download failed. The backup stays on the VPS in the"
         echo >&2 "       primary volume, in backups/, with the stamp ${backup_stamp}."
         exit 1
@@ -562,8 +566,9 @@ if [[ "${backup}" -eq 1 ]]; then
 
     echo ":: Verifying the download"
     remote_sums="$(remote_primary_sh "${backup_files_sh}"'sha256sum "$@"')"
-    if ! (cd "${local_backup_dir}" && printf '%s\n' "${remote_sums}" | sha256sum -c -); then
-        echo >&2 "error: the local copy is not equal to the VPS copy. The backup"
+    if ! printf '%s\n' "${remote_sums}" \
+        | "${LOCAL_DIR}/scripts/store-backup.sh" "${local_backup_dir}" "${download_dir}"; then
+        echo >&2 "error: the check or the storage of the local copy failed. The backup"
         echo >&2 "       stays on the VPS, with the stamp ${backup_stamp}."
         exit 1
     fi
