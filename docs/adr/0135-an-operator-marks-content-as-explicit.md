@@ -11,8 +11,8 @@ Accepted on 2026-12-24 by the operator. No code exists.
   difficult to change (each community node stores the new events).
 - Changes: [ADR 0053](0053-a-correction-stays-applied.md) §1: the removal of a
   track also writes a block.
-- Changes: [ADR 0126](0126-the-lists-and-their-rows.md) items 14, 30, 53
-  and 54: `cover_image_urls` (§3 item 4), a new filter field, `GET /v1/tracks`
+- Changes: [ADR 0126](0126-the-lists-and-their-rows.md) items 14, 30 and
+  53 to 55: `cover_image_urls` (§3 item 4), a new filter field, `GET /v1/tracks`
   and `medium=all` (§4).
 - Uses:
   - [ADR 0053](0053-a-correction-stays-applied.md) §1 and
@@ -131,6 +131,10 @@ The parser gives a track the flag of its feed only when the track has no
      `remote_` fields of ADR 0059. It gives the flag of the track that the
      entry names, or of the feed when the entry names no track. It is null when
      the node does not hold that track or feed.
+   - Each link row of a publisher (`PublisherResponse`), as `remote_explicit`
+     with the same rule. An artist page shows its releases from these rows.
+   - A search row has `explicit` in each response. It is null only when the
+     record of the row is gone, as `title` is (ADR 0042).
 4. `cover_image_urls` does not use the image of an explicit release.
 5. A new mark and a removed mark build the lists in memory again (ADR 0119).
 6. The quality score continues to use the value of the feed file.
@@ -145,13 +149,17 @@ The parser gives a track the flag of its feed only when the track has no
    `GET /v1/artist-names` it removes the explicit releases of a name, as the
    other filter fields do.
 4. `GET /v1/feeds/recent` and `GET /v1/feeds/by-name` take it with each
-   `medium`, also with `medium=all`. This is an exception to ADR 0126 item 54.
+   `medium`, also with `medium=all` and with person feeds. This is an exception
+   to ADR 0126 items 54 and 55.
 5. `GET /v1/tracks` takes this one field of the shared filter.
 6. The limit of 10 exclusions does not count it. A search with only this field
    gives `missing_positive_term`, because it is not an exclusion of
    [ADR 0123](0123-a-search-can-hold-only-exclusions.md) §1.
-7. `search_filters` and `list_filters` name it. A client sends it only when the
-   capabilities name it.
+7. `search_filters` and `list_filters` name it as they name each other field.
+   `list_filters` gets the new entry `"tracks": {"track": ["not_explicit"]}`.
+   For `medium=all` and for person feeds, a client reads the row type `feed` of
+   the route. A client sends the field only when the capabilities name it.
+   The field does not repeat.
 8. The node does not use this filter by default. The client selects it.
 
 ### 5. The operator routes

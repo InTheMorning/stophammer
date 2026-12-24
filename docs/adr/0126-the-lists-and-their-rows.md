@@ -18,7 +18,7 @@ Accepted
   §2, for item 53. Accepted on 2026-12-21. The shared filter gets the
   positive field `agreed_role_other_than` for the row type `publisher`.
 - Changed by: [ADR 0135](0135-an-operator-marks-content-as-explicit.md) §3 and
-  §4, for items 14, 30, 53 and 54. Accepted on 2026-12-24. The lists take
+  §4, for items 14, 30 and 53 to 55. Accepted on 2026-12-24. The lists take
   `not_explicit`, and `cover_image_urls` leaves out the explicit releases.
 - Revised: 2026-12-12, on the request of the orchestrator for the operator
   (musicindex-lib `docs/tasks/api-task-032.md` open choice 6, musicindex ADR
