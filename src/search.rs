@@ -604,6 +604,7 @@ pub struct SearchFilters {
 /// SQL. Each limit is included.
 #[derive(Clone, Debug, Default)]
 pub struct ValueFilters {
+    pub not_explicit: bool,
     pub npub: Option<String>,
     pub website: Option<String>,
     /// `kind`: the release kinds of the feed. The kinds are an OR.
@@ -697,7 +698,8 @@ impl ValueFilters {
 
     /// Whether a condition reads the track row of the hit.
     fn needs_track(&self) -> bool {
-        self.after.is_some()
+        self.not_explicit
+            || self.after.is_some()
             || self.before_end.is_some()
             || self.min_duration.is_some()
             || self.max_duration.is_some()
@@ -722,6 +724,18 @@ impl ValueFilters {
         where_parts: &mut Vec<String>,
         rows: FilterRows,
     ) {
+        if self.not_explicit {
+            let explicit = match rows {
+                FilterRows::Feed => crate::db::feed_explicit_sql("f"),
+                FilterRows::Track => crate::db::track_explicit_sql("t", "f"),
+                FilterRows::Search => format!(
+                    "CASE e.entity_type WHEN 'track' THEN {} ELSE {} END",
+                    crate::db::track_explicit_sql("t", "f"),
+                    crate::db::feed_explicit_sql("f"),
+                ),
+            };
+            where_parts.push(format!("({explicit}) = 0"));
+        }
         if let Some(npub) = &self.npub {
             values.push(Value::Text(npub.clone()));
             where_parts.push(format!("EXISTS(SELECT 1 FROM source_entity_ids pi WHERE pi.entity_type = 'feed' AND pi.feed_guid = e.entity_id AND pi.scheme = 'nostr_npub' AND pi.value = ?{})", values.len()));

@@ -46,6 +46,7 @@
     "properties": [
       "created_at",
       "duration_secs",
+      "explicit",
       "feed_guid",
       "feed_image_url",
       "feed_title",
@@ -182,6 +183,7 @@
       "position",
       "rel",
       "remote_episode_count",
+      "remote_explicit",
       "remote_feed_guid",
       "remote_feed_image_url",
       "remote_feed_title",
@@ -209,6 +211,7 @@
       "cover_image_urls",
       "created_at",
       "credit_links",
+      "declared_explicit",
       "description",
       "distinct_release_artist_count",
       "distinct_release_artists",
@@ -339,6 +342,7 @@
       "content_link",
       "enclosure_type",
       "enclosure_url",
+      "explicit",
       "feed_guid",
       "feed_image_url",
       "feed_title",
@@ -363,6 +367,7 @@
       "content_link",
       "enclosure_type",
       "enclosure_url",
+      "explicit",
       "in_now_view",
       "in_upcoming_view",
       "link",
@@ -526,6 +531,7 @@
       "reciprocal_declared",
       "reciprocal_medium",
       "remote_episode_count",
+      "remote_explicit",
       "remote_feed_guid",
       "remote_feed_image_url",
       "remote_feed_medium",
@@ -626,6 +632,7 @@
       "entity_id",
       "entity_type",
       "episode_count",
+      "explicit",
       "feed_guid",
       "feed_image_url",
       "feed_title",
@@ -799,6 +806,7 @@
   "TrackResponse": {
     "properties": [
       "created_at",
+      "declared_explicit",
       "description",
       "duration_secs",
       "enclosure_bytes",
@@ -840,6 +848,7 @@
   "TrackSummary": {
     "properties": [
       "duration_secs",
+      "explicit",
       "feed_image_url",
       "image_url",
       "podcast_count",

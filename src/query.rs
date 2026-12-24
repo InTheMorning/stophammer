@@ -490,16 +490,21 @@ impl SearchFilterSpec {
         self.types.contains(&entity_type)
     }
 
-    /// Whether the parameter can repeat. Each `not_` parameter can (ADR 0080
-    /// §3). A positive filter cannot.
+    /// Whether the parameter can repeat
+    ///
+    /// The `not_explicit` filter accepts one value (ADR 0135 §4).
     #[must_use]
     pub fn repeats(&self) -> bool {
-        self.name.starts_with("not_")
+        self.name.starts_with("not_") && self.name != "not_explicit"
     }
 }
 
 /// ADR 0126 item 53: the search, lists, capabilities and `OpenAPI` read this filter table.
 pub const SEARCH_FILTERS: &[SearchFilterSpec] = &[
+    SearchFilterSpec {
+        name: "not_explicit",
+        types: &["feed", "track", "publisher", "person"],
+    },
     SearchFilterSpec {
         name: "npub",
         types: &["person"],
@@ -835,7 +840,10 @@ struct FeedResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
     release_track_counts: Option<BTreeMap<i64, i64>>,
     language: Option<String>,
+    /// The effective explicit flag (ADR 0135).
     explicit: bool,
+    /// The explicit value stored for this row.
+    declared_explicit: bool,
     episode_count: Option<i64>,
     newest_item_at: Option<i64>,
     oldest_item_at: Option<i64>,
@@ -977,6 +985,8 @@ struct LiveValueResponse {
     reason = "each bool is a named ADR 0064 fact of the row (confirming_relay, in_now_view, in_upcoming_view, link_scheme_added), not a state machine"
 )]
 struct LiveItemResponse {
+    /// The effective explicit flag (ADR 0135).
+    explicit: bool,
     live_item_guid: String,
     title: String,
     status: String,
@@ -1309,6 +1319,8 @@ struct CopyRecordResponse {
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct TrackSummary {
+    /// The effective explicit flag (ADR 0135).
+    explicit: bool,
     track_guid: String,
     title: String,
     pub_date: Option<i64>,
@@ -1362,7 +1374,10 @@ struct TrackResponse {
     enclosure_type: Option<String>,
     enclosure_bytes: Option<i64>,
     track_number: Option<i64>,
+    /// The effective explicit flag (ADR 0135).
     explicit: bool,
+    /// The explicit value stored for this row.
+    declared_explicit: bool,
     description: Option<String>,
     created_at: i64,
     updated_at: i64,
@@ -1441,6 +1456,9 @@ struct PublisherDetailResponse {
 
 #[derive(Debug, Serialize, ToSchema)]
 struct SearchResponseItem {
+    /// The effective explicit flag, or null if the record is gone.
+    #[schema(required = true)]
+    explicit: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     /// The stored `nostr_npub` values of a person feed.
     npubs: Option<Vec<String>>,
@@ -1553,6 +1571,8 @@ struct SearchResponseItem {
 
 #[derive(Debug, Serialize, ToSchema)]
 struct ArtistTrackItem {
+    /// The effective explicit flag (ADR 0135).
+    explicit: bool,
     track_guid: String,
     feed_guid: String,
     title: String,
@@ -1989,6 +2009,9 @@ struct SourceItemEnclosureResponse {
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct FeedRemoteItemResponse {
+    /// The effective flag of the named track or feed, or null if unavailable.
+    #[schema(required = true)]
+    remote_explicit: Option<bool>,
     role: Option<String>,
     group_name: Option<String>,
     position: i64,
@@ -2138,6 +2161,9 @@ struct CoCreditedFeedResponse {
     reason = "each bool is a named RSS fact in the wire contract (ADR 0049 §4), not a state machine"
 )]
 struct PublisherResponse {
+    /// The effective flag of the named feed, or null if unavailable.
+    #[schema(required = true)]
+    remote_explicit: Option<bool>,
     direction: String,
     remote_feed_guid: String,
     remote_feed_url: Option<String>,
@@ -2217,6 +2243,7 @@ struct PublisherResponse {
 
 /// Intermediate row type for track queries to avoid complex tuple types.
 struct TrackRow {
+    explicit: bool,
     track_guid: String,
     feed_guid: String,
     title: String,
@@ -2267,12 +2294,14 @@ fn parse_track_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<TrackRow> {
         track_image_url: row.get(21)?,
         feed_image_url: row.get(22)?,
         release_artist_source: row.get(23)?,
+        explicit: row.get(24)?,
     })
 }
 
 /// Summary values a search result needs to draw a row. ADR 0042.
 #[derive(Default)]
 struct SearchSummary {
+    explicit: Option<bool>,
     title: Option<String>,
     feed_title: Option<String>,
     track_image_url: Option<String>,
@@ -2296,7 +2325,10 @@ fn feed_search_summary(
     feed_guid: &str,
 ) -> Result<SearchSummary, api::ApiError> {
     conn.query_row(
-        "SELECT title, image_url, release_artist, release_artist_source, episode_count, raw_medium, release_kind, newest_item_at FROM feeds WHERE feed_guid = ?1",
+        &format!(
+            "SELECT title, image_url, release_artist, release_artist_source, episode_count, raw_medium, release_kind, newest_item_at, {} FROM feeds WHERE feed_guid = ?1",
+            db::feed_explicit_sql("feeds")
+        ),
         params![feed_guid],
         |row| {
             Ok(SearchSummary {
@@ -2308,6 +2340,7 @@ fn feed_search_summary(
                 medium: row.get(5)?,
                 release_kind: row.get(6)?,
                 newest_item_at: row.get(7)?,
+                explicit: row.get(8)?,
                 ..SearchSummary::default()
             })
         },
@@ -2333,10 +2366,11 @@ fn get_track_rows_by_guid(
          t.pub_date, t.duration_secs, COALESCE(t.image_url, f.image_url), t.language, \
          t.enclosure_url, t.enclosure_type, t.enclosure_bytes, t.track_number, t.season, \
          t.explicit, t.description, t.created_at, t.updated_at, COALESCE(f.title, ''), \
-         f.release_artist, t.image_url, f.image_url, f.release_artist_source \
+         f.release_artist, t.image_url, f.image_url, f.release_artist_source, {explicit} \
          FROM tracks t LEFT JOIN feeds f ON f.feed_guid = t.feed_guid \
          WHERE t.track_guid = ?1 AND {}{shown_filter} ORDER BY t.feed_guid ASC",
-        db::feed_group_condition("f", 2)
+        db::feed_group_condition("f", 2),
+        explicit = db::track_explicit_sql("t", "f")
     ))?;
 
     let rows = stmt.query_map(params![track_guid, group.name()], parse_track_row)?;
@@ -2360,10 +2394,11 @@ fn get_track_row_for_feed(
          t.pub_date, t.duration_secs, COALESCE(t.image_url, f.image_url), t.language, \
          t.enclosure_url, t.enclosure_type, t.enclosure_bytes, t.track_number, t.season, \
          t.explicit, t.description, t.created_at, t.updated_at, COALESCE(f.title, ''), \
-         f.release_artist, t.image_url, f.image_url, f.release_artist_source \
+         f.release_artist, t.image_url, f.image_url, f.release_artist_source, {explicit} \
          FROM tracks t LEFT JOIN feeds f ON f.feed_guid = t.feed_guid \
          WHERE t.feed_guid = ?1 AND t.track_guid = ?2 AND {}{shown_filter}",
-            db::feed_group_condition("f", 3)
+            db::feed_group_condition("f", 3),
+            explicit = db::track_explicit_sql("t", "f")
         ),
         params![feed_guid, track_guid, group.name()],
         parse_track_row,
@@ -2374,6 +2409,7 @@ fn get_track_row_for_feed(
 
 /// Intermediate row type for feed queries to avoid complex tuple types.
 struct FeedRow {
+    explicit: bool,
     feed_guid: String,
     feed_url: String,
     title: String,
@@ -2422,6 +2458,7 @@ fn feed_row_from_sql(row: &rusqlite::Row<'_>) -> rusqlite::Result<FeedRow> {
         updated_at: row.get(17)?,
         last_build_date: row.get(18)?,
         release_artist_source: row.get(19)?,
+        explicit: row.get(20)?,
     })
 }
 
@@ -2483,8 +2520,9 @@ async fn handle_get_feed(
         let row_opt = conn
             .query_row(
                 &format!(
-                    "SELECT {FEED_ROW_COLUMNS} FROM feeds WHERE feed_guid = ?1 AND {}",
-                    db::feed_path_condition("feeds", 2)
+                    "SELECT {FEED_ROW_COLUMNS}, {explicit} FROM feeds WHERE feed_guid = ?1 AND {}",
+                    db::feed_path_condition("feeds", 2),
+                    explicit = db::feed_explicit_sql("feeds")
                 ),
                 params![feed_guid, group.name()],
                 feed_row_from_sql,
@@ -2740,6 +2778,7 @@ fn link_facts(rows: &[PublisherResponse]) -> LinkFacts {
         .copied()
         .chain(confirmed_playlists.iter().copied())
         .chain(rows.iter().filter(|row| is_one_way_album(row)))
+        .filter(|row| row.remote_explicit != Some(true))
         .filter_map(|row| web_url_or_none(row.remote_feed_image_url.as_deref()))
         .take(COVER_IMAGE_URL_LIMIT)
         .collect();
@@ -2868,6 +2907,7 @@ fn build_live_items_response(
     conn: &rusqlite::Connection,
     feed_guid: &str,
     now: i64,
+    explicit: bool,
 ) -> Result<Vec<LiveItemResponse>, api::ApiError> {
     let mut events = db::get_live_events_for_feed(conn, feed_guid)?;
     events.sort_by(|a, b| a.live_item_guid.cmp(&b.live_item_guid));
@@ -2889,7 +2929,7 @@ fn build_live_items_response(
             let item_enclosures = enclosures
                 .get(&event.live_item_guid)
                 .map_or(&[][..], Vec::as_slice);
-            live_item_response(event, hosts, now, link, item_enclosures)
+            live_item_response(event, hosts, now, link, item_enclosures, explicit)
         })
         .collect())
 }
@@ -2952,6 +2992,7 @@ fn live_item_response(
     now: i64,
     link: Option<&str>,
     enclosures: &[SourceItemEnclosure],
+    explicit: bool,
 ) -> LiveItemResponse {
     let confirming_relay = live::row_has_confirming_relay(event, hosts);
     let (link, link_scheme_added) = match link {
@@ -2960,6 +3001,7 @@ fn live_item_response(
     };
     let stream = live_item_stream(enclosures);
     LiveItemResponse {
+        explicit,
         live_item_guid: event.live_item_guid.clone(),
         title: event.title.clone(),
         status: event.status.clone(),
@@ -3021,7 +3063,12 @@ fn build_feed_response(
     // ADR 0064 section 6: the feed read takes one clock reading, so
     // in_now_view and in_upcoming_view agree across every row.
     let now = db::unix_now();
-    let live_items = Some(build_live_items_response(conn, &feed_guid, now)?);
+    let live_items = Some(build_live_items_response(
+        conn,
+        &feed_guid,
+        now,
+        row.explicit,
+    )?);
     // ADR 0097 §3: the single-feed read gives the end of the return wait.
     let return_wait_until = Some(db::return_wait_until(conn, &feed_guid, now)?);
     let episode_count = if group == MediumGroup::Podcast {
@@ -3070,7 +3117,8 @@ fn build_feed_response(
         first_named_count: None,
         release_track_counts: None,
         language: row.language,
-        explicit: row.explicit_int != 0,
+        explicit: row.explicit,
+        declared_explicit: row.explicit_int != 0,
         episode_count,
         newest_item_at: row.newest_item_at,
         oldest_item_at: row.oldest_item_at,
@@ -3132,13 +3180,15 @@ fn build_feed_response(
                 // no join is needed to resolve it.
                 let feed_artwork = resp.image_url.clone();
                 let hidden_filter = if group == MediumGroup::Podcast {
-                    " AND hidden = 0"
+                    " AND t.hidden = 0"
                 } else {
                     ""
                 };
                 let mut stmt = conn.prepare(&format!(
-                    "SELECT track_guid, title, pub_date, duration_secs, image_url, track_number, publisher \
-                     FROM tracks WHERE feed_guid = ?1{hidden_filter} ORDER BY track_number ASC, pub_date DESC"
+                    "SELECT t.track_guid, t.title, t.pub_date, t.duration_secs, t.image_url, t.track_number, t.publisher, {} \
+                     FROM tracks t JOIN feeds f ON f.feed_guid = t.feed_guid \
+                     WHERE t.feed_guid = ?1{hidden_filter} ORDER BY t.track_number ASC, t.pub_date DESC",
+                    db::track_explicit_sql("t", "f")
                 ))?;
                 let mut tracks: Vec<TrackSummary> = stmt
                     .query_map(params![feed_guid], |row| {
@@ -3148,6 +3198,7 @@ fn build_feed_response(
                         let track_image_url: Option<String> =
                             web_url_or_none(row.get::<_, Option<String>>(4)?.as_deref());
                         Ok(TrackSummary {
+                            explicit: row.get(7)?,
                             track_guid: row.get(0)?,
                             title: row.get(1)?,
                             pub_date: row.get(2)?,
@@ -3333,7 +3384,8 @@ fn build_track_response(
         enclosure_type: row.enclosure_type,
         enclosure_bytes: row.enclosure_bytes,
         track_number: row.track_number,
-        explicit: row.explicit_int != 0,
+        explicit: row.explicit,
+        declared_explicit: row.explicit_int != 0,
         description: row.description,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -3642,6 +3694,7 @@ fn transcript_response(t: crate::model::SourceItemTranscript) -> SourceItemTrans
 /// The summary of the feed that an entry names. ADR 0059 §1.
 #[derive(Debug, Default)]
 struct NamedFeedSummary {
+    explicit: Option<bool>,
     title: Option<String>,
     image_url: Option<String>,
     release_artist: Option<String>,
@@ -3673,8 +3726,9 @@ fn named_feed_row(
 ) -> Result<Option<NamedFeedRow>, api::ApiError> {
     let sql = format!(
         "SELECT feed_url, raw_medium, title, image_url, release_artist, release_artist_source, \
-         episode_count, newest_item_at, {}, medium_group FROM feeds WHERE feed_guid = ?1",
-        db::feed_path_condition("feeds", 2)
+         episode_count, newest_item_at, {}, medium_group, {} FROM feeds WHERE feed_guid = ?1",
+        db::feed_path_condition("feeds", 2),
+        db::feed_explicit_sql("feeds")
     );
     let row = conn
         .prepare_cached(&sql)?
@@ -3692,6 +3746,7 @@ fn named_feed_row(
                     release_artist_source: row.get(5)?,
                     episode_count: row.get(6)?,
                     newest_item_at: row.get(7)?,
+                    explicit: row.get(10)?,
                 }
             } else {
                 NamedFeedSummary::default()
@@ -3738,6 +3793,7 @@ fn remote_item_summary(
 /// The summary of the track that an entry names. ADR 0059 §5.
 #[derive(Debug, Default)]
 struct NamedTrackSummary {
+    explicit: Option<bool>,
     guid: Option<String>,
     title: Option<String>,
     duration_secs: Option<i64>,
@@ -3762,14 +3818,16 @@ fn named_track_summary(
     let track = conn
         .query_row(
             &format!(
-                "SELECT t.track_guid, t.title, t.duration_secs, t.image_url FROM tracks t \
+                "SELECT t.track_guid, t.title, t.duration_secs, t.image_url, {explicit} FROM tracks t \
                  JOIN feeds f ON f.feed_guid = t.feed_guid \
                  WHERE t.feed_guid = ?1 AND t.track_guid = ?2 AND {}{shown_filter}",
-                db::feed_group_condition("f", 3)
+                db::feed_group_condition("f", 3),
+                explicit = db::track_explicit_sql("t", "f")
             ),
             params![feed_guid, item_guid, group.name()],
             |row| {
                 Ok(NamedTrackSummary {
+                    explicit: row.get(4)?,
                     guid: Some(row.get::<_, String>(0)?),
                     title: Some(row.get::<_, String>(1)?),
                     duration_secs: row.get::<_, Option<i64>>(2)?,
@@ -3804,6 +3862,11 @@ fn feed_remote_item_response(
     };
 
     Ok(FeedRemoteItemResponse {
+        remote_explicit: if item.remote_item_guid.is_some() {
+            track.explicit
+        } else {
+            summary.explicit
+        },
         role: item.role,
         group_name: item.group_name,
         position: item.position,
@@ -4302,6 +4365,7 @@ fn build_publisher_row(
     // value when the resolver could not resolve the item to a stored feed
     // (`resolved_or_declared`), so all three go through the helper.
     Ok(Some(PublisherResponse {
+        remote_explicit: summary.explicit,
         direction: direction.to_string(),
         remote_feed_guid: item.remote_feed_guid.to_string(),
         remote_feed_url: web_url_or_none(item.remote_feed_url),
@@ -5883,6 +5947,8 @@ fn live_event_matches(
     reason = "each bool is a named ADR 0064 fact of the row (confirming_relay, in_now_view, in_upcoming_view, link_scheme_added), not a state machine"
 )]
 pub struct LiveItemListResponse {
+    /// The effective explicit flag (ADR 0135).
+    explicit: bool,
     feed_guid: String,
     /// The title of the indexed feed that `feed_guid` names. Null when the
     /// node holds no such feed (ADR 0059 section 6).
@@ -5947,9 +6013,17 @@ fn live_item_list_response(
         "live_item",
         &event.live_item_guid,
     )?;
-    let row = live_item_response(event, hosts, now, link.as_deref(), &enclosures);
     let feed = named_feed_summary(conn, group, Some(&event.feed_guid))?;
+    let row = live_item_response(
+        event,
+        hosts,
+        now,
+        link.as_deref(),
+        &enclosures,
+        feed.explicit.unwrap_or(false),
+    );
     Ok(LiveItemListResponse {
+        explicit: row.explicit,
         feed_guid: event.feed_guid.clone(),
         feed_title: feed.title,
         feed_image_url: feed.image_url,
@@ -6385,7 +6459,7 @@ fn recent_feed_rows(
         },
     );
     let mut stmt = conn.prepare(&format!(
-        "SELECT {FEED_ROW_COLUMNS} \
+        "SELECT {FEED_ROW_COLUMNS}, {explicit} \
          FROM feeds f {join} \
          WHERE (?1 = 'all' OR lower(raw_medium) = ?1) \
            AND {in_group} AND ({conditions}) \
@@ -6393,7 +6467,8 @@ fn recent_feed_rows(
            AND (?5 IS NULL OR feed_guid IN (SELECT value FROM json_each(?5))) \
          ORDER BY {order_clause} \
          LIMIT ?4",
-        in_group = db::feed_path_condition("f", 6)
+        in_group = db::feed_path_condition("f", 6),
+        explicit = db::feed_explicit_sql("f")
     ))?;
     let rows = stmt
         .query_map(rusqlite::params_from_iter(values), feed_row_from_sql)?
@@ -6612,7 +6687,8 @@ fn feed_list_row_to_response(
         first_named_count,
         release_track_counts,
         language: r.language,
-        explicit: r.explicit_int != 0,
+        explicit: r.explicit,
+        declared_explicit: r.explicit_int != 0,
         episode_count: r.episode_count,
         newest_item_at: r.newest_item_at,
         oldest_item_at: r.oldest_item_at,
@@ -6775,9 +6851,10 @@ fn playlist_publisher_candidates(
     conn: &rusqlite::Connection,
 ) -> Result<Vec<FeedRow>, api::ApiError> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT {FEED_ROW_COLUMNS} FROM feeds f \
+        "SELECT {FEED_ROW_COLUMNS}, {} FROM feeds f \
          WHERE lower(f.raw_medium) = 'publisher' AND EXISTS (\
-         SELECT 1 FROM feed_remote_items_raw r WHERE r.feed_guid = f.feed_guid AND lower(r.medium) = 'musicl')"
+         SELECT 1 FROM feed_remote_items_raw r WHERE r.feed_guid = f.feed_guid AND lower(r.medium) = 'musicl')",
+        db::feed_explicit_sql("f")
     ))?;
     let rows = stmt
         .query_map([], feed_row_from_sql)?
@@ -7124,10 +7201,7 @@ fn by_name_feed_rows(
         },
     );
     let mut stmt = conn.prepare(&format!(
-        "SELECT feed_guid, feed_url, title, raw_medium, release_artist, \
-         release_artist_sort, release_date, release_kind, description, image_url, publisher, language, explicit, \
-         episode_count, newest_item_at, oldest_item_at, \
-         created_at, updated_at, last_build_date, release_artist_source, title_sort \
+        "SELECT {FEED_ROW_COLUMNS}, {explicit}, title_sort \
          FROM feeds f {join} \
          WHERE (?1 = 'all' OR lower(raw_medium) = ?1) \
            AND {in_group} AND ({conditions}) \
@@ -7136,33 +7210,13 @@ fn by_name_feed_rows(
            AND (?6 IS NULL OR feed_guid IN (SELECT value FROM json_each(?6))) \
          ORDER BY title_sort {order}, feed_guid {order} \
          LIMIT ?5",
-        in_group = db::feed_path_condition("f", 7)
+        in_group = db::feed_path_condition("f", 7),
+        explicit = db::feed_explicit_sql("f")
     ))?;
     let rows = stmt
         .query_map(rusqlite::params_from_iter(values), |row| {
-            let feed_row = FeedRow {
-                feed_guid: row.get(0)?,
-                feed_url: row.get(1)?,
-                title: row.get(2)?,
-                raw_medium: row.get(3)?,
-                release_artist: row.get(4)?,
-                release_artist_sort: row.get(5)?,
-                release_date: row.get(6)?,
-                release_kind: row.get(7)?,
-                description: row.get(8)?,
-                image_url: row.get(9)?,
-                publisher_text: row.get(10)?,
-                language: row.get(11)?,
-                explicit_int: row.get(12)?,
-                episode_count: row.get(13)?,
-                newest_item_at: row.get(14)?,
-                oldest_item_at: row.get(15)?,
-                created_at: row.get(16)?,
-                updated_at: row.get(17)?,
-                last_build_date: row.get(18)?,
-                release_artist_source: row.get(19)?,
-            };
-            let title_sort: Option<String> = row.get(20)?;
+            let feed_row = feed_row_from_sql(row)?;
+            let title_sort: Option<String> = row.get(21)?;
             Ok((feed_row, title_sort.unwrap_or_default()))
         })?
         .collect::<Result<_, _>>()?;
@@ -7568,9 +7622,11 @@ fn music_feed_artist_rows(
     group: MediumGroup,
 ) -> Result<Vec<MusicFeedArtistRow>, api::ApiError> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT feed_guid, release_artist, episode_count, image_url FROM feeds \
+        "SELECT feed_guid, release_artist, episode_count, \
+         CASE WHEN {explicit} = 0 THEN image_url END FROM feeds \
          WHERE lower(raw_medium) = ?2 AND release_artist IS NOT NULL AND {}",
-        db::feed_group_condition("feeds", 1)
+        db::feed_group_condition("feeds", 1),
+        explicit = db::feed_explicit_sql("feeds")
     ))?;
     let rows = stmt
         .query_map(params![group.name(), default_medium_of(group)], |row| {
@@ -8419,8 +8475,13 @@ fn check_filter_types(
 ) -> Result<(), Box<Response>> {
     for (name, _) in pairs {
         if let Some(spec) = SEARCH_FILTERS.iter().find(|f| f.name == name)
-            && types
-                .is_some_and(|types| types.is_empty() || !types.iter().all(|t| spec.applies_to(t)))
+            && types.is_some_and(|types| {
+                if types.is_empty() {
+                    name != "not_explicit"
+                } else {
+                    !types.iter().all(|t| spec.applies_to(t))
+                }
+            })
         {
             return Err(Box::new(api::search_filter_error_response(
                 "unsupported_filter",
@@ -8464,6 +8525,17 @@ fn parse_filter_fields(
                 name,
                 format!("a request has at most {SEARCH_EXCLUSION_MAX} exclusions"),
             ));
+        }
+        if name == "not_explicit" {
+            if value != "true" {
+                return Err(filter_error(
+                    "invalid_filter",
+                    name,
+                    "not_explicit must be true".to_owned(),
+                ));
+            }
+            filters.values.not_explicit = true;
+            continue;
         }
         if matches!(name.as_str(), "npub" | "website") {
             if value.is_empty() {
@@ -8558,8 +8630,8 @@ fn parse_filter_fields(
 }
 
 // ADR 0126 item 54: a list medium selects the filter row type. A list
-// applies a filter to the row type `feed` or `publisher` only, so a list of
-// person feeds refuses each filter field (item 55).
+// applies filters to `feed` or `publisher` rows. For `all` and person
+// feeds, only `not_explicit` applies (ADR 0135 §4).
 fn list_filter_types(medium: &str) -> &'static [&'static str] {
     use stophammer_parser::medium_group::{MediumClass, classify};
     match classify(Some(medium)) {
@@ -9223,6 +9295,7 @@ async fn handle_search(
                             && let Some(row) =
                                 get_track_row_for_feed(&conn, group, feed_guid, &entity_id)?
                         {
+                            summary.explicit = Some(row.explicit);
                             summary.title = Some(row.title);
                             summary.feed_title = Some(row.feed_title);
                             summary.track_image_url = row.track_image_url;
@@ -9319,6 +9392,7 @@ async fn handle_search(
                             (two_way_link_count, one_way_link_count)
                         };
                     Ok(SearchResponseItem {
+                        explicit: summary.explicit,
                         npubs,
                         websites,
                         entity_type: if r.entity_type == "playlist" {
@@ -9651,6 +9725,7 @@ pub(crate) fn list_filter_capabilities()
         ("artist-names", &["feed", "publisher"][..]),
         ("live-items", &["feed"][..]),
         ("recent-tracks", &["track"][..]),
+        ("tracks", &["track"][..]),
     ]
     .into_iter()
     .map(|(route, types)| {
@@ -9660,7 +9735,9 @@ pub(crate) fn list_filter_capabilities()
                 let fields = SEARCH_FILTERS
                     .iter()
                     .filter(|f| {
-                        if route == "artist-names" {
+                        if route == "tracks" {
+                            f.name == "not_explicit"
+                        } else if route == "artist-names" {
                             types.iter().all(|t| f.applies_to(t))
                         } else {
                             f.applies_to(row_type)
@@ -10144,12 +10221,13 @@ fn recent_tracks_sql(
         String::new()
     };
     let sql = format!(
-        "SELECT {ARTIST_TRACK_COLUMNS} FROM {from} \
+        "SELECT {ARTIST_TRACK_COLUMNS}, {explicit} FROM {from} \
         WHERE {in_group} AND t.hidden = 0 AND {entity} AND ({conditions}) \
         AND COALESCE(t.pub_date, -1) <= ?2 \
         AND (?4 IS NULL OR (COALESCE(t.pub_date, -1), t.feed_guid, t.track_guid) < (?2, ?3, ?4)) \
         {release_limit} \
-        ORDER BY COALESCE(t.pub_date, -1) DESC, t.feed_guid DESC, t.track_guid DESC LIMIT ?5"
+        ORDER BY COALESCE(t.pub_date, -1) DESC, t.feed_guid DESC, t.track_guid DESC LIMIT ?5",
+        explicit = db::track_explicit_sql("t", "f")
     );
     Ok((sql, values))
 }
@@ -10197,7 +10275,9 @@ async fn handle_recent_tracks(
         })?;
         let mut stmt = conn.prepare(&sql)?;
         let mut items = stmt
-            .query_map(rusqlite::params_from_iter(values), artist_track_item)?
+            .query_map(rusqlite::params_from_iter(values), |row| {
+                artist_track_item(row, row.get(15)?)
+            })?
             .collect::<Result<Vec<_>, _>>()?;
         let limit = usize::try_from(params.limit.unwrap_or(50).clamp(1, LIST_LIMIT_MAX))
             .unwrap_or(usize::MAX);
@@ -10239,11 +10319,12 @@ const ARTIST_TRACK_COLUMNS: &str = "t.track_guid, t.feed_guid, t.title, t.track_
                  f.image_url, f.release_artist_source";
 
 // ADR 0054 §4: give a track or feed image only when it is a web URL.
-fn artist_track_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<ArtistTrackItem> {
+fn artist_track_item(row: &rusqlite::Row<'_>, explicit: bool) -> rusqlite::Result<ArtistTrackItem> {
     let image_url: Option<String> = row.get(7)?;
     let track_image_url: Option<String> = row.get(12)?;
     let feed_image_url: Option<String> = row.get(13)?;
     Ok(ArtistTrackItem {
+        explicit,
         track_guid: row.get(0)?,
         feed_guid: row.get(1)?,
         title: row.get(2)?,
@@ -10262,6 +10343,32 @@ fn artist_track_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<ArtistTrackIte
         podcast_play_count: None,
         podcast_count: None,
     })
+}
+
+// Read the flags in one query in the same transaction as the unfiltered page.
+fn add_artist_track_flags(
+    conn: &rusqlite::Connection,
+    items: &mut [ArtistTrackItem],
+) -> rusqlite::Result<()> {
+    let keys: Vec<_> = items
+        .iter()
+        .map(|item| (&item.feed_guid, &item.track_guid))
+        .collect();
+    let sql = format!(
+        "SELECT {} FROM json_each(?1) k \
+         JOIN tracks t ON t.feed_guid = json_extract(k.value, '$[0]') \
+           AND t.track_guid = json_extract(k.value, '$[1]') \
+         JOIN feeds f ON f.feed_guid = t.feed_guid ORDER BY k.key",
+        db::track_explicit_sql("t", "f")
+    );
+    let mut stmt = conn.prepare_cached(&sql)?;
+    let flags = stmt.query_map(params![serde_json::json!(keys).to_string()], |row| {
+        row.get(0)
+    })?;
+    for (item, flag) in items.iter_mut().zip(flags) {
+        item.explicit = flag?;
+    }
+    Ok(())
 }
 
 fn add_track_play_counts(
@@ -10288,11 +10395,21 @@ fn add_track_play_counts(
 ///
 /// The parameters are the order key of the artist name, the group name and
 /// the limit. A subsequent page also has the time and the track GUID of the
-/// cursor. `idx_tracks_artist_key_created` holds the column and the sequence,
-/// so a change here also needs a change of that index.
-fn artist_tracks_sql(after_cursor: bool) -> String {
-    let after = if after_cursor {
-        "AND (t.created_at, t.track_guid) < (?4, ?5) "
+/// cursor. The filter adds the feed GUID to distinguish tracks with the same
+/// GUID and time. `idx_tracks_artist_key_created` holds the usual sequence.
+fn artist_tracks_sql(after_cursor: bool, not_explicit: bool) -> String {
+    let filter = if not_explicit {
+        format!("AND {} = 0 ", db::track_explicit_sql("t", "f"))
+    } else {
+        String::new()
+    };
+    let after = match (after_cursor, not_explicit) {
+        (true, true) => "AND (t.created_at, t.track_guid, t.feed_guid) < (?4, ?5, ?6) ",
+        (true, false) => "AND (t.created_at, t.track_guid) < (?4, ?5) ",
+        (false, _) => "",
+    };
+    let tie_key = if not_explicit {
+        ", t.feed_guid DESC"
     } else {
         ""
     };
@@ -10304,8 +10421,8 @@ fn artist_tracks_sql(after_cursor: bool) -> String {
          WHERE t.artist_key = ?1 \
            AND {} \
            AND (?2 != 'podcast' OR t.hidden = 0) \
-           {after}\
-         ORDER BY t.created_at DESC, t.track_guid DESC \
+           {filter}{after}\
+         ORDER BY t.created_at DESC, t.track_guid DESC{tie_key} \
          LIMIT ?3",
         db::feed_group_condition("f", 2)
     )
@@ -10315,14 +10432,25 @@ fn artist_tracks_sql(after_cursor: bool) -> String {
 #[cfg(feature = "test-util")]
 #[must_use]
 pub fn artist_tracks_sql_for_test(after_cursor: bool) -> String {
-    artist_tracks_sql(after_cursor)
+    artist_tracks_sql(after_cursor, false)
 }
 
 async fn handle_artist_tracks(
     State(state): State<Arc<api::AppState>>,
     Extension(group): Extension<MediumGroup>,
     Query(params): Query<ArtistTracksQuery>,
-) -> Result<impl IntoResponse, api::ApiError> {
+    RawQuery(raw): RawQuery,
+) -> Result<Response, api::ApiError> {
+    use rusqlite::types::Value;
+
+    let pairs = url::form_urlencoded::parse(raw.as_deref().unwrap_or_default().as_bytes())
+        .filter(|(name, _)| name == "not_explicit")
+        .map(|(name, value)| (name.into_owned(), value.into_owned()))
+        .collect::<Vec<_>>();
+    let not_explicit = match parse_filter_fields(&pairs, Some(&["track"]), "this list") {
+        Ok(filters) => filters.values.not_explicit,
+        Err(response) => return Ok(*response),
+    };
     let plays_allowed = podcast_plays_allowed(group, &state.groups);
     // `tracks.artist_key` holds the order key of the name (ADR 0090 §2), so
     // the letter case, an accent, the letters of `fold_letter` and a run of
@@ -10335,12 +10463,22 @@ async fn handle_artist_tracks(
             message: format!("database reader pool error: {e}"),
             www_authenticate: None,
         })?;
+        let transaction = (!not_explicit)
+            .then(|| conn.unchecked_transaction())
+            .transpose()?;
+        let conn = transaction.as_deref().unwrap_or(&conn);
         let limit = params.capped_limit();
 
-        let rows: Vec<ArtistTrackItem> = if let Some(ref cursor_str) = params.cursor {
+        let mut values = vec![
+            Value::Text(artist_key_value),
+            Value::Text(group.name().to_owned()),
+            Value::Integer(limit + 1),
+        ];
+        if let Some(ref cursor_str) = params.cursor {
             let decoded = decode_cursor(cursor_str)?;
-            let parts: Vec<&str> = decoded.splitn(2, '\0').collect();
-            if parts.len() != 2 {
+            let size = if not_explicit { 3 } else { 2 };
+            let parts: Vec<&str> = decoded.splitn(size, '\0').collect();
+            if parts.len() != size {
                 return Err(api::ApiError {
                     status: StatusCode::BAD_REQUEST,
                     message: "invalid cursor format".into(),
@@ -10352,28 +10490,19 @@ async fn handle_artist_tracks(
                 message: "invalid cursor timestamp".into(),
                 www_authenticate: None,
             })?;
-            let cursor_guid = parts[1];
-
-            let mut stmt = conn.prepare(&artist_tracks_sql(true))?;
-            stmt.query_map(
-                params![
-                    artist_key_value,
-                    group.name(),
-                    limit + 1,
-                    cursor_ts,
-                    cursor_guid
-                ],
-                artist_track_item,
-            )?
-            .collect::<Result<_, _>>()?
-        } else {
-            let mut stmt = conn.prepare(&artist_tracks_sql(false))?;
-            stmt.query_map(
-                params![artist_key_value, group.name(), limit + 1],
-                artist_track_item,
-            )?
-            .collect::<Result<_, _>>()?
-        };
+            values.push(Value::Integer(cursor_ts));
+            values.extend(
+                parts[1..]
+                    .iter()
+                    .map(|value| Value::Text((*value).to_owned())),
+            );
+        }
+        let mut stmt = conn.prepare(&artist_tracks_sql(params.cursor.is_some(), not_explicit))?;
+        let rows: Vec<ArtistTrackItem> = stmt
+            .query_map(rusqlite::params_from_iter(values), |row| {
+                artist_track_item(row, false)
+            })?
+            .collect::<Result<_, _>>()?;
 
         let has_more = rows.len() > usize::try_from(limit).unwrap_or(usize::MAX);
         let mut items: Vec<_> = rows
@@ -10381,14 +10510,22 @@ async fn handle_artist_tracks(
             .take(usize::try_from(limit).unwrap_or(usize::MAX))
             .collect();
 
+        if !not_explicit && !items.is_empty() {
+            add_artist_track_flags(conn, &mut items)?;
+        }
         if params.includes("podcast_plays") && plays_allowed {
-            add_track_play_counts(&conn, &mut items)?;
+            add_track_play_counts(conn, &mut items)?;
         }
 
         let next_cursor = if has_more {
-            items
-                .last()
-                .map(|r| encode_cursor(&format!("{}\0{}", r.created_at, r.track_guid)))
+            items.last().map(|row| {
+                let key = if not_explicit {
+                    format!("{}\0{}\0{}", row.created_at, row.track_guid, row.feed_guid)
+                } else {
+                    format!("{}\0{}", row.created_at, row.track_guid)
+                };
+                encode_cursor(&key)
+            })
         } else {
             None
         };
@@ -10409,7 +10546,7 @@ async fn handle_artist_tracks(
         www_authenticate: None,
     })??;
 
-    Ok(Json(result))
+    Ok(Json(result).into_response())
 }
 
 #[derive(Debug, Deserialize)]
@@ -10771,6 +10908,7 @@ mod tests {
         role: Option<&str>,
     ) -> PublisherResponse {
         PublisherResponse {
+            remote_explicit: held.then_some(false),
             direction: "music_to_publisher".to_string(),
             remote_feed_guid: "remote-feed".to_string(),
             remote_feed_url: None,

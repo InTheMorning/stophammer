@@ -115,6 +115,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -705,6 +718,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list accepts it with each medium. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -1098,6 +1124,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -1459,6 +1498,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list accepts it with each medium. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -1687,6 +1739,8 @@
                 "example": {
                   "data": [
                     {
+                      "declared_explicit": false,
+                      "explicit": false,
                       "feed_guid": "feed-guid",
                       "feed_url": "https://example.com/feed.xml",
                       "raw_medium": "music",
@@ -2520,6 +2574,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -2750,6 +2817,7 @@
                     {
                       "confirming_relay": true,
                       "content_link": "https://example.com/live",
+                      "explicit": false,
                       "feed_guid": "feed-guid",
                       "live_item_guid": "live-item-guid",
                       "live_value_protocol": "socket.io",
@@ -2872,6 +2940,7 @@
                   "list_filters": {
                     "artist-names": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -2881,6 +2950,7 @@
                         "not_host"
                       ],
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -2892,6 +2962,7 @@
                     },
                     "feeds/by-name": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -2909,6 +2980,7 @@
                         "not_host"
                       ],
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -2923,6 +2995,7 @@
                     },
                     "feeds/playlist-publishers": {
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -2937,6 +3010,7 @@
                     },
                     "feeds/recent": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -2954,6 +3028,7 @@
                         "not_host"
                       ],
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -2968,6 +3043,7 @@
                     },
                     "live-items": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -2987,6 +3063,7 @@
                     },
                     "recent-tracks": {
                       "track": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -3005,6 +3082,11 @@
                         "host",
                         "not_host"
                       ]
+                    },
+                    "tracks": {
+                      "track": [
+                        "not_explicit"
+                      ]
                     }
                   },
                   "medium_groups": [
@@ -3014,6 +3096,7 @@
                   "node_pubkey": "hex-pubkey",
                   "search_filters": {
                     "feed": [
+                      "not_explicit",
                       "artist",
                       "not_artist",
                       "title",
@@ -3031,10 +3114,12 @@
                       "not_host"
                     ],
                     "person": [
+                      "not_explicit",
                       "npub",
                       "website"
                     ],
                     "publisher": [
+                      "not_explicit",
                       "artist",
                       "not_artist",
                       "title",
@@ -3047,6 +3132,7 @@
                       "agreed_role_other_than"
                     ],
                     "track": [
+                      "not_explicit",
                       "artist",
                       "not_artist",
                       "title",
@@ -3376,6 +3462,19 @@
               "maximum": 200,
               "minimum": 1
             }
+          },
+          {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
           },
           {
             "name": "npub",
@@ -3729,6 +3828,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Applies to `feed`, `track`, `publisher`, `person`. Send this field at most one time. This field does not count toward the limit of 10 exclusions. Use a search word or another qualifying filter with it. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat.",
@@ -3960,6 +4072,7 @@
                       "entity_id": "feed-guid",
                       "entity_type": "feed",
                       "episode_count": 12,
+                      "explicit": false,
                       "feed_image_url": "https://example.com/cover.jpg",
                       "quality_score": 10,
                       "rank": -1.2,
@@ -3971,6 +4084,7 @@
                       "duration_secs": 240,
                       "entity_id": "track-guid",
                       "entity_type": "track",
+                      "explicit": true,
                       "feed_guid": "feed-guid",
                       "feed_image_url": "https://example.com/cover.jpg",
                       "feed_title": "Album Title",
@@ -4171,6 +4285,19 @@
             "x-include-names": [
               "podcast_plays"
             ]
+          },
+          {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list uses it with the artist parameter. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
           }
         ],
         "responses": {
@@ -4205,6 +4332,7 @@
                     {
                       "created_at": 1710288000,
                       "duration_secs": 210,
+                      "explicit": false,
                       "feed_guid": "feed-guid",
                       "feed_image_url": "https://example.com/cover.jpg",
                       "feed_title": "Album Title",
@@ -4233,14 +4361,23 @@
             }
           },
           "400": {
-            "description": "Missing or invalid `artist` parameter.",
+            "description": "The value of `not_explicit` is not `true`, or the field occurs more than one time. Other validation errors, such as an invalid cursor, have only `error`. ADR 0135.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
-                  "error": "Missing or invalid `artist` parameter."
+                  "code": "invalid_filter",
+                  "error": "not_explicit must be true",
+                  "filter": "not_explicit"
                 }
               }
             }
@@ -4591,6 +4728,19 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
           },
           {
             "name": "npub",
@@ -5183,6 +5333,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list accepts it with each medium. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -5576,6 +5739,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -5937,6 +6113,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list accepts it with each medium. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -6165,6 +6354,8 @@
                 "example": {
                   "data": [
                     {
+                      "declared_explicit": false,
+                      "explicit": false,
                       "feed_guid": "feed-guid",
                       "feed_url": "https://example.com/feed.xml",
                       "raw_medium": "music",
@@ -6900,6 +7091,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -7130,6 +7334,7 @@
                     {
                       "confirming_relay": true,
                       "content_link": "https://example.com/live",
+                      "explicit": false,
                       "feed_guid": "feed-guid",
                       "live_item_guid": "live-item-guid",
                       "live_value_protocol": "socket.io",
@@ -7252,6 +7457,7 @@
                   "list_filters": {
                     "artist-names": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -7261,6 +7467,7 @@
                         "not_host"
                       ],
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -7272,6 +7479,7 @@
                     },
                     "feeds/by-name": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -7289,6 +7497,7 @@
                         "not_host"
                       ],
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -7303,6 +7512,7 @@
                     },
                     "feeds/playlist-publishers": {
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -7317,6 +7527,7 @@
                     },
                     "feeds/recent": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -7334,6 +7545,7 @@
                         "not_host"
                       ],
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -7348,6 +7560,7 @@
                     },
                     "live-items": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -7367,6 +7580,7 @@
                     },
                     "recent-tracks": {
                       "track": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -7385,6 +7599,11 @@
                         "host",
                         "not_host"
                       ]
+                    },
+                    "tracks": {
+                      "track": [
+                        "not_explicit"
+                      ]
                     }
                   },
                   "medium_groups": [
@@ -7394,6 +7613,7 @@
                   "node_pubkey": "hex-pubkey",
                   "search_filters": {
                     "feed": [
+                      "not_explicit",
                       "artist",
                       "not_artist",
                       "title",
@@ -7411,10 +7631,12 @@
                       "not_host"
                     ],
                     "person": [
+                      "not_explicit",
                       "npub",
                       "website"
                     ],
                     "publisher": [
+                      "not_explicit",
                       "artist",
                       "not_artist",
                       "title",
@@ -7427,6 +7649,7 @@
                       "agreed_role_other_than"
                     ],
                     "track": [
+                      "not_explicit",
                       "artist",
                       "not_artist",
                       "title",
@@ -7756,6 +7979,19 @@
               "maximum": 200,
               "minimum": 1
             }
+          },
+          {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
           },
           {
             "name": "npub",
@@ -8109,6 +8345,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Applies to `feed`, `track`, `publisher`, `person`. Send this field at most one time. This field does not count toward the limit of 10 exclusions. Use a search word or another qualifying filter with it. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat.",
@@ -8340,6 +8589,7 @@
                       "entity_id": "feed-guid",
                       "entity_type": "feed",
                       "episode_count": 12,
+                      "explicit": false,
                       "feed_image_url": "https://example.com/cover.jpg",
                       "quality_score": 10,
                       "rank": -1.2,
@@ -8351,6 +8601,7 @@
                       "duration_secs": 240,
                       "entity_id": "track-guid",
                       "entity_type": "track",
+                      "explicit": true,
                       "feed_guid": "feed-guid",
                       "feed_image_url": "https://example.com/cover.jpg",
                       "feed_title": "Album Title",
@@ -8551,6 +8802,19 @@
             "x-include-names": [
               "podcast_plays"
             ]
+          },
+          {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list uses it with the artist parameter. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
           }
         ],
         "responses": {
@@ -8585,6 +8849,7 @@
                     {
                       "created_at": 1710288000,
                       "duration_secs": 210,
+                      "explicit": false,
                       "feed_guid": "feed-guid",
                       "feed_image_url": "https://example.com/cover.jpg",
                       "feed_title": "Album Title",
@@ -8613,14 +8878,23 @@
             }
           },
           "400": {
-            "description": "Missing or invalid `artist` parameter.",
+            "description": "The value of `not_explicit` is not `true`, or the field occurs more than one time. Other validation errors, such as an invalid cursor, have only `error`. ADR 0135.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
-                  "error": "Missing or invalid `artist` parameter."
+                  "code": "invalid_filter",
+                  "error": "not_explicit must be true",
+                  "filter": "not_explicit"
                 }
               }
             }
@@ -8993,6 +9267,19 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
           },
           {
             "name": "npub",
@@ -9585,6 +9872,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list accepts it with each medium. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -9978,6 +10278,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -10339,6 +10652,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list accepts it with each medium. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -10567,6 +10893,8 @@
                 "example": {
                   "data": [
                     {
+                      "declared_explicit": false,
+                      "explicit": false,
                       "feed_guid": "feed-guid",
                       "feed_url": "https://example.com/feed.xml",
                       "raw_medium": "music",
@@ -11400,6 +11728,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -11630,6 +11971,7 @@
                     {
                       "confirming_relay": true,
                       "content_link": "https://example.com/live",
+                      "explicit": false,
                       "feed_guid": "feed-guid",
                       "live_item_guid": "live-item-guid",
                       "live_value_protocol": "socket.io",
@@ -11752,6 +12094,7 @@
                   "list_filters": {
                     "artist-names": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -11761,6 +12104,7 @@
                         "not_host"
                       ],
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -11772,6 +12116,7 @@
                     },
                     "feeds/by-name": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -11789,6 +12134,7 @@
                         "not_host"
                       ],
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -11803,6 +12149,7 @@
                     },
                     "feeds/playlist-publishers": {
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -11817,6 +12164,7 @@
                     },
                     "feeds/recent": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -11834,6 +12182,7 @@
                         "not_host"
                       ],
                       "publisher": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -11848,6 +12197,7 @@
                     },
                     "live-items": {
                       "feed": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -11867,6 +12217,7 @@
                     },
                     "recent-tracks": {
                       "track": [
+                        "not_explicit",
                         "artist",
                         "not_artist",
                         "title",
@@ -11885,6 +12236,11 @@
                         "host",
                         "not_host"
                       ]
+                    },
+                    "tracks": {
+                      "track": [
+                        "not_explicit"
+                      ]
                     }
                   },
                   "medium_groups": [
@@ -11894,6 +12250,7 @@
                   "node_pubkey": "hex-pubkey",
                   "search_filters": {
                     "feed": [
+                      "not_explicit",
                       "artist",
                       "not_artist",
                       "title",
@@ -11911,10 +12268,12 @@
                       "not_host"
                     ],
                     "person": [
+                      "not_explicit",
                       "npub",
                       "website"
                     ],
                     "publisher": [
+                      "not_explicit",
                       "artist",
                       "not_artist",
                       "title",
@@ -11927,6 +12286,7 @@
                       "agreed_role_other_than"
                     ],
                     "track": [
+                      "not_explicit",
                       "artist",
                       "not_artist",
                       "title",
@@ -12289,6 +12649,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list applies it before pagination. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -12640,6 +13013,19 @@
             }
           },
           {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Applies to `feed`, `track`, `publisher`, `person`. Send this field at most one time. This field does not count toward the limit of 10 exclusions. Use a search word or another qualifying filter with it. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
+          },
+          {
             "name": "npub",
             "in": "query",
             "description": "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5. ADR 0080 section 2. Applies to the types `person`. It cannot repeat.",
@@ -12871,6 +13257,7 @@
                       "entity_id": "feed-guid",
                       "entity_type": "feed",
                       "episode_count": 12,
+                      "explicit": false,
                       "feed_image_url": "https://example.com/cover.jpg",
                       "quality_score": 10,
                       "rank": -1.2,
@@ -12882,6 +13269,7 @@
                       "duration_secs": 240,
                       "entity_id": "track-guid",
                       "entity_type": "track",
+                      "explicit": true,
                       "feed_guid": "feed-guid",
                       "feed_image_url": "https://example.com/cover.jpg",
                       "feed_title": "Album Title",
@@ -13082,6 +13470,19 @@
             "x-include-names": [
               "podcast_plays"
             ]
+          },
+          {
+            "name": "not_explicit",
+            "in": "query",
+            "description": "Use true to remove explicit rows. Send this field at most one time. This list uses it with the artist parameter. ADR 0135.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "example": "true"
           }
         ],
         "responses": {
@@ -13116,6 +13517,7 @@
                     {
                       "created_at": 1710288000,
                       "duration_secs": 210,
+                      "explicit": false,
                       "feed_guid": "feed-guid",
                       "feed_image_url": "https://example.com/cover.jpg",
                       "feed_title": "Album Title",
@@ -13144,14 +13546,23 @@
             }
           },
           "400": {
-            "description": "Missing or invalid `artist` parameter.",
+            "description": "The value of `not_explicit` is not `true`, or the field occurs more than one time. Other validation errors, such as an invalid cursor, have only `error`. ADR 0135.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SearchFilterErrorBody"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorBody"
+                    }
+                  ]
                 },
                 "example": {
-                  "error": "Missing or invalid `artist` parameter."
+                  "code": "invalid_filter",
+                  "error": "not_explicit must be true",
+                  "filter": "not_explicit"
                 }
               }
             }
@@ -13530,6 +13941,7 @@
       "ArtistTrackItem": {
         "type": "object",
         "required": [
+          "explicit",
           "track_guid",
           "feed_guid",
           "title",
@@ -13547,6 +13959,10 @@
               "null"
             ],
             "format": "int64"
+          },
+          "explicit": {
+            "type": "boolean",
+            "description": "The effective explicit flag (ADR 0135)."
           },
           "feed_guid": {
             "type": "string"
@@ -14411,6 +14827,7 @@
       "FeedRemoteItemResponse": {
         "type": "object",
         "required": [
+          "remote_explicit",
           "position",
           "remote_feed_guid",
           "source"
@@ -14446,6 +14863,13 @@
             ],
             "format": "int64",
             "description": "The `episode_count` of the named feed, or null when the node holds no\nfeed for this entry. ADR 0059 §1, added 2026-10-18."
+          },
+          "remote_explicit": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The effective flag of the named track or feed, or null if unavailable."
           },
           "remote_feed_guid": {
             "type": "string"
@@ -14545,6 +14969,7 @@
           "feed_url",
           "title",
           "explicit",
+          "declared_explicit",
           "copy_count",
           "created_at",
           "updated_at"
@@ -14627,6 +15052,10 @@
               "$ref": "#/components/schemas/CreditLinkResponse"
             }
           },
+          "declared_explicit": {
+            "type": "boolean",
+            "description": "The explicit value stored for this row."
+          },
           "description": {
             "type": [
               "string",
@@ -14659,7 +15088,8 @@
             "format": "int64"
           },
           "explicit": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The effective explicit flag (ADR 0135)."
           },
           "feed_guid": {
             "type": "string"
@@ -15305,6 +15735,7 @@
         "type": "object",
         "description": "One row of `GET /v1/live-items`: the same shape as a `live_items` row of\n`GET /v1/feeds/{guid}`, plus `feed_guid` (ADR 0064 section 6).",
         "required": [
+          "explicit",
           "feed_guid",
           "live_item_guid",
           "title",
@@ -15346,6 +15777,10 @@
               "null"
             ],
             "description": "The stream of the live item. The same rule as\n`LiveItemResponse.enclosure_url` (ADR 0120 section 1)."
+          },
+          "explicit": {
+            "type": "boolean",
+            "description": "The effective explicit flag (ADR 0135)."
           },
           "feed_guid": {
             "type": "string"
@@ -15431,6 +15866,7 @@
         "type": "object",
         "description": "One row of `FeedResponse.live_items` (ADR 0064 section 6).",
         "required": [
+          "explicit",
           "live_item_guid",
           "title",
           "status",
@@ -15472,6 +15908,10 @@
               "null"
             ],
             "description": "The URL of the RSS `<enclosure>` of the live item: its stream (ADR\n0120 section 1). Null when the item gives no enclosure, or when the\nURL is not a web URL (ADR 0054 section 4)."
+          },
+          "explicit": {
+            "type": "boolean",
+            "description": "The effective explicit flag (ADR 0135)."
           },
           "in_now_view": {
             "type": "boolean",
@@ -16033,6 +16473,7 @@
       "PublisherResponse": {
         "type": "object",
         "required": [
+          "remote_explicit",
           "direction",
           "remote_feed_guid",
           "publisher_feed_guid",
@@ -16140,6 +16581,13 @@
             ],
             "format": "int64",
             "description": "The `episode_count` of the named feed, or null when the node holds no\nfeed for this entry. ADR 0059 §1, added 2026-10-18."
+          },
+          "remote_explicit": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The effective flag of the named feed, or null if unavailable."
           },
           "remote_feed_guid": {
             "type": "string"
@@ -16475,6 +16923,7 @@
       "SearchResponseItem": {
         "type": "object",
         "required": [
+          "explicit",
           "entity_type",
           "entity_id",
           "rank",
@@ -16530,6 +16979,13 @@
               "null"
             ],
             "format": "int64"
+          },
+          "explicit": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The effective explicit flag, or null if the record is gone."
           },
           "feed_guid": {
             "type": [
@@ -17376,6 +17832,7 @@
           "feed_guid",
           "title",
           "explicit",
+          "declared_explicit",
           "created_at",
           "updated_at",
           "feed_title"
@@ -17384,6 +17841,10 @@
           "created_at": {
             "type": "integer",
             "format": "int64"
+          },
+          "declared_explicit": {
+            "type": "boolean",
+            "description": "The explicit value stored for this row."
           },
           "description": {
             "type": [
@@ -17418,7 +17879,8 @@
             ]
           },
           "explicit": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The effective explicit flag (ADR 0135)."
           },
           "feed_guid": {
             "type": "string"
@@ -17633,6 +18095,7 @@
       "TrackSummary": {
         "type": "object",
         "required": [
+          "explicit",
           "track_guid",
           "title"
         ],
@@ -17643,6 +18106,10 @@
               "null"
             ],
             "format": "int64"
+          },
+          "explicit": {
+            "type": "boolean",
+            "description": "The effective explicit flag (ADR 0135)."
           },
           "feed_image_url": {
             "type": [

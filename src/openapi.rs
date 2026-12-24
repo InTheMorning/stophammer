@@ -257,6 +257,8 @@ fn spec_value(mode: DocMode) -> Value {
                                 "feed_guid": "feed-guid",
                                 "feed_url": "https://example.com/feed.xml",
                                 "title": "Recent Feed",
+                                "explicit": false,
+                                "declared_explicit": false,
                                 "raw_medium": "music"
                             }
                         ]))
@@ -636,6 +638,7 @@ fn spec_value(mode: DocMode) -> Value {
                             {
                                 "feed_guid": "feed-guid",
                                 "live_item_guid": "live-item-guid",
+                                "explicit": false,
                                 "title": "Tonight's Listening Party",
                                 "status": "live",
                                 "content_link": "https://example.com/live",
@@ -712,6 +715,7 @@ fn spec_value(mode: DocMode) -> Value {
                                 "title": "Track Title",
                                 "track_artist": "Artist Name",
                                 "track_artist_sort": "Name, Artist",
+                                "explicit": false,
                                 "pub_date": 1710288000,
                                 "duration_secs": 210,
                                 "image_url": "https://example.com/cover.jpg",
@@ -763,6 +767,7 @@ fn spec_value(mode: DocMode) -> Value {
                             {
                                 "entity_type": "feed",
                                 "entity_id": "feed-guid",
+                                "explicit": false,
                                 "rank": -1.2,
                                 "quality_score": 10,
                                 "title": "Album Title",
@@ -774,6 +779,7 @@ fn spec_value(mode: DocMode) -> Value {
                             {
                                 "entity_type": "track",
                                 "entity_id": "track-guid",
+                                "explicit": true,
                                 "feed_guid": "feed-guid",
                                 "href": "/v1/feeds/feed-guid/tracks/track-guid",
                                 "rank": -1.5,
@@ -1251,6 +1257,9 @@ fn spec_value(mode: DocMode) -> Value {
             .expect("list parameters");
         for mut parameter in search_filter_params() {
             let name = parameter["name"].as_str().expect("filter name");
+            if *route == "tracks" && name != "not_explicit" {
+                continue;
+            }
             let types = by_type
                 .iter()
                 .filter(|(_, fields)| fields.contains(&name))
@@ -1262,6 +1271,18 @@ fn spec_value(mode: DocMode) -> Value {
             } else {
                 &types
             };
+            if name == "not_explicit" {
+                let scope = match *route {
+                    "feeds/recent" | "feeds/by-name" => "This list accepts it with each medium.",
+                    "tracks" => "This list uses it with the artist parameter.",
+                    _ => "This list applies it before pagination.",
+                };
+                parameter["description"] = json!(format!(
+                    "Use true to remove explicit rows. Send this field at most one time. {scope} ADR 0135."
+                ));
+                parameters.push(parameter);
+                continue;
+            }
             parameter["description"] = json!(format!(
                 "{} On this list, applies to {scope}. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
                 parameter["description"]
@@ -1271,15 +1292,25 @@ fn spec_value(mode: DocMode) -> Value {
             parameters.push(parameter);
         }
         operation["responses"]["400"] = json_response(
-            "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55.",
+            if *route == "tracks" {
+                "The value of `not_explicit` is not `true`, or the field occurs more than one time. Other validation errors, such as an invalid cursor, have only `error`. ADR 0135."
+            } else {
+                "A filter is unsupported or invalid. Other list validation errors, such as an invalid cursor, have only `error`. ADR 0126 item 55."
+            },
             json!({ "anyOf": [
                 { "$ref": "#/components/schemas/SearchFilterErrorBody" },
                 { "$ref": "#/components/schemas/ErrorBody" }
             ] }),
-            if *route == "recent-tracks" {
-                json!({"error": "role is not supported for this list", "code": "unsupported_filter", "filter": "role"})
-            } else {
-                json!({"error": "min_duration is not supported for this list", "code": "unsupported_filter", "filter": "min_duration"})
+            match *route {
+                "tracks" => {
+                    json!({"error": "not_explicit must be true", "code": "invalid_filter", "filter": "not_explicit"})
+                }
+                "recent-tracks" => {
+                    json!({"error": "role is not supported for this list", "code": "unsupported_filter", "filter": "role"})
+                }
+                _ => {
+                    json!({"error": "min_duration is not supported for this list", "code": "unsupported_filter", "filter": "min_duration"})
+                }
             },
         );
     }
@@ -1694,6 +1725,18 @@ fn search_filter_params() -> Vec<Value> {
             } else {
                 "It cannot repeat."
             };
+            if filter.name == "not_explicit" {
+                let mut parameter = query_param(
+                    filter.name,
+                    "string",
+                    None,
+                    false,
+                    &format!("Use true to remove explicit rows. Applies to {types}. Send this field at most one time. This field does not count toward the limit of 10 exclusions. Use a search word or another qualifying filter with it. ADR 0135."),
+                );
+                parameter["schema"]["enum"] = json!(["true"]);
+                parameter["example"] = json!("true");
+                return parameter;
+            }
             let kind = match filter.name {
                 "npub" => "Exact stored `nostr_npub` value of a person feed. ADR 0130 section 5.".to_owned(),
                 "website" => "Stored website of a person feed. The match ignores `http` or `https` and one trailing `/`. ADR 0130 section 5.".to_owned(),

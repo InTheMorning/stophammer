@@ -268,8 +268,33 @@ fn each_example_is_unchanged() {
                 }
                 example
             });
+            // ADR 0135 adds explicit flags and a track list filter error.
+            let then = then.cloned().map(|mut example| {
+                match (route.as_str(), status.as_str()) {
+                    ("get /v1/feeds/recent", "200") => {
+                        example["data"][0]["explicit"] = json!(false);
+                        example["data"][0]["declared_explicit"] = json!(false);
+                    }
+                    ("get /v1/search", "200") => {
+                        example["data"][0]["explicit"] = json!(false);
+                        example["data"][1]["explicit"] = json!(true);
+                    }
+                    ("get /v1/tracks", "200") => {
+                        example["data"][0]["explicit"] = json!(false);
+                    }
+                    ("get /v1/tracks", "400") => {
+                        example = json!({
+                            "code": "invalid_filter",
+                            "error": "not_explicit must be true",
+                            "filter": "not_explicit",
+                        });
+                    }
+                    _ => {}
+                }
+                example
+            });
             let now = now.as_ref();
-            if let (Some(now), Some(then)) = (now, then) {
+            if let (Some(now), Some(then)) = (now, then.as_ref()) {
                 compared += 1;
                 let (now, then) = without_live_include_lists(&route, now, then);
                 assert_eq!(

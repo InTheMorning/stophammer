@@ -259,18 +259,17 @@ async fn the_release_limit_applies_to_the_full_list() {
 #[tokio::test]
 async fn the_filter_applies_before_the_release_limit() {
     let st = state(common::test_db_arc());
+    let mut newest = track("new", Some(3));
+    newest["explicit"] = json!(true);
     feed(
         &st,
         "r0",
-        json!([
-            track("old", Some(1)),
-            track("second", Some(2)),
-            track("new", Some(3))
-        ]),
+        json!([track("old", Some(1)), track("second", Some(2)), newest]),
     )
     .await;
     for filter in [
         "not_title=new",
+        "not_explicit=true",
         "title=Song&not_title=new",
         "max_duration=100&not_title=new",
     ] {
@@ -304,12 +303,13 @@ async fn each_filter_field_selects_tracks() {
         "music",
         json!({"author_name":"Other", "tracks":[{
         "track_guid":"gamma", "title":"Song gamma", "author_name":"Other", "pub_date":1,
-        "duration_secs":200, "explicit":false}]}),
+        "duration_secs":200, "explicit":true}]}),
     )
     .await;
     let cases = [
         ("artist", "Singer"),
         ("not_artist", "Singer"),
+        ("not_explicit", "true"),
         ("title", "alpha"),
         ("not_title", "alpha"),
         ("release", "r0"),

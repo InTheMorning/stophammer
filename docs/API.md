@@ -947,6 +947,28 @@ shown episodes only. ADR 0114 section 4 owns this rule.
 
 ---
 
+### Explicit content
+
+The `explicit` field shows the result of the rules in ADR 0135.
+A feed is explicit when its stored flag is `true`.
+A track is explicit when its stored flag or its feed's flag is `true`.
+A live item gives the flag of its feed.
+`FeedResponse` and `TrackResponse` also give the row's stored flag in
+`declared_explicit`.
+Track summaries and track list rows give `explicit`.
+
+Search rows always give `explicit`. The value is null when the record is gone.
+Feed remote-item rows give `remote_explicit` for the named track.
+If the entry has no item GUID, the field gives the flag of the named feed.
+Publisher link rows give `remote_explicit` for the named feed.
+These remote flags are null when the named record is unavailable in the path group.
+
+`not_explicit=true` removes explicit rows before pagination and counts.
+The node applies the filter when you include it in the query.
+An incorrect value or a second occurrence gives `invalid_filter`.
+The limit of 10 exclusions does not include this field.
+A search with only this field gives `missing_positive_term`.
+
 ## 5. Queries -- Feeds
 
 ### GET /v1/feeds/{guid}
@@ -1014,6 +1036,7 @@ about a publisher feed follows it:
     "publisher_feed_guid": "publisher-feed-guid",
     "language": "en",
     "explicit": false,
+    "declared_explicit": false,
     "episode_count": 1,
     "newest_item_at": 1710288000,
     "oldest_item_at": 1710288000,
@@ -1025,6 +1048,7 @@ about a publisher feed follows it:
     "tracks": [
       {
         "track_guid": "uuid", "title": "Track", "pub_date": 1710288000,
+        "explicit": false,
         "duration_secs": 240,
         "image_url": "https://example.com/cover.jpg",
         "track_image_url": null,
@@ -1151,7 +1175,8 @@ about a publisher feed follows it:
         "remote_feed_image_url": "https://example.com/label.jpg",
         "remote_release_artist": "Label Name",
         "remote_release_artist_source": "itunes_author",
-        "remote_episode_count": 12
+        "remote_episode_count": 12,
+        "remote_explicit": false
       }
     ],
     "publisher": [
@@ -1181,6 +1206,7 @@ about a publisher feed follows it:
         "remote_release_artist": "Label Name",
         "remote_release_artist_source": "itunes_author",
         "remote_episode_count": 12,
+        "remote_explicit": false,
         "album_names_as": "publisher",
         "album_names_rank": 1,
         "newest_item_at": null
@@ -1189,6 +1215,7 @@ about a publisher feed follows it:
     "live_items": [
       {
         "live_item_guid": "live-item-guid",
+        "explicit": false,
         "title": "Tonight's Listening Party",
         "status": "pending",
         "content_link": "https://example.com/live",
@@ -1601,12 +1628,13 @@ A field can have multiple exclusions. Other unknown parameters keep the usual li
 
 The filter row type is `feed` for a medium indexed as `feed` or `playlist`.
 The row type is `publisher` for `medium=publisher`.
-With `medium=all`, or an unindexed medium, each shared filter gives `unsupported_filter`.
+`not_explicit` applies to each medium, including `all` and `person` (ADR 0135).
+With `medium=all`, `person`, or an unindexed medium, each other shared filter gives `unsupported_filter`.
 
 | Row type | Shared fields |
 |---|---|
-| `feed` | `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
-| `publisher` | `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
+| `feed` | `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
+| `publisher` | `not_explicit`, `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
 
 Text reads the feed index row. Values read the feed row.
 The value rules are the search rules of ADR 0100 items 16, 19, and 20.
@@ -1654,7 +1682,7 @@ Lists source feeds in recent-source order for provenance/debugging workflows.
 | `two_way_link_count` | The count of confirmed links: the `publisher_to_music` rows of the `publisher` view with `two_way_validated` true and a `role_agreement` that is not `"conflict"` |
 | `one_way_link_count` | The count of one-way links: the `publisher_to_music` rows of the `publisher` view with `two_way_validated` false. The album does not name this feed, or the node does not hold the album. A row with `"conflict"` is two-way, so it is in neither count. A playlist row and an album that names this feed without a row in its list are not in the count (ADR 0126 item 14) |
 | `two_way_playlist_link_count` | The count of confirmed `publisher_to_playlist` links (ADR 0102 §3) |
-| `cover_image_urls` | The image URLs of at most 4 linked releases. The sequence is: the `publisher_to_music` rows of `two_way_link_count`, then the confirmed `publisher_to_playlist` rows, then the rows of `one_way_link_count`. In each group, the sequence of the rows of the `publisher` view applies. The node skips a row with no image or with an image that is not a web URL. It does not remove a duplicate. The list can be empty (ADR 0126 item 14) |
+| `cover_image_urls` | The image URLs of at most 4 linked releases. The sequence is: the `publisher_to_music` rows of `two_way_link_count`, then the confirmed `publisher_to_playlist` rows, then the rows of `one_way_link_count`. In each group, the sequence of the rows of the `publisher` view applies. The node skips explicit releases and rows without an image URL that uses HTTP or HTTPS. It does not remove a duplicate. The list can be empty (ADR 0126 item 14 and ADR 0135) |
 | `stated_rels` | The role tokens of the `publisher_rel` values of the rows of `two_way_link_count`: lowercased, different values only, sorted. `"artist producer"` gives `"artist"` and `"producer"`. Empty when no such row states one |
 | `agreed_roles` | The role tokens of the rows with `role_agreement` `"both"`, sorted. A role that only one side states is not in it |
 | `confirmed_release_artists` | The same list as a read of that feed (ADR 0061 §1) |
@@ -1714,12 +1742,13 @@ A field can have multiple exclusions. Other unknown parameters keep the usual li
 
 The filter row type is `feed` for a medium indexed as `feed` or `playlist`.
 The row type is `publisher` for `medium=publisher`.
-With `medium=all`, or an unindexed medium, each shared filter gives `unsupported_filter`.
+`not_explicit` applies to each medium, including `all` and `person` (ADR 0135).
+With `medium=all`, `person`, or an unindexed medium, each other shared filter gives `unsupported_filter`.
 
 | Row type | Shared fields |
 |---|---|
-| `feed` | `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
-| `publisher` | `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
+| `feed` | `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
+| `publisher` | `not_explicit`, `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
 
 Text reads the feed index row. Values read the feed row.
 The value rules are the search rules of ADR 0100 items 16, 19, and 20.
@@ -1912,7 +1941,7 @@ Invalid values, duplicate positive fields, and more than 10 exclusions give `400
 A field can have multiple exclusions. Other unknown parameters keep the usual list behavior.
 
 The filter row type is `publisher` (ADR 0126 items 54 and 58).
-The shared fields are `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, and `not_role`.
+The shared fields are `not_explicit`, `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, and `not_role`.
 The fields read the publisher feed.
 The role filter uses the full role set, with roles from music links (ADR 0124).
 The filter selects rows from the copy before the cursor and limit apply.
@@ -1924,7 +1953,7 @@ Unsupported fields give `400` with `code=unsupported_filter` and the field name 
 Invalid values, duplicate positive fields, and more than 10 exclusions give `400` with `code=invalid_filter`.
 A field can have multiple exclusions. Other unknown parameters keep the usual list behavior.
 
-The shared fields are `artist`, `title`, `host`, `not_q`, `not_artist`, `not_title`, and `not_host`.
+The shared fields are `not_explicit`, `artist`, `title`, `host`, `not_q`, `not_artist`, `not_title`, and `not_host`.
 Each field applies to `feed` and `publisher` (ADR 0126 items 54 and 59).
 A publisher row reads its publisher feed.
 A name row keeps only releases that match, and recalculates `release_count`, `release_track_counts`, `newest_release_at`, and `cover_image_urls`.
@@ -2002,7 +2031,7 @@ Each row gives:
 | `release_count` | `null` | The number of name-level releases with this key. `GET /v1/feeds/by-name?artist_key=<key>` lists them |
 | `newest_release_at` | The newest `newest_item_at` of the music releases that name this feed, the set of `named_feed_guid`. `null` when no such release has a date | The newest `newest_item_at` of the releases that the row counts, the set of `artist_key`. `null` when no such release has a date |
 | `release_track_counts` | With `include=link_facts` only: the map of `GET /v1/feeds/recent` for the releases of `two_way_link_count` | Always: an object from an `episode_count`, as text, to the number of the releases of `release_count` with it. The values sum to `release_count` (ADR 0092 §1) |
-| `cover_image_urls` | With `include=link_facts` only: the list of `GET /v1/feeds/recent` (ADR 0126 item 14) | Always: the image URLs of at most 4 of the releases of `release_count`, newest `newest_item_at` first, then by `feed_guid`. A release with no date is last. The node skips a release with no image or with an image that is not a web URL. It does not remove a duplicate (ADR 0126 item 30) |
+| `cover_image_urls` | With `include=link_facts` only: the list of `GET /v1/feeds/recent` (ADR 0126 item 14) | Always: the image URLs of at most 4 of the releases of `release_count`, newest `newest_item_at` first, then by `feed_guid`. A release with no date is last. The node skips explicit releases and releases without an image URL that uses HTTP or HTTPS. It does not remove a duplicate (ADR 0126 item 30 and ADR 0135) |
 
 The node does not merge a `publisher` row and a `name` row that share the
 same text. The two rows can show together, each with its own `kind`.
@@ -2441,7 +2470,7 @@ Invalid values, duplicate positive fields, and more than 10 exclusions give `400
 A field can have multiple exclusions. Other unknown parameters keep the usual list behavior.
 
 The filter row type is `feed` in each `view` (ADR 0126 item 60).
-The shared fields are `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, and `host`.
+The shared fields are `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, and `host`.
 The exclusions are `not_q`, `not_artist`, `not_title`, `not_release`, and `not_host`.
 The fields read the feed of the live item.
 Thus `title` reads the feed title.
@@ -2482,6 +2511,7 @@ Gives the live-event rows of every public feed. Each row also names its
       "feed_title": "Feed Title",
       "feed_image_url": "https://example.com/cover.jpg",
       "live_item_guid": "live-item-guid",
+      "explicit": false,
       "title": "Tonight's Listening Party",
       "status": "live",
       "content_link": "https://example.com/live",
@@ -2553,11 +2583,15 @@ relay means the event is dead: the stream ended, or the relay never held it.
 Lists tracks that have the artist name given in `artist`. The match is on the full name. It ignores the letter case, an accent, and a run of spaces, and it reads the letters `ø`, `æ`, `œ`, `ß`, `ł`, `đ`, `þ`, `ð` and `ı` as their ASCII letters: `oystein berge` finds `Øystein Berge`. The response is paginated newest first.
 
 - **Authentication:** None
-- **Parameters:** `artist`, required. `limit`, with the default 50 and the maximum 200. `cursor` and `include`
+- **Parameters:** `artist`, required. `limit`, with the default 50 and the maximum 200. `cursor`, `include`, and `not_explicit`
 - **Include options:** `podcast_plays`
 
 The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to each row. The node gives these fields only when the music path holds `podcast` (ADR 0115 section 3).
 Without this include, the response has no count fields.
+
+`GET /v1/tracks` applies `not_explicit` before the cursor and limit.
+Use the same filter for each page.
+`GET /v1/tracks` ignores other shared filter fields.
 
 ### GET /v1/recent-tracks
 
@@ -2584,7 +2618,7 @@ Keep the same parameters when you use a cursor.
 
 | Row type | Shared filter fields |
 |---|---|
-| `track` | `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `min_duration`, `max_duration`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
+| `track` | `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `min_duration`, `max_duration`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
 
 Each field reads the same values as `GET /v1/search?type=track`.
 The date fields read `pub_date` of the track.
@@ -2734,6 +2768,7 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
     "enclosure_bytes": 3840000,
     "track_number": 1,
     "explicit": false,
+    "declared_explicit": false,
     "description": "...",
     "created_at": 1710288000,
     "updated_at": 1710288000,
@@ -3060,6 +3095,7 @@ needs no call for each hit. ADR 0042 owns these fields.
 |-----------|------|---------|-------------|
 | `q` | string | none | Search words and phrases. A hit contains each word. The last word also matches as the start of a word, unless it is in double quotes. `q` has no operator or column filter. A request with no word in `q` needs one positive filter or one exclusion, and gives the rows newest first. Otherwise it gives 400 |
 | `type` | string | feed/track | Filter by entity type: `feed`, `track`, `publisher` or `person` |
+| `not_explicit` | `true` | none | Remove explicit rows of type `feed`, `track`, `publisher` or `person` (ADR 0135) |
 | `npub` | string | none | The stored `nostr_npub` value with the same characters. Type `person` |
 | `website` | string | none | Stored website link. The node ignores `http` or `https` and one trailing `/`. Type `person` |
 | `limit` | i64 | 20 | Max results (capped at 100) |
@@ -3140,8 +3176,10 @@ the rows by `rank`.
   port or user. A track reads the host of its feed. The case and a trailing
   dot do not matter. A feed whose URL has no host does not match `host`, and
   `not_host` keeps it.
-- A positive filter cannot repeat. Each `not_` parameter can repeat, and each
-  value is one exclusion. A request has at most 10 exclusions.
+- A positive filter cannot repeat. Each `not_` parameter except `not_explicit`
+  can repeat, and each value is one exclusion. A request has at most 10
+  exclusions.
+- `not_explicit` cannot repeat and is not an exclusion (ADR 0135 section 4).
 - A request with no `type` accepts a filter only when `type=feed` and
   `type=track` each apply it.
 - A search with no `medium` reads no playlist row. `medium=musicL` selects
@@ -3152,7 +3190,8 @@ the rows by `rank`.
   parameter, for example a cache key, from the request.
 - A request with no word in `q`, no positive filter and no exclusion gives
   `missing_positive_term`. A positive filter is any filter that is not a `not_`
-  parameter and not `medium`. `medium` is not an exclusion (ADR 0123 section 1). A repeated `medium` gives `invalid_filter`
+  parameter and not `medium`. `medium` and `not_explicit` are not exclusions
+  (ADR 0123 section 1 and ADR 0135 section 4). A repeated `medium` gives `invalid_filter`
   (ADR 0100 item 9).
 
 **A search with no `q` (ADR 0080 section 6):**
@@ -3232,6 +3271,7 @@ positive filter and no exclusion gives `missing_positive_term`, whatever its
   "data": [
     {
       "entity_type": "feed",
+      "explicit": false,
       "entity_id": "feed-guid",
       "rank": -1.2,
       "quality_score": 10,
@@ -3243,6 +3283,7 @@ positive filter and no exclusion gives `missing_positive_term`, whatever its
     },
     {
       "entity_type": "track",
+      "explicit": true,
       "entity_id": "track-guid",
       "feed_guid": "feed-guid",
       "href": "/v1/feeds/feed-guid/tracks/track-guid",
@@ -3258,6 +3299,7 @@ positive filter and no exclusion gives `missing_positive_term`, whatever its
     },
     {
       "entity_type": "publisher",
+      "explicit": false,
       "entity_id": "publisher-feed-guid",
       "rank": -1.1,
       "quality_score": 0,
@@ -3288,7 +3330,10 @@ The last row needs `type=publisher&include=link_facts`.
 ### GET /v1/node/capabilities
 
 `list_filters` maps each list route to its row types and accepted shared field names (ADR 0126 item 61).
-The route keys are `feeds/recent`, `feeds/by-name`, `feeds/playlist-publishers`, `artist-names`, `live-items`, and `recent-tracks`.
+The route keys are `feeds/recent`, `feeds/by-name`, `feeds/playlist-publishers`,
+`artist-names`, `live-items`, `recent-tracks`, and `tracks`.
+For `medium=all` or `medium=person` on the two feed lists, read the `feed` entry
+to find `not_explicit`.
 The artist list gives only the fields that the two row types apply.
 A client sends shared list filters only when this map lists them.
 
@@ -3319,18 +3364,19 @@ index (ADR 0071 section 5).
     "search": ["link_facts"]
   },
   "list_filters": {
-    "feeds/recent": {"feed": ["artist", "..."], "publisher": ["artist", "..."]},
-    "feeds/by-name": {"feed": ["..."], "publisher": ["..."]},
-    "feeds/playlist-publishers": {"publisher": ["..."]},
-    "artist-names": {"feed": ["..."], "publisher": ["..."]},
-    "live-items": {"feed": ["..."]},
-    "recent-tracks": {"track": ["..."]}
+    "feeds/recent": {"feed": ["not_explicit", "artist", "..."], "publisher": ["not_explicit", "artist", "..."]},
+    "feeds/by-name": {"feed": ["not_explicit", "..."], "publisher": ["not_explicit", "..."]},
+    "feeds/playlist-publishers": {"publisher": ["not_explicit", "..."]},
+    "artist-names": {"feed": ["not_explicit", "..."], "publisher": ["not_explicit", "..."]},
+    "live-items": {"feed": ["not_explicit", "..."]},
+    "recent-tracks": {"track": ["not_explicit", "..."]},
+    "tracks": {"track": ["not_explicit"]}
   },
   "search_filters": {
-    "feed": ["artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "host", "not_host"],
-    "track": ["artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "min_duration", "max_duration", "host", "not_host"],
-    "publisher": ["artist", "not_artist", "title", "not_title", "not_q", "host", "not_host", "role", "not_role", "agreed_role_other_than"],
-    "person": ["npub", "website"]
+    "feed": ["not_explicit", "artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "host", "not_host"],
+    "track": ["not_explicit", "artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "min_duration", "max_duration", "host", "not_host"],
+    "publisher": ["not_explicit", "artist", "not_artist", "title", "not_title", "not_q", "host", "not_host", "role", "not_role", "agreed_role_other_than"],
+    "person": ["not_explicit", "npub", "website"]
   }
 }
 ```

@@ -184,6 +184,11 @@ release, except the work in the next list.
   the candidate `v0.26.0-rc.16` holds it. The step ran on the primary on
   2026-12-23. No candidate holds the correction for the `-shm` file that a
   stopped node leaves.
+- [ADR 0135](docs/adr/0135-an-operator-marks-content-as-explicit.md) §3 items
+  1 to 4 and 6, and §4: each row gives the effective `explicit` flag, and the
+  filter `not_explicit` removes the explicit rows. The record is
+  `docs/tasks/adr-0135-task-001-explicit-flag-and-filter.md`. Only the node
+  changes. No candidate holds it.
 
 ### Open Checks
 
@@ -227,8 +232,10 @@ Each line gives the owner, the condition and the next action.
   Proposed until a crawler or a nominator runs outside the host of the
   primary, or a leak of `CRAWL_TOKEN` is suspected.
 - [ADR 0135](docs/adr/0135-an-operator-marks-content-as-explicit.md) is
-  Accepted: an operator mark "explicit", the filter `not_explicit` and the
-  block of a track. No code exists. The next action is its task packets.
+  Accepted. No code exists for the operator mark (§1, §3 item 5, §5 and §6) or
+  for the block of a track (§7). The next action is the task packets of these
+  two parts. After the deploy of the first candidate with `not_explicit`,
+  examine the flag and the filter on the primary.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.

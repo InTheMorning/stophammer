@@ -1,7 +1,10 @@
 # ADR 0135: An Operator Marks Explicit Content And Blocks A Track
 
 ## Status
-Accepted on 2026-12-24 by the operator. No code exists.
+Accepted on 2026-12-24 by the operator. The code holds §3 items 1 to 4 and 6,
+and §4. No code exists for the operator mark (§1, §3 item 5, §5 and §6) or for
+the block of a track (§7). Thus the effective flag of §2 reads only the flags
+of the feed data.
 
 - Operator choices, 2026-12-24: `explicit` gives the effective flag (§3).
   `cover_image_urls` leaves out the explicit releases (§3 item 4). The operator

@@ -431,7 +431,11 @@ async fn unsupported_and_invalid_filters_give_structured_errors() {
         for route in ["feeds/recent", "feeds/by-name"] {
             cases.push((
                 format!("/v1/{route}?medium=all&{}=x", spec.name),
-                "unsupported_filter",
+                if spec.name == "not_explicit" {
+                    "invalid_filter"
+                } else {
+                    "unsupported_filter"
+                },
             ));
         }
     }
@@ -468,6 +472,7 @@ async fn capabilities_match_handler_acceptance_and_openapi() {
     let st = setup().await;
     let caps = get(&st, "/v1/node/capabilities").await;
     let values = [
+        ("explicit", "true"),
         ("npub", "npub1example"),
         ("website", "https%3A%2F%2Fperson.example"),
         ("artist", "Artist"),
@@ -565,15 +570,25 @@ async fn the_400_schema_of_each_list_describes_each_400_body() {
     let spec = serde_json::to_value(stophammer::openapi::readonly_document()).expect("OpenAPI");
     let caps = get(&st, "/v1/node/capabilities").await;
     let routes = caps["list_filters"].as_object().expect("list filters");
-    assert_eq!(routes.len(), 6);
+    assert_eq!(routes.len(), 7);
     for route in routes.keys() {
         let schemas = &spec["paths"][format!("/v1/{route}")]["get"]["responses"]["400"]["content"]
             ["application/json"]["schema"]["anyOf"];
+        let invalid_filter = if route == "tracks" {
+            "not_explicit=no"
+        } else {
+            "tracks=no"
+        };
         for (parameter, schema) in [
-            ("tracks=no", "SearchFilterErrorBody"),
+            (invalid_filter, "SearchFilterErrorBody"),
             ("cursor=no", "ErrorBody"),
         ] {
-            let uri = format!("/v1/{route}?{parameter}");
+            let artist = if route == "tracks" {
+                "artist=Artist&"
+            } else {
+                ""
+            };
+            let uri = format!("/v1/{route}?{artist}{parameter}");
             let (status, body) = request(&st, &uri, None).await;
             assert_eq!(status, 400, "{uri}: {body}");
             let reference = format!("#/components/schemas/{schema}");

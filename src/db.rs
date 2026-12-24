@@ -1334,6 +1334,17 @@ pub fn listed_item_group(
         .query_row(params![remote_feed_guid, remote_feed_url], |row| row.get(0))?)
 }
 
+/// Gives the effective explicit flag for a feed alias
+pub(crate) fn feed_explicit_sql(feed: &str) -> String {
+    format!("(COALESCE({feed}.explicit, 0) != 0)")
+}
+
+/// Gives the effective explicit flag for a track alias and its feed alias
+pub(crate) fn track_explicit_sql(track: &str, feed: &str) -> String {
+    let feed_explicit = feed_explicit_sql(feed);
+    format!("(COALESCE({track}.explicit, 0) != 0 OR {feed_explicit})")
+}
+
 /// The SQL condition that an ordinary feed row is in a group (ADR 0110 §6.2).
 ///
 /// `alias` names the `feeds` table in the statement. Publisher feeds have no
