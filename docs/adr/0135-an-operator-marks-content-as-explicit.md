@@ -1,11 +1,19 @@
-# ADR 0135: An Operator Marks Content As Explicit
+# ADR 0135: An Operator Marks Explicit Content And Blocks A Track
 
 ## Status
-Proposed on 2026-12-24. No code exists. The operator selects the open points
-of "Questions For The Operator".
+Accepted on 2026-12-24 by the operator. No code exists.
+
+- Operator choices, 2026-12-24: `explicit` gives the effective flag (§3).
+  `cover_image_urls` leaves out the explicit releases (§3 item 4). The operator
+  can remove one track and keep its feed (§7).
 
 - Bar: crosses modules (the signed events, the API and the client apps) and
   difficult to change (each community node stores the new events).
+- Changes: [ADR 0053](0053-a-correction-stays-applied.md) §1: the removal of a
+  track also writes a block.
+- Changes: [ADR 0126](0126-the-lists-and-their-rows.md) items 14, 30, 53
+  and 54: `cover_image_urls` (§3 item 4), a new filter field, `GET /v1/tracks`
+  and `medium=all` (§4).
 - Uses:
   - [ADR 0053](0053-a-correction-stays-applied.md) §1 and
     [ADR 0113](0113-a-block-can-apply-to-one-group.md) for the removal and the
@@ -40,6 +48,12 @@ community node. This record does not change these rules.
 
 A block has one GUID or one exact URL. A copy of the content with a different
 GUID at a different URL needs its own block.
+
+### The removal of a track does not stay
+
+`DELETE /v1/feeds/{guid}/tracks/{track_guid}` removes one track with the signed
+event `TrackRemoved`. It writes no block. The next ingest of a changed body
+adds the track again.
 
 ### No record gives an operator mark
 
@@ -126,8 +140,8 @@ The parser gives a track the flag of its feed only when the track has no
 1. The shared filter gets the exclusion `not_explicit`. Its only value is
    `true`. A different value gives `invalid_filter`.
 2. It removes each row that is explicit by §2, before the page and the count.
-3. It applies to the row types `feed`, `playlist`, `track`, `publisher` and `person`. Thus
-   the search and each list of ADR 0126 item 53 take it. On
+3. It applies to the row types `feed`, `playlist`, `track`, `publisher` and
+   `person`. Thus the search and each list of ADR 0126 item 53 take it. On
    `GET /v1/artist-names` it removes the explicit releases of a name, as the
    other filter fields do.
 4. `GET /v1/feeds/recent` and `GET /v1/feeds/by-name` take it with each
@@ -162,6 +176,27 @@ data about the person who sent the report.
 3. An earlier community node cannot parse a new event type. Thus each community
    node gets the new release before the primary writes the first mark.
 
+### 7. The removal of a track also blocks it
+
+1. `DELETE /v1/feeds/{guid}/tracks/{track_guid}` removes the track and blocks it
+   in one transaction. The query `?block=false` removes it with no block. This
+   is the rule of ADR 0053 §1 for a feed.
+2. The table `track_blocks` holds `block_id`, `feed_guid`, `track_guid`,
+   `reason` and `blocked_at`. One track has at most one row. Items 3 and 4 of §1
+   also apply to it.
+3. An ingest of the feed ignores a blocked track after the verifier chain. The
+   node writes no row and no source claim for it. The other tracks do not
+   change, and `episode_count` does not count the blocked track.
+4. A live item with the same GUID in that feed is also ignored.
+5. The new signed events `TrackBlocked` and `TrackUnblocked` carry the row. §6
+   item 3 applies to them.
+6. `GET /v1/track-blocks` gives each row. `DELETE /v1/track-blocks/{block_id}`
+   removes one. Each route needs the admin token.
+7. After an unblock, the track comes back at the next ingest of a changed body,
+   or at a forced ingest.
+8. When the publisher changes the GUID of the track, the block does not apply.
+   The operator removes the new track, or blocks the feed.
+
 ## Alternatives Considered
 
 ### Write the mark into `feeds.explicit`
@@ -176,18 +211,6 @@ client that does not know the new field shows the content. Rejected.
 The index can hold explicit content. A block removes it for each
 listener. Rejected as the only action.
 
-## Questions For The Operator
-
-1. Does the operator accept that `explicit` gives the effective flag?
-   Recommendation: yes. A client that reads `explicit` today gets the
-   correction with no change.
-2. Does the node need the removal of one track? ADR 0053 removes only a full
-   feed. Recommendation: not in this record. Block the feed for content that
-   must go, and write a new record at the first report that needs less.
-3. Does `cover_image_urls` leave out the image of an explicit release?
-   Recommendation: yes. The loss is that listeners who show explicit items
-   also do not get that image.
-
 ## Consequences
 
 - A mark does not touch an image or a page that a different service keeps in
@@ -201,6 +224,10 @@ listener. Rejected as the only action.
   check in stophammer-parser.
 - `explicit` changes its meaning, and the API gets new fields. The release
   raises MINOR (ADR 0066).
+
+- A removed track stays in the signed event log and in the text of a playlist
+  that names it. The summary of a feed copy can also hold its title and its
+  enclosure URL.
 
 ## Verification
 
@@ -221,3 +248,9 @@ Each criterion is mechanical. A test proves each one:
    `explicit` true and `declared_explicit` false.
 10. Each route of §4 gives full pages with `not_explicit=true` and no explicit
     row, and the count agrees. The capabilities name the field.
+11. A removed track does not come back after an ingest of a changed body. The
+    other tracks stay, and `episode_count` is correct.
+12. A track removed with `?block=false` comes back after an ingest of a changed
+    body.
+13. A community node applies `TrackBlocked` and `TrackUnblocked`.
+14. After an unblock, a forced ingest gives the track again.

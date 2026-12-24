@@ -227,8 +227,8 @@ Each line gives the owner, the condition and the next action.
   Proposed until a crawler or a nominator runs outside the host of the
   primary, or a leak of `CRAWL_TOKEN` is suspected.
 - [ADR 0135](docs/adr/0135-an-operator-marks-content-as-explicit.md) is
-  Proposed: an operator mark "explicit" for a feed or a track. No code exists.
-  The operator answers its three questions.
+  Accepted: an operator mark "explicit", the filter `not_explicit` and the
+  block of a track. No code exists. The next action is its task packets.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.

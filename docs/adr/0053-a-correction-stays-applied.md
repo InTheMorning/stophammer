@@ -4,6 +4,7 @@
 Accepted on 2026-09-25. Deployed on 2026-09-25.
 
 - Changed by: [ADR 0113](0113-a-block-can-apply-to-one-group.md)
+- Changed by: [ADR 0135](0135-an-operator-marks-content-as-explicit.md)
 
 ## Date
 2026-09-24
