@@ -16,6 +16,12 @@ of "Questions For The Operator".
     identity.
   - [ADR 0106](0106-a-feed-changes-its-guid-in-place.md) §2 for a GUID change.
 
+  - [ADR 0126](0126-the-lists-and-their-rows.md) items 53 to 62 for the shared
+    filter of the lists.
+- Answers musicindex.org request 36, for the client rule of musicindex
+  ADR 0164. In that record the operator chose on 2026-12-24 that a track is
+  explicit when the track or its feed has the flag.
+
 ## Date
 2026-12-24
 
@@ -50,6 +56,9 @@ Only `FeedResponse` and `TrackResponse` have `explicit` in
 - `GET /v1/recent-tracks`
 - `GET /v1/live-items`
 
+The tracks and the live items inside a feed read, and the remote items of a
+playlist, also do not give it.
+
 Thus a client cannot hide an explicit row of these lists without one more
 read. A row with `cover_image_urls` gives images of releases with no flag.
 
@@ -64,7 +73,8 @@ The backup `stophammer-20261223T065712Z.db` gives these counts:
 | Tracks | 1,442 | 29,753 |
 
 - 29 feeds have no explicit flag but have an explicit track.
-- 268 tracks have no explicit flag in a feed with the flag.
+- 268 tracks have no explicit flag in a feed with the flag. They are in 39
+  feeds.
 
 The parser gives a track the flag of its feed only when the track has no
 `itunes:explicit` tag. The stored value does not show the difference between
@@ -87,8 +97,9 @@ The parser gives a track the flag of its feed only when the track has no
 ### 2. A mark only adds the explicit flag
 
 1. A feed is explicit when its feed says so or when it has a mark.
-2. A track is explicit when its feed file says so, when it has a mark, or when
-   its feed has a mark.
+2. A track is explicit when its own value is explicit, when it has a mark, or
+   when its feed is explicit by item 1. Thus 1,710 tracks of the backup are
+   explicit, and not 1,442.
 3. A mark on a track does not make its feed explicit.
 4. A mark cannot make explicit content not explicit.
 
@@ -97,14 +108,39 @@ The parser gives a track the flag of its feed only when the track has no
 1. `explicit` gives the result of §2.
 2. The new field `declared_explicit` gives the value of the feed file. It is
    on the same rows as `explicit`, on `FeedResponse` and `TrackResponse`.
-3. Each feed row and each track row of the four routes of the Context gives
-   `explicit`. A live item row gives the flag of its feed, with the mark. A
-   later change can add the flag of the live item itself.
+3. These rows also give `explicit`:
+   - Each feed row and each track row of the four routes of the Context.
+   - Each track inside a feed read (`TrackSummary`).
+   - Each live item, in a list and inside a feed read. It gives the flag of its
+     feed. A later change can add the flag of the live item itself.
+   - Each remote item of a feed, as `remote_explicit`, with the other
+     `remote_` fields of ADR 0059. It gives the flag of the track that the
+     entry names, or of the feed when the entry names no track. It is null when
+     the node does not hold that track or feed.
 4. `cover_image_urls` does not use the image of an explicit release.
 5. A new mark and a removed mark build the lists in memory again (ADR 0119).
 6. The quality score continues to use the value of the feed file.
 
-### 4. The operator routes
+### 4. A filter removes the explicit rows
+
+1. The shared filter gets the exclusion `not_explicit`. Its only value is
+   `true`. A different value gives `invalid_filter`.
+2. It removes each row that is explicit by §2, before the page and the count.
+3. It applies to the row types `feed`, `playlist`, `track`, `publisher` and `person`. Thus
+   the search and each list of ADR 0126 item 53 take it. On
+   `GET /v1/artist-names` it removes the explicit releases of a name, as the
+   other filter fields do.
+4. `GET /v1/feeds/recent` and `GET /v1/feeds/by-name` take it with each
+   `medium`, also with `medium=all`. This is an exception to ADR 0126 item 54.
+5. `GET /v1/tracks` takes this one field of the shared filter.
+6. The limit of 10 exclusions does not count it. A search with only this field
+   gives `missing_positive_term`, because it is not an exclusion of
+   [ADR 0123](0123-a-search-can-hold-only-exclusions.md) §1.
+7. `search_filters` and `list_filters` name it. A client sends it only when the
+   capabilities name it.
+8. The node does not use this filter by default. The client selects it.
+
+### 5. The operator routes
 
 Each route needs the admin token, as the block routes do:
 
@@ -117,7 +153,7 @@ Each route needs the admin token, as the block routes do:
 The event log is public, and it holds `reason`. Thus `reason` must not hold
 data about the person who sent the report.
 
-### 5. The mark goes to the community nodes as events
+### 6. The mark goes to the community nodes as events
 
 1. The new signed events `ExplicitMarked` and `ExplicitUnmarked` carry the
    row. Community nodes apply them.
@@ -156,8 +192,10 @@ listener. Rejected as the only action.
 
 - A mark does not touch an image or a page that a different service keeps in
   its cache. The owner of each cache must read the flag.
-- A client that hides rows after the read gets short pages. A filter on the
-  node is not part of this record.
+- 268 tracks whose own value is not explicit become explicit through their
+  feed. `declared_explicit` on `TrackResponse` keeps their own value.
+- A feed that is not explicit can hold an explicit track. A feed list with
+  `not_explicit` keeps that feed, and the client hides the track.
 - The parser reads only `yes` and `true` as explicit. A feed with the text
   `explicit` gets no flag. No count of these feeds exists. This is a separate
   check in stophammer-parser.
@@ -175,6 +213,11 @@ Each criterion is mechanical. A test proves each one:
 3. A marked feed retires and comes back. The mark applies.
 4. A marked feed changes its GUID in place. The mark applies to the new GUID.
 5. A community node applies the two events and gives the same answers.
-6. Each route of §3 item 3 gives `explicit` on each feed row and track row.
+6. Each row of §3 item 3 gives its flag. A remote item that the node does not
+   hold gives null.
 7. `cover_image_urls` does not hold the image of a marked release.
 8. A removed mark gives the value of the feed file again.
+9. A track with the value false in a feed with the declared value true gives
+   `explicit` true and `declared_explicit` false.
+10. Each route of §4 gives full pages with `not_explicit=true` and no explicit
+    row, and the count agrees. The capabilities name the field.
