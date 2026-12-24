@@ -8,7 +8,9 @@ of the feed data.
 
 - Operator choices, 2026-12-24: `explicit` gives the effective flag (§3).
   `cover_image_urls` leaves out the explicit releases (§3 item 4). The operator
-  can remove one track and keep its feed (§7).
+  can remove one track and keep its feed (§7). The publisher rows of the
+  artist list and the publisher of a playlist row also give the flag (§3
+  item 3).
 
 - Bar: crosses modules (the signed events, the API and the client apps) and
   difficult to change (each community node stores the new events).
@@ -138,6 +140,11 @@ The parser gives a track the flag of its feed only when the track has no
      with the same rule. An artist page shows its releases from these rows.
    - A search row has `explicit` in each response. It is null only when the
      record of the row is gone, as `title` is (ADR 0042).
+   - Each `publisher` row of `GET /v1/artist-names`. It gives the flag of its
+     feed. A `name` row gives null, because it names no feed.
+   - `confirmed_publisher` and `unconfirmed_publisher` of a playlist row
+     (ADR 0102 §5 and §5a). They give the flag of the publisher feed, or null
+     when the node does not hold it.
 4. `cover_image_urls` does not use the image of an explicit release.
 5. A new mark and a removed mark build the lists in memory again (ADR 0119).
 6. The quality score continues to use the value of the feed file.

@@ -189,6 +189,7 @@ async fn publisher_playlist_count_and_curator_fields_follow_adr_0102() {
     let playlist = find(&recent_playlist, PLAYLIST);
     assert_eq!(playlist["confirmed_publisher"]["feed_guid"], PUBLISHER);
     assert_eq!(playlist["confirmed_publisher"]["title"], "Feed pub-list");
+    assert_eq!(playlist["confirmed_publisher"]["explicit"], false);
     assert_eq!(playlist["confirmed_publisher"]["role"], "curator");
     assert_eq!(
         playlist["confirmed_publisher"]["role_agreement"],

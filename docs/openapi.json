@@ -356,6 +356,7 @@
                 "example": {
                   "data": [
                     {
+                      "explicit": null,
                       "feed_guid": null,
                       "image_url": null,
                       "key": "a sorted artist",
@@ -4971,6 +4972,7 @@
                 "example": {
                   "data": [
                     {
+                      "explicit": null,
                       "feed_guid": null,
                       "image_url": null,
                       "key": "a sorted artist",
@@ -9510,6 +9512,7 @@
                 "example": {
                   "data": [
                     {
+                      "explicit": null,
                       "feed_guid": null,
                       "image_url": null,
                       "key": "a sorted artist",
@@ -13783,6 +13786,7 @@
         "type": "object",
         "description": "One row of `GET /v1/artist-names` (ADR 0070 §3).",
         "required": [
+          "explicit",
           "kind",
           "name",
           "sort_name",
@@ -13818,6 +13822,13 @@
               "type": "string"
             },
             "description": "The image URLs of at most 4 releases. On a `publisher` row with\n`include=link_facts`: the linked releases, confirmed albums first,\nthen confirmed playlists, then one-way albums (ADR 0126 item 14). On\na `name` row, with no include: the releases of `release_count`, newest\nfirst (ADR 0126 item 30)."
+          },
+          "explicit": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The effective flag of a `publisher` row (ADR 0135 §3). Null for a\n`name` row, which names no feed."
           },
           "feed_guid": {
             "type": [
@@ -14192,9 +14203,17 @@
       "ConfirmedPublisher": {
         "type": "object",
         "required": [
+          "explicit",
           "feed_guid"
         ],
         "properties": {
+          "explicit": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The effective flag of the publisher feed, or null if unavailable."
+          },
           "feed_guid": {
             "type": "string"
           },
@@ -18174,9 +18193,17 @@
       "UnconfirmedPublisher": {
         "type": "object",
         "required": [
+          "explicit",
           "feed_guid"
         ],
         "properties": {
+          "explicit": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The effective flag of the publisher feed, or null if unavailable."
+          },
           "feed_guid": {
             "type": "string"
           },

@@ -417,6 +417,7 @@ fn spec_value(mode: DocMode) -> Value {
                         query_envelope_example(json!([
                             {
                                 "kind": "name",
+                                "explicit": null,
                                 "name": "A Sorted Artist",
                                 "sort_name": "a sorted artist",
                                 "key": "a sorted artist",

@@ -275,6 +275,9 @@ fn each_example_is_unchanged() {
                         example["data"][0]["explicit"] = json!(false);
                         example["data"][0]["declared_explicit"] = json!(false);
                     }
+                    ("get /v1/artist-names", "200") => {
+                        example["data"][0]["explicit"] = Value::Null;
+                    }
                     ("get /v1/search", "200") => {
                         example["data"][0]["explicit"] = json!(false);
                         example["data"][1]["explicit"] = json!(true);

@@ -962,6 +962,10 @@ Feed remote-item rows give `remote_explicit` for the named track.
 If the entry has no item GUID, the field gives the flag of the named feed.
 Publisher link rows give `remote_explicit` for the named feed.
 These remote flags are null when the named record is unavailable in the path group.
+`confirmed_publisher` and `unconfirmed_publisher` of a playlist row give
+`explicit` for the publisher feed, with the same null rule.
+A `publisher` row of `GET /v1/artist-names` gives `explicit` for its feed.
+A `name` row gives null, because it names no feed.
 
 `not_explicit=true` removes explicit rows before pagination and counts.
 The node applies the filter when you include it in the query.
@@ -2025,6 +2029,7 @@ Each row gives:
 |-------|---------------------|---------------|
 | `name` | The feed title | The raw `release_artist` text that the most releases of the row state. A tie keeps the first text in code point order |
 | `sort_name` | The order key of `name` (ADR 0090) | The order key of `key` (ADR 0090) |
+| `explicit` | The effective flag of the feed (ADR 0135 §3) | `null` |
 | `key` | The feed GUID | The sort key of the group: lowercase, with the accents kept. `artist_key` reads it |
 | `feed_guid` | The feed GUID | `null` |
 | `image_url` | The feed image, as a web URL | `null` |
@@ -2043,6 +2048,7 @@ same text. The two rows can show together, each with its own `kind`.
   "data": [
     {
       "kind": "name",
+      "explicit": null,
       "name": "A Sorted Artist",
       "sort_name": "a sorted artist",
       "key": "a sorted artist",
@@ -2055,6 +2061,7 @@ same text. The two rows can show together, each with its own `kind`.
     },
     {
       "kind": "publisher",
+      "explicit": false,
       "feed_guid": "publisher-guid",
       "name": "A Sorted Publisher",
       "sort_name": "a sorted publisher",

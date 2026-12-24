@@ -591,3 +591,65 @@ async fn filter_validation_and_capabilities_agree() {
     }
     assert_eq!(lists["tracks"], json!({"track": ["not_explicit"]}));
 }
+
+#[tokio::test]
+async fn publisher_rows_of_lists_give_the_flag_of_the_publisher_feed() {
+    let fixture = Fixture::new();
+    for (publisher, explicit) in [("pub-clean", false), ("pub-explicit", true)] {
+        let confirmed = format!("confirmed-{publisher}");
+        let unconfirmed = format!("unconfirmed-{publisher}");
+        for playlist in [&confirmed, &unconfirmed] {
+            fixture
+                .ingest(
+                    playlist,
+                    "musicL",
+                    json!({"remote_items": [remote(0, publisher, "publisher", None)]}),
+                )
+                .await;
+        }
+        fixture
+            .ingest(
+                publisher,
+                "publisher",
+                json!({
+                    "explicit": explicit,
+                    "remote_items": [remote(0, &confirmed, "musicL", None)],
+                }),
+            )
+            .await;
+    }
+    fixture
+        .ingest(
+            "no-publisher-feed",
+            "musicL",
+            json!({"remote_items": [remote(0, "missing", "publisher", None)]}),
+        )
+        .await;
+    fixture.ingest("release", "music", json!({})).await;
+    fixture.rebuild();
+
+    for route in ["feeds/recent", "feeds/by-name"] {
+        let playlists = fixture.get(&format!("/v1/{route}?medium=musicL")).await;
+        for (publisher, explicit) in [("pub-clean", false), ("pub-explicit", true)] {
+            for state in ["confirmed", "unconfirmed"] {
+                let playlist = row(&playlists, "feed_guid", &format!("{state}-{publisher}"));
+                let named = &playlist[format!("{state}_publisher")];
+                assert_eq!(named["feed_guid"], publisher, "{playlist}");
+                assert_eq!(named["explicit"], explicit, "{playlist}");
+            }
+        }
+        let playlist = row(&playlists, "feed_guid", "no-publisher-feed");
+        assert_eq!(
+            playlist["unconfirmed_publisher"].get("explicit"),
+            Some(&Value::Null)
+        );
+    }
+
+    for include in ["", "?include=link_facts"] {
+        let artists = fixture.get(&format!("/v1/artist-names{include}")).await;
+        assert_eq!(row(&artists, "key", "pub-clean")["explicit"], false);
+        assert_eq!(row(&artists, "key", "pub-explicit")["explicit"], true);
+        let name = row(&artists, "kind", "name");
+        assert_eq!(name.get("explicit"), Some(&Value::Null));
+    }
+}

@@ -915,6 +915,9 @@ struct FeedResponse {
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct ConfirmedPublisher {
+    /// The effective flag of the publisher feed, or null if unavailable.
+    #[schema(required = true)]
+    explicit: Option<bool>,
     feed_guid: String,
     title: Option<String>,
     role: Option<String>,
@@ -923,6 +926,9 @@ struct ConfirmedPublisher {
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct UnconfirmedPublisher {
+    /// The effective flag of the publisher feed, or null if unavailable.
+    #[schema(required = true)]
+    explicit: Option<bool>,
     feed_guid: String,
     title: Option<String>,
 }
@@ -952,6 +958,7 @@ fn playlist_publishers_for_feed(
     let (confirmed, unconfirmed) = match publisher_row {
         Some(row) if is_confirmed_link(&row) => (
             Some(Some(ConfirmedPublisher {
+                explicit: row.remote_explicit,
                 feed_guid: row.publisher_feed_guid,
                 title: row.remote_feed_title,
                 role: row.role,
@@ -962,6 +969,7 @@ fn playlist_publishers_for_feed(
         Some(row) => (
             Some(None),
             Some(Some(UnconfirmedPublisher {
+                explicit: row.remote_explicit,
                 feed_guid: row.publisher_feed_guid,
                 title: row.remote_feed_title,
             })),
@@ -7383,6 +7391,10 @@ async fn handle_get_feeds_by_name(
 /// One row of `GET /v1/artist-names` (ADR 0070 §3).
 #[derive(Debug, Clone, Serialize, ToSchema)]
 struct ArtistNameRow {
+    /// The effective flag of a `publisher` row (ADR 0135 §3). Null for a
+    /// `name` row, which names no feed.
+    #[schema(required = true)]
+    explicit: Option<bool>,
     /// `"publisher"` for a feed with the medium `publisher`. `"name"` for a
     /// group of release texts with no held artist link. ADR 0070 §3.
     kind: String,
@@ -7575,9 +7587,10 @@ fn publisher_feed_rows(
     group: MediumGroup,
 ) -> Result<Vec<PublisherFeedRow>, api::ApiError> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT feed_guid, title, image_url, release_artist, release_artist_source \
+        "SELECT feed_guid, title, image_url, release_artist, release_artist_source, {explicit} \
          FROM feeds WHERE lower(raw_medium) = 'publisher' AND {}",
-        db::feed_path_condition("feeds", 1)
+        db::feed_path_condition("feeds", 1),
+        explicit = db::feed_explicit_sql("feeds")
     ))?;
     let rows = stmt
         .query_map([group.name()], |row| {
@@ -7587,6 +7600,7 @@ fn publisher_feed_rows(
                 image_url: row.get(2)?,
                 release_artist: row.get(3)?,
                 release_artist_source: row.get(4)?,
+                explicit: row.get(5)?,
             })
         })?
         .collect::<Result<_, _>>()?;
@@ -7595,6 +7609,8 @@ fn publisher_feed_rows(
 
 /// One publisher feed, as [`publisher_feed_rows`] reads it.
 struct PublisherFeedRow {
+    /// ADR 0135 §2.
+    explicit: bool,
     feed_guid: String,
     title: String,
     image_url: Option<String>,
@@ -7743,6 +7759,7 @@ fn build_artist_name_list(
         image_url,
         release_artist,
         release_artist_source,
+        explicit,
     } in publisher_feed_rows(conn, group)?
     {
         let sort_name = order_key(&title);
@@ -7762,6 +7779,7 @@ fn build_artist_name_list(
         );
         rows.push(
             ArtistNameRow {
+                explicit: Some(explicit),
                 kind: "publisher".to_string(),
                 name: title,
                 sort_name,
@@ -7815,6 +7833,7 @@ fn build_artist_name_list(
     for (key, artist) in by_artist {
         let release_count = i64::try_from(artist.feed_guids.len()).unwrap_or(i64::MAX);
         rows.push(ArtistNameRow {
+            explicit: None,
             kind: "name".to_string(),
             name: artist.name(),
             // ADR 0090 §1 and §3: `key` stays the identity, and `sort_name`

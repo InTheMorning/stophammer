@@ -24,6 +24,7 @@
       "agreed_roles",
       "confirmed_release_artists",
       "cover_image_urls",
+      "explicit",
       "feed_guid",
       "first_named_count",
       "image_url",
