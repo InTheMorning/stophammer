@@ -352,3 +352,57 @@ async fn a_track_with_no_split_gives_an_empty_list_for_each_include() {
         "ADR 0073 §4: no split gives an empty list, got {data}"
     );
 }
+
+#[tokio::test]
+async fn the_two_lists_share_the_position_when_an_invalid_split_drops() {
+    let db = common::test_db_arc();
+    let st = state(Arc::clone(&db));
+    let remote = |item: &str| {
+        json!({
+            "form": "remote",
+            "start_time_secs": 60,
+            "duration_secs": 30,
+            "remote_feed_guid": "remote-feed",
+            "remote_item_guid": item
+        })
+    };
+    ingest(
+        &st,
+        "track-positions",
+        json!([
+            // The node drops this split, because it names no feed.
+            { "form": "remote", "start_time_secs": 60, "duration_secs": 30 },
+            remote("item-a"),
+            {
+                "form": "local",
+                "start_time_secs": 60,
+                "duration_secs": 30,
+                "recipients": [recipient("Alice", "02-alice", 100)]
+            },
+            remote("item-b"),
+        ]),
+        1,
+    )
+    .await;
+
+    let data = get_track(
+        &st,
+        "track-positions",
+        "value_time_splits,local_value_time_splits",
+    )
+    .await;
+    let positions = |key: &str| -> Vec<i64> {
+        data[key]
+            .as_array()
+            .expect("an array")
+            .iter()
+            .map(|row| row["position"].as_i64().expect("ADR 0073 §4: a position"))
+            .collect()
+    };
+    assert_eq!(
+        positions("value_time_splits"),
+        [1, 3],
+        "ADR 0073 §4: a remote row gives its number in the feed sequence"
+    );
+    assert_eq!(positions("local_value_time_splits"), [2]);
+}

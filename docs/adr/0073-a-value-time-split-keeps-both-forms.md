@@ -7,6 +7,9 @@ calls, and adds no rule. It supersedes the section
 "`podcast:valueTimeSplit` with `remotePercentage`" of ADR 0011. ADR 0077
 amends its "Consequences" section on 2026-10-22.
 
+- Revised: 2026-12-25. §4: each remote-form row gives its `position`, for the
+  orchestrator request of that date.
+
 ## Date
 2026-10-20
 
@@ -119,6 +122,11 @@ type:
 Each remote-form row adds `start_time`, `duration`, `remote_start_time` and
 `remote_percentage`, with the stated values of §2. A null value means that the
 source states none.
+
+Each remote-form row also gives `position`, the stored position of §2. The two
+forms share one sequence, so a client can put the rows of the two lists in the
+sequence of the feed. A split that the node drops can leave a gap in the
+numbers.
 
 A new include, `local_value_time_splits`, gives the local form. Each row gives
 `start_time`, `duration`, `position` and `recipients`. Each recipient has the

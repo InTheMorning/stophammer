@@ -2805,7 +2805,8 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
         "start_time": 0.0,
         "duration": 60.0,
         "remote_start_time": null,
-        "remote_percentage": 50.0
+        "remote_percentage": 50.0,
+        "position": 0
       }
     ],
     "local_value_time_splits": [
@@ -2813,7 +2814,7 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
         "block_index": 0,
         "value_type": "lightning",
         "value_method": "keysend",
-        "position": 0,
+        "position": 1,
         "start_time": 90.0,
         "duration": 30.0,
         "recipients": [
@@ -2961,6 +2962,10 @@ Notes:
 - The added fields `start_time`, `duration`, `remote_start_time` and
   `remote_percentage` give the stated values, with no default and no limit.
   A null value means the source gives none (ADR 0073 section 4).
+- `position` is the number of the split in the feed sequence of the track,
+  from 0. The rows of `value_time_splits` and of `local_value_time_splits`
+  share the sequence. A split that the node drops can leave a gap in the
+  numbers (ADR 0073 section 4).
 - Each `value_time_splits` row also gives the summary of the feed that it
   names: `remote_feed_title`, `remote_feed_image_url`,
   `remote_release_artist`, `remote_release_artist_source` and

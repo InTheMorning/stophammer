@@ -18280,7 +18280,8 @@
           "remote_feed_guid",
           "remote_item_guid",
           "split",
-          "start_time"
+          "start_time",
+          "position"
         ],
         "properties": {
           "block_index": {
@@ -18304,6 +18305,11 @@
               "null"
             ],
             "format": "int64"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the split in the feed sequence of the track, from 0. The\nremote splits and the local splits share the sequence (ADR 0073 §4)."
           },
           "remote_episode_count": {
             "type": [

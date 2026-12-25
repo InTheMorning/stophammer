@@ -875,6 +875,7 @@
       "block_index",
       "duration",
       "duration_secs",
+      "position",
       "remote_episode_count",
       "remote_feed_guid",
       "remote_feed_image_url",

@@ -1652,6 +1652,9 @@ struct VtsResponse {
     /// The stated `remotePercentage`. Null when the source states none
     /// (ADR 0073 §4).
     remote_percentage: Option<f64>,
+    /// The number of the split in the feed sequence of the track, from 0. The
+    /// remote splits and the local splits share the sequence (ADR 0073 §4).
+    position: i64,
 }
 
 /// Maps a stored split to the `v1` row (ADR 0073 §4). The row keeps its
@@ -1709,6 +1712,7 @@ fn vts_response_from_split(
         duration: split.duration_secs,
         remote_start_time: split.remote_start_time_secs,
         remote_percentage,
+        position: split.position,
     }))
 }
 

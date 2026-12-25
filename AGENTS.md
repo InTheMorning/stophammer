@@ -192,6 +192,9 @@ release, except the work in the next list.
   changes. Only the candidate `v0.26.0-rc.17` holds it. No candidate holds
   the flag on the `publisher` rows of `GET /v1/artist-names` and on
   `confirmed_publisher` and `unconfirmed_publisher`.
+- [ADR 0073](docs/adr/0073-a-value-time-split-keeps-both-forms.md) §4: each
+  row of `value_time_splits` gives its `position`, for the orchestrator
+  request of 2026-12-25. Only the node changes. No candidate holds it.
 
 ### Open Checks
 
