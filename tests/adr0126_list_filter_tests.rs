@@ -196,6 +196,41 @@ async fn host_filters_fill_two_pages_on_each_route() {
     }
 }
 
+// ADR 0126 item 53 and ADR 0100 item 19: one request gives the releases with
+// 0 tracks and with 2 or more tracks, and each page is full.
+#[tokio::test]
+async fn not_tracks_keeps_an_unknown_count_and_fills_each_page() {
+    let st = setup().await;
+    let track = |guid: &str| json!({"track_guid": guid, "title": "Song", "explicit": false});
+    ingest(&st, "zero", "music", json!({"tracks": []})).await;
+    ingest(
+        &st,
+        "two",
+        "music",
+        json!({"tracks": [track("a"), track("b")]}),
+    )
+    .await;
+    for route in ["feeds/recent", "feeds/by-name"] {
+        let uri = format!("/v1/{route}?kind=unknown,album,ep&not_tracks=1&limit=1");
+        let first = get(&st, &uri).await;
+        assert_eq!(rows(&first).len(), 1, "{route}: {first}");
+        let cursor = first["pagination"]["cursor"].as_str().expect("next page");
+        let next = get(&st, &format!("{uri}&cursor={cursor}")).await;
+        assert_eq!(next["pagination"]["has_more"], false, "{route}: {next}");
+        let mut guids: Vec<_> = rows(&first).iter().chain(rows(&next)).map(guid).collect();
+        guids.sort_unstable();
+        assert_eq!(guids, ["two", "zero"], "{route}");
+    }
+    let (status, body) = request(
+        &st,
+        &format!("/v1/feeds/recent?{}", ["not_tracks=1"; 11].join("&")),
+        None,
+    )
+    .await;
+    assert_eq!(status, 400, "{body}");
+    assert_eq!(body["code"], "invalid_filter");
+}
+
 #[tokio::test]
 async fn text_filters_preserve_name_sequence_and_cursor() {
     let st = setup().await;

@@ -28,6 +28,10 @@ Accepted
   (musicindex ADR 0021 R-ART-3 item 2, ADR 0040 R-ART-7 and ADR 0156 item
   21). Items 14 and 30 add `cover_image_urls`, so a client can show a mosaic
   for a row with no own image. It is a `v1` addition (ADR 0044 §4).
+- Revised: 2026-12-25, on the request of the orchestrator for the operator
+  (musicindex ADR 0169 R-SINGLES-4 item 3). Item 53 adds the exclusion
+  `not_tracks` of ADR 0100 item 19 for the row types `feed` and `track`. It is
+  a `v1` addition (ADR 0044 §4).
 - Restates: the change of [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md)
   §6 and §7 to ADR 0099, in item 6. ADR 0110 stays current and owns the
   rules of the groups.
@@ -498,7 +502,7 @@ Accepted
       `max_duration`, `host`, `role` and `agreed_role_other_than`
       (ADR 0133).
     - The exclusions `not_q`, `not_artist`, `not_title`, `not_release`,
-      `not_host` and `not_role`.
+      `not_tracks`, `not_host` and `not_role`.
 
     These routes take the filter, in each group path: `GET /v1/feeds/recent`,
     `GET /v1/feeds/by-name`, `GET /v1/feeds/playlist-publishers`,

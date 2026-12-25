@@ -558,6 +558,10 @@ pub const SEARCH_FILTERS: &[SearchFilterSpec] = &[
         types: &["feed", "track"],
     },
     SearchFilterSpec {
+        name: "not_tracks",
+        types: &["feed", "track"],
+    },
+    SearchFilterSpec {
         name: "after",
         types: &["feed", "track"],
     },
@@ -627,11 +631,12 @@ fn parse_filter_day(value: &str) -> Option<i64> {
 }
 
 /// The value filters of `GET /v1/search`. ADR 0080 §2.
-const SEARCH_VALUE_FILTERS: [&str; 10] = [
+const SEARCH_VALUE_FILTERS: [&str; 11] = [
     "kind",
     "tracks",
     "min_tracks",
     "max_tracks",
+    "not_tracks",
     "after",
     "before",
     "min_duration",
@@ -8616,6 +8621,7 @@ fn parse_filter_fields(
                     "tracks" => values.tracks = Some(n),
                     "min_tracks" => values.min_tracks = Some(n),
                     "max_tracks" => values.max_tracks = Some(n),
+                    "not_tracks" => values.not_tracks.push(n),
                     "min_duration" => values.min_duration = Some(n),
                     _ => values.max_duration = Some(n),
                 }),

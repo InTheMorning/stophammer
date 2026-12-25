@@ -245,6 +245,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -849,6 +858,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -1255,6 +1273,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -1623,6 +1650,15 @@
             "name": "max_tracks",
             "in": "query",
             "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2705,6 +2741,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -2975,6 +3020,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "host",
@@ -3023,6 +3069,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "host",
@@ -3056,6 +3103,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "host",
@@ -3076,6 +3124,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "min_duration",
@@ -3109,6 +3158,7 @@
                       "tracks",
                       "min_tracks",
                       "max_tracks",
+                      "not_tracks",
                       "after",
                       "before",
                       "host",
@@ -3145,6 +3195,7 @@
                       "tracks",
                       "min_tracks",
                       "max_tracks",
+                      "not_tracks",
                       "after",
                       "before",
                       "min_duration",
@@ -3595,6 +3646,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to track. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to track. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -3953,6 +4013,15 @@
             "name": "max_tracks",
             "in": "query",
             "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion.",
             "required": false,
             "schema": {
               "type": "string"
@@ -4861,6 +4930,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -5465,6 +5543,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -5871,6 +5958,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -6239,6 +6335,15 @@
             "name": "max_tracks",
             "in": "query",
             "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
             "required": false,
             "schema": {
               "type": "string"
@@ -7223,6 +7328,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -7493,6 +7607,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "host",
@@ -7541,6 +7656,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "host",
@@ -7574,6 +7690,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "host",
@@ -7594,6 +7711,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "min_duration",
@@ -7627,6 +7745,7 @@
                       "tracks",
                       "min_tracks",
                       "max_tracks",
+                      "not_tracks",
                       "after",
                       "before",
                       "host",
@@ -7663,6 +7782,7 @@
                       "tracks",
                       "min_tracks",
                       "max_tracks",
+                      "not_tracks",
                       "after",
                       "before",
                       "min_duration",
@@ -8113,6 +8233,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to track. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to track. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -8471,6 +8600,15 @@
             "name": "max_tracks",
             "in": "query",
             "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion.",
             "required": false,
             "schema": {
               "type": "string"
@@ -9401,6 +9539,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -10005,6 +10152,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -10411,6 +10567,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to no list row type. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -10779,6 +10944,15 @@
             "name": "max_tracks",
             "in": "query",
             "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
             "required": false,
             "schema": {
               "type": "string"
@@ -11861,6 +12035,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to feed. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -12131,6 +12314,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "host",
@@ -12179,6 +12363,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "host",
@@ -12212,6 +12397,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "host",
@@ -12232,6 +12418,7 @@
                         "tracks",
                         "min_tracks",
                         "max_tracks",
+                        "not_tracks",
                         "after",
                         "before",
                         "min_duration",
@@ -12265,6 +12452,7 @@
                       "tracks",
                       "min_tracks",
                       "max_tracks",
+                      "not_tracks",
                       "after",
                       "before",
                       "host",
@@ -12301,6 +12489,7 @@
                       "tracks",
                       "min_tracks",
                       "max_tracks",
+                      "not_tracks",
                       "after",
                       "before",
                       "min_duration",
@@ -12782,6 +12971,15 @@
             }
           },
           {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion. On this list, applies to track. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "after",
             "in": "query",
             "description": "Day in the form `YYYY-MM-DD`, in UTC. Compared with the newest item date of a feed, or the date of a track. `after` matches from 00:00:00 of the day. `before` matches to 23:59:59 of the day. A row with no date does not match. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat. On this list, applies to track. Unsupported fields give unsupported_filter. ADR 0126 items 54 and 55.",
@@ -13140,6 +13338,15 @@
             "name": "max_tracks",
             "in": "query",
             "description": "Integer from 0. Compared with the track count of the feed. Each limit is included. ADR 0080 section 2. Applies to the types `feed`, `track`. It cannot repeat.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "not_tracks",
+            "in": "query",
+            "description": "Integer from 0. Removes each row whose feed has this track count. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. ADR 0080 section 2. Applies to the types `feed`, `track`. It can repeat, and each value is one exclusion.",
             "required": false,
             "schema": {
               "type": "string"

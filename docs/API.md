@@ -1637,7 +1637,7 @@ With `medium=all`, `person`, or an unindexed medium, each other shared filter gi
 
 | Row type | Shared fields |
 |---|---|
-| `feed` | `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
+| `feed` | `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_tracks`, `not_host` |
 | `publisher` | `not_explicit`, `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
 
 Text reads the feed index row. Values read the feed row.
@@ -1751,7 +1751,7 @@ With `medium=all`, `person`, or an unindexed medium, each other shared filter gi
 
 | Row type | Shared fields |
 |---|---|
-| `feed` | `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
+| `feed` | `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_tracks`, `not_host` |
 | `publisher` | `not_explicit`, `artist`, `title`, `host`, `role`, `agreed_role_other_than`, `not_q`, `not_artist`, `not_title`, `not_host`, `not_role` |
 
 Text reads the feed index row. Values read the feed row.
@@ -2478,7 +2478,7 @@ A field can have multiple exclusions. Other unknown parameters keep the usual li
 
 The filter row type is `feed` in each `view` (ADR 0126 item 60).
 The shared fields are `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, and `host`.
-The exclusions are `not_q`, `not_artist`, `not_title`, `not_release`, and `not_host`.
+The exclusions are `not_q`, `not_artist`, `not_title`, `not_release`, `not_tracks`, and `not_host`.
 The fields read the feed of the live item.
 Thus `title` reads the feed title.
 The filters apply together with the existing live view and raw filters.
@@ -2625,7 +2625,7 @@ Keep the same parameters when you use a cursor.
 
 | Row type | Shared filter fields |
 |---|---|
-| `track` | `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `min_duration`, `max_duration`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_host` |
+| `track` | `not_explicit`, `artist`, `title`, `release`, `kind`, `tracks`, `min_tracks`, `max_tracks`, `after`, `before`, `min_duration`, `max_duration`, `host`, `not_q`, `not_artist`, `not_title`, `not_release`, `not_tracks`, `not_host` |
 
 Each field reads the same values as `GET /v1/search?type=track`.
 The date fields read `pub_date` of the track.
@@ -3123,6 +3123,7 @@ needs no call for each hit. ADR 0042 owns these fields.
 | `not_q` | text | none | Remove each row that has each word and phrase in `name`, `title` or `description` |
 | `kind` | list | none | Release kinds of the feed: `album`, `ep`, `single` and `unknown`, with commas. The kinds are an OR. Types `feed` and `track` |
 | `tracks`, `min_tracks`, `max_tracks` | integer | none | Track count of the feed, from 0. Each limit is included. Types `feed` and `track` |
+| `not_tracks` | integer | none | Remove each row whose feed has this track count, from 0. The node stores an unknown count as 0, so `not_tracks=1` keeps a feed with no known count. Types `feed` and `track` |
 | `after`, `before` | date | none | A day as `YYYY-MM-DD` in UTC. Types `feed` and `track` |
 | `min_duration`, `max_duration` | integer | none | Duration of a track in seconds, from 0. Each limit is included. Type `track` |
 | `host` | host | none | The host of the feed URL, or a subdomain of it. `wavlake.com` matches `feeds.wavlake.com` and not `notwavlake.com`. Types `feed`, `track` and `publisher` |
@@ -3385,8 +3386,8 @@ index (ADR 0071 section 5).
     "tracks": {"track": ["not_explicit"]}
   },
   "search_filters": {
-    "feed": ["not_explicit", "artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "host", "not_host"],
-    "track": ["not_explicit", "artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "after", "before", "min_duration", "max_duration", "host", "not_host"],
+    "feed": ["not_explicit", "artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "not_tracks", "after", "before", "host", "not_host"],
+    "track": ["not_explicit", "artist", "not_artist", "title", "not_title", "release", "not_release", "not_q", "kind", "tracks", "min_tracks", "max_tracks", "not_tracks", "after", "before", "min_duration", "max_duration", "host", "not_host"],
     "publisher": ["not_explicit", "artist", "not_artist", "title", "not_title", "not_q", "host", "not_host", "role", "not_role", "agreed_role_other_than"],
     "person": ["not_explicit", "npub", "website"]
   }

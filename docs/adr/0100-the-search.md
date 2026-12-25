@@ -36,6 +36,10 @@ Accepted
 - Revised: 2026-11-14, by the operator decision of that day (musicindex-research
   `reports/2026-11-14-adr-overuse-global-decision.md`). Item 9: `medium` is not
   a positive term, and a repeated `medium` gives `invalid_filter`.
+- Revised: 2026-12-25, on the request of the orchestrator for the operator
+  (musicindex ADR 0169 R-SINGLES-4 item 3). Item 19 adds the exclusion
+  `not_tracks`, so one request can give the releases with 0 tracks and with 2
+  or more. It is a `v1` addition (ADR 0044 §4).
 - Uses: [ADR 0022](0022-fts5-search-architecture.md) for `search_entities`, the
   rowid, the quality weight and the cursor.
   [ADR 0126](0126-the-lists-and-their-rows.md) for `sort`, `reverse`, the order
@@ -279,11 +283,14 @@ Accepted
     the rule of `medium`.
 18. The node reads each filter from the stored rows. A filter selects rows. It
     does not change the rank of a row.
-19. `not_q`, `not_artist`, `not_title`, `not_release` and `not_host` each remove
-    the rows that match their value. A `not_` parameter applies to the same
+19. `not_q`, `not_artist`, `not_title`, `not_release`, `not_tracks` and
+    `not_host` each remove the rows that match their value. A `not_` parameter applies to the same
     field as its positive parameter, so `not_title=love` removes a track "Love"
     and each track on an album "Love". `not_q` applies to `name`, `title` and
     `description`, as `q` does.
+    - `not_tracks` takes one count and applies to `type=feed` and `type=track`,
+      as `tracks` does. The node stores an unknown count as 0, so
+      `not_tracks=1` keeps a feed with no known count.
     - Each `not_` parameter can repeat. Each value is one exclusion.
     - A value with two words removes only a row that has the two words.
     - An exclusion matches whole words and takes no prefix.

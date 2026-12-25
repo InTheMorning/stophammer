@@ -320,6 +320,7 @@ async fn each_filter_field_selects_tracks() {
         ("tracks", "2"),
         ("min_tracks", "2"),
         ("max_tracks", "1"),
+        ("not_tracks", "1"),
         ("after", "2020-01-01"),
         ("before", "2020-01-01"),
         ("min_duration", "150"),

@@ -613,6 +613,8 @@ pub struct ValueFilters {
     pub tracks: Option<i64>,
     pub min_tracks: Option<i64>,
     pub max_tracks: Option<i64>,
+    /// `not_tracks`: each `episode_count` to remove (ADR 0100 item 19).
+    pub not_tracks: Vec<i64>,
     /// `after`: the first second that matches, as Unix seconds in UTC.
     pub after: Option<i64>,
     /// `before`: the first second after the last day that matches.
@@ -641,10 +643,14 @@ impl SearchFilters {
         !self.include.is_empty() || self.values.has_positive()
     }
 
-    /// The number of text, host and role exclusions. ADR 0080 §3 and ADR 0124 §3.
+    /// The number of text, track count, host and role exclusions. ADR 0100 item
+    /// 19 and ADR 0124 §3.
     #[must_use]
     pub fn exclusion_count(&self) -> usize {
-        self.exclude.len() + self.values.not_hosts.len() + self.values.not_roles.len()
+        self.exclude.len()
+            + self.values.not_tracks.len()
+            + self.values.not_hosts.len()
+            + self.values.not_roles.len()
     }
 }
 
@@ -713,6 +719,7 @@ impl ValueFilters {
             || self.min_tracks.is_some()
             || self.max_tracks.is_some()
             || self.host.is_some()
+            || !self.not_tracks.is_empty()
             || !self.not_hosts.is_empty()
     }
 
@@ -794,6 +801,9 @@ impl ValueFilters {
         push_limit("f.episode_count", "=", self.tracks);
         push_limit("f.episode_count", ">=", self.min_tracks);
         push_limit("f.episode_count", "<=", self.max_tracks);
+        for count in &self.not_tracks {
+            push_limit("f.episode_count", "<>", Some(*count));
+        }
         push_limit(date_column, ">=", self.after);
         push_limit(date_column, "<", self.before_end);
         push_limit("t.duration_secs", ">=", self.min_duration);

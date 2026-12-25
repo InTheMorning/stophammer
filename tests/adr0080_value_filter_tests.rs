@@ -150,6 +150,16 @@ async fn each_value_filter_matches_one_row_and_not_another() {
         ("type=track&min_tracks=5", vec!["t3"]),
         ("type=feed&max_tracks=0", vec!["f4"]),
         ("type=track&max_tracks=0", vec!["t4"]),
+        ("type=feed&not_tracks=1", vec!["f2", "f3", "f4", "f5"]),
+        ("type=track&not_tracks=1", vec!["t2", "t3", "t4", "t5"]),
+        (
+            "type=feed&not_tracks=1&not_tracks=0",
+            vec!["f2", "f3", "f5"],
+        ),
+        (
+            "type=feed&kind=unknown,album,ep&not_tracks=1",
+            vec!["f2", "f4", "f5"],
+        ),
         ("type=feed&after=2026-10-02", vec!["f5"]),
         ("type=track&after=2026-10-02", vec!["t5"]),
         ("type=feed&before=2026-09-30", vec!["f2"]),
@@ -258,6 +268,7 @@ async fn a_value_filter_of_the_wrong_type_gives_unsupported_filter() {
     for (uri, name) in [
         ("type=feed&min_duration=1", "min_duration"),
         ("type=publisher&kind=album", "kind"),
+        ("type=publisher&not_tracks=1", "not_tracks"),
         ("min_duration=1", "min_duration"),
         ("type=publisher&after=2026-10-01", "after"),
     ] {
@@ -286,6 +297,8 @@ async fn a_value_in_the_wrong_form_gives_invalid_filter() {
         ("kind=album,", "kind"),
         ("kind=", "kind"),
         ("tracks=1&tracks=2", "tracks"),
+        ("not_tracks=-1", "not_tracks"),
+        ("not_tracks=", "not_tracks"),
     ] {
         let (status, body) = get(&db, &format!("/v1/search?q=common&{uri}")).await;
         assert_eq!(status, 400, "ADR 0080 check 10: {uri}");

@@ -198,6 +198,11 @@ release, except the work in the next list.
   row of `value_time_splits` gives its `position`, for the orchestrator
   request of 2026-12-25. Only the node changes. Only the candidate
   `v0.26.0-rc.18` holds it.
+- [ADR 0100](docs/adr/0100-the-search.md) item 19 and
+  [ADR 0126](docs/adr/0126-the-lists-and-their-rows.md) item 53: the exclusion
+  `not_tracks` removes the rows of a feed with that track count, for the
+  orchestrator request of 2026-12-25 (musicindex ADR 0169 R-SINGLES-4). Only
+  the node changes. No candidate holds it.
 
 ### Open Checks
 
