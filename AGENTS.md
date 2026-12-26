@@ -249,6 +249,11 @@ Each line gives the owner, the condition and the next action.
   Accepted. No code exists for the operator mark (§1, §3 item 5, §5 and §6) or
   for the block of a track (§7). The next action is the task packets of these
   two parts.
+- [ADR 0136](docs/adr/0136-a-remote-split-gives-its-chapter-title.md) is
+  Accepted. No code exists for it. The next action is
+  `docs/tasks/adr-0136-task-001-node-keeps-the-chapter-title.md`, then
+  `docs/tasks/adr-0136-task-002-crawler-reads-the-chapters-file.md`. The
+  operator has not started the two tasks.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.

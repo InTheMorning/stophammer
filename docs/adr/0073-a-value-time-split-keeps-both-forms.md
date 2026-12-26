@@ -9,6 +9,8 @@ amends its "Consequences" section on 2026-10-22.
 
 - Revised: 2026-12-25. §4: each remote-form row gives its `position`, for the
   orchestrator request of that date.
+- Changed by: ADR 0136, on 2026-12-25: §2 and §4, a remote split keeps and
+  gives the title of its chapter as `chapter_title`.
 
 ## Date
 2026-10-20
