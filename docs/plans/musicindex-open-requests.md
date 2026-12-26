@@ -4,7 +4,7 @@
 
 Open - 2026-09-25. Updated on 2026-10-21: requests 1 to 15, 19 and 20 are
 closed. Updated on 2026-10-25: release 0.16.0 deployed requests 17 and 18 (ADR
-0059 §6 and §7). Updated on 2026-11-06: requests 21 and 22 are open. Updated on 2026-11-07: Stophammer answers request 21, release 0.19.0 gives it, and requests 23 to 25 are open. Requests 26 and 27 are open. Updated on 2026-11-08: Stophammer answers requests 27 to 30. On 2026-11-08 the live node gives request 30, and request 30 is closed. Stophammer answers request 22. Updated on 2026-11-10: Stophammer answers requests 23, 24 and 26, and request 24 is closed. Updated on 2026-11-11: release 0.19.0 gives requests 21, 22, 23 and 25 to 30. Updated on 2026-11-16: request 31 is open, and Stophammer answers it with ADR 0102. Updated on 2026-11-17: request 32 is open, and Stophammer answers it with ADR 0102 §5a. Release 0.21.0 of 2026-11-17 gives requests 31 and 32. Updated on 2026-11-26: request 33 is open. Updated on 2026-12-02: requests 34 and 35 are open. Stophammer accepts them with ADR 0119 on the same date. This document consolidates each open request from the
+0059 §6 and §7). Updated on 2026-11-06: requests 21 and 22 are open. Updated on 2026-11-07: Stophammer answers request 21, release 0.19.0 gives it, and requests 23 to 25 are open. Requests 26 and 27 are open. Updated on 2026-11-08: Stophammer answers requests 27 to 30. On 2026-11-08 the live node gives request 30, and request 30 is closed. Stophammer answers request 22. Updated on 2026-11-10: Stophammer answers requests 23, 24 and 26, and request 24 is closed. Updated on 2026-11-11: release 0.19.0 gives requests 21, 22, 23 and 25 to 30. Updated on 2026-11-16: request 31 is open, and Stophammer answers it with ADR 0102. Updated on 2026-11-17: request 32 is open, and Stophammer answers it with ADR 0102 §5a. Release 0.21.0 of 2026-11-17 gives requests 31 and 32. Updated on 2026-11-26: request 33 is open. Updated on 2026-12-02: requests 34 and 35 are open. Stophammer accepts them with ADR 0119 on the same date. Updated on 2026-12-25: request 37 is open, and Stophammer answers its part 3 with ADR 0136. This document consolidates each open request from the
 musicindex.org web client: the search site (`search.html`) and the API console
 (`api.html`).
 
@@ -67,6 +67,7 @@ names the requests that the two clients share.
 | 33 | The image of each feed in `co_credited_feeds` | API field addition | Open - 2026-11-26 |
 | 34 | A faster read of the playlist publishers | Performance | Accepted on 2026-12-02 (ADR 0119). No release holds it |
 | 35 | The artist name cache before the first read | Performance | Accepted on 2026-12-02 (ADR 0119). No release holds it |
+| 37 | The last known facts of a track that left the index | API field addition | Parts 1 and 2: open - 2026-12-25. Part 3: accepted on 2026-12-25 (ADR 0136). No release holds it |
 
 ### 1. Summary Fields On Each `remote_items` Entry
 
@@ -923,6 +924,24 @@ This document infers that the time increases with the number of candidate feeds.
 **Request.** Make the cache again in the background after the write that makes it not valid. Then no read of a client waits for the cache. The contract does not change.
 
 **Status.** Accepted - 2026-12-02. [ADR 0119](../adr/0119-a-list-in-memory-is-built-in-the-background.md): a task of the node reads the event log each second and builds a stale copy again, at most one time in 30 seconds. A read does not wait, except the first read after a start of the node. No release holds the change.
+
+### 37. The Last Known Facts Of A Track That Left The Index
+
+**What happens.** A remote value time split can name a track of a feed that the node retired. The node then gives only the two GUIDs, and each summary field is null. Example: `/podcast/v1/feeds/ac746d09-7c3b-5bcd-b28a-f12d6456ca8f/tracks/b9f7f045-8d74-40d9-9a01-6816fa78067c` ("Homegrown Hits - Episode 164"), the split at 3316.377 s. It names the feed `ece6541b-984d-5f8f-aa02-bb6d0bb1d0ca` and the item `548bd314-5e9a-4374-8eae-529ac5628064`. `/v1/feeds/{guid}` gives 404 for that feed. `/v1/feeds/{guid}/route-history` gives 200, with a route set of the feed and of the exact track (`seq` 5618 and 5622).
+
+**Evidence, from the source.** The signed event log keeps the `feed_upserted` and `track_upserted` events of a retired feed. They hold the title, the artist, the image and the feed URL. `retired_source_holds` keeps the last source URL and the reason (Stophammer ADR 0079 §1). No public read gives these values.
+
+**Count.** On 2026-12-25 the feed of Homegrown Hits named 1334 different tracks in its splits. The node answered 994 of the reads, and the rate limit refused the other 340. Of the 994, 190 tracks gave 404. The route history names at least 124 of the 190.
+
+**What it costs.** A person who sees the row cannot find the song or its artist. The search site shows "Track no longer indexed" with the GUIDs (musicindex ADR 0019 item 4), and can show no more.
+
+**Request.** The change only adds to `v1` and `/podcast/v1`:
+
+1. Give the last known facts of a retired feed and of its named track: the feed title, the release artist, the feed URL, the track title, the image, the time of the retire and its reason. Give them with a mark that the index does not hold the item now. Stophammer selects the form: more fields on each remote split and each `remote_items` entry, or one route for a feed GUID and an item GUID. The present summary fields stay null, because clients read them as "the index holds the item".
+2. Decide which reasons give no facts. This document recommends facts for `source_gone` and `source_not_a_feed`. It recommends none for `podcast_block` or for a feed with an operator block. In those cases the publisher or the operator asked for the removal.
+3. For a track that the node never held, no event gives a title. The `podcast:chapters` file of an episode can give one: for this example, the chapter at 3316.377 s has the title "My Man Hates Christmas". Decide if the node keeps the chapter title of an episode at the start time of each split. This part can wait.
+
+**Status.** Parts 1 and 2: open - 2026-12-25. Part 3: accepted - 2026-12-25. [ADR 0136](../adr/0136-a-remote-split-gives-its-chapter-title.md): the crawler reads the chapters file, and each row of `value_time_splits` gives the title as `chapter_title`. The code is in the commits `239c943` (`stophammer`) and `f00a546` (`stophammer-crawler`). No release holds the change.
 
 ## Stophammer Answers - 2026-09-25
 
