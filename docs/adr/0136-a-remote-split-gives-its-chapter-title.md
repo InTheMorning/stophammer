@@ -210,12 +210,13 @@ when it syncs from the start with an empty database.
   pass. The crawler holds the permit of the feed host during that time, so
   other feeds of that host wait.
 - **The refill pass (ADR 0077 §1).** A stored episode has no title. After the
-  deploy, the operator runs `stophammer-crawler --force refresh`. The pass
-  submits the kept body after a `304`, so it needs no `--no-revalidate`. It
-  reads the chapters files of about 1,162 episodes. The node signs a new event
-  for each episode that gets a title. `refresh` reads only the groups with open
-  admission. For a group with a list, the operator runs a forced `feed` pass
-  with the admitted URLs.
+  deploy, the operator runs `stophammer-crawler --force feed` with the URLs of
+  the feeds that have a remote split. On the backup of 2026-12-26, these are 40
+  of 10,487 feeds, with 1,162 episodes. The pass submits the kept body after a
+  `304`, so it needs no `--no-revalidate`. The node signs a new event for each
+  episode that gets a title. A forced `refresh` is not the refill pass: it reads
+  each feed of the groups with open admission, and it does not read the group
+  `podcast`, which has a list.
 - **The refill check (ADR 0077 §1).** On a backup after the pass, this query
   counts the splits with a song that the index does not hold. The second count
   is more than 80% of the first count, which was 1,415 on 2026-12-25.
