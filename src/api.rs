@@ -884,6 +884,7 @@ fn build_value_time_splits(
             remote_item_guid: v.remote_item_guid.clone(),
             remote_start_time_secs: v.remote_start_time_secs,
             remote_percentage: v.remote_percentage,
+            chapter_title: None,
             recipients,
             created_at: now,
             value_type: v.value_type.clone(),
@@ -892,6 +893,45 @@ fn build_value_time_splits(
         });
     }
     out
+}
+
+/// Sets the title of each remote split from the submission or the store (ADR 0136 §5).
+///
+/// Two stored splits can have the same start time and GUIDs. Each stored split
+/// gives its title to one split only, in source order.
+fn set_split_chapter_titles(
+    splits: &mut [model::ValueTimeSplit],
+    titles: Option<&[ingest::IngestChapterTitle]>,
+    stored_splits: &[model::ValueTimeSplit],
+) {
+    let mut unused: Vec<&model::ValueTimeSplit> = stored_splits
+        .iter()
+        .filter(|stored| stored.form == model::ValueTimeSplitForm::Remote)
+        .collect();
+    for split in splits
+        .iter_mut()
+        .filter(|split| split.form == model::ValueTimeSplitForm::Remote)
+    {
+        split.chapter_title = if let Some(titles) = titles {
+            titles
+                .iter()
+                .find(|entry| Some(entry.position) == usize::try_from(split.position).ok())
+                .map(|entry| entry.title.trim())
+                .filter(|title| !title.is_empty() && title.chars().take(501).count() <= 500)
+                .map(str::to_owned)
+        } else {
+            unused
+                .iter()
+                .position(|stored| {
+                    // SQLite stores negative zero as zero.
+                    (stored.start_time_secs + 0.0).to_bits()
+                        == (split.start_time_secs + 0.0).to_bits()
+                        && (&stored.remote_feed_guid, &stored.remote_item_guid)
+                            == (&split.remote_feed_guid, &split.remote_item_guid)
+                })
+                .and_then(|index| unused.remove(index).chapter_title.clone())
+        };
+    }
 }
 
 fn build_source_contributor_claims(
@@ -1857,6 +1897,7 @@ async fn handle_put_admission(
         parse_error: None,
         force_reingest: false,
         redirects: Vec::new(),
+        chapter_titles: Vec::new(),
     };
     if state.chain.authenticate(&auth_request).is_err() {
         return Err(ApiError {
@@ -4566,6 +4607,28 @@ async fn handle_ingest_feed(
                     "ADR 0053 section 4: track payment recipients changed"
                 );
             }
+        }
+
+        let chapter_titles: HashMap<_, _> = req
+            .chapter_titles
+            .iter()
+            .map(|episode| (episode.track_guid.as_str(), episode.titles.as_slice()))
+            .collect();
+        for index in db::last_track_indices(&track_tuples) {
+            let (track, _, splits, _) = &mut track_tuples[index];
+            if !splits
+                .iter()
+                .any(|split| split.form == model::ValueTimeSplitForm::Remote)
+            {
+                continue;
+            }
+            let titles = chapter_titles.get(track.track_guid.as_str()).copied();
+            let stored_splits = if titles.is_none() {
+                db::get_value_time_splits_for_feed_track(&conn, stored_guid, &track.track_guid)?
+            } else {
+                Vec::new()
+            };
+            set_split_chapter_titles(splits, titles, &stored_splits);
         }
 
         // 10. Build event rows — Issue-WRITE-AMP — 2026-03-14

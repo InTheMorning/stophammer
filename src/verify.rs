@@ -555,6 +555,7 @@ mod tests {
             content_hash: String::new(),
             force_reingest: false,
             redirects: vec![],
+            chapter_titles: Vec::new(),
             feed_data: None,
         };
         let ctx = IngestContext {
@@ -581,6 +582,7 @@ mod tests {
             content_hash: String::new(),
             force_reingest: false,
             redirects: vec![],
+            chapter_titles: Vec::new(),
             feed_data: None,
         };
         let ctx = IngestContext {
@@ -699,6 +701,7 @@ mod tests {
             content_hash: String::new(),
             force_reingest: false,
             redirects: vec![],
+            chapter_titles: Vec::new(),
             feed_data: None,
         };
         chain
@@ -714,6 +717,7 @@ mod tests {
             content_hash: String::new(),
             force_reingest: false,
             redirects: vec![],
+            chapter_titles: Vec::new(),
             feed_data: None,
         };
         let err = chain

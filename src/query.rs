@@ -1640,6 +1640,8 @@ struct VtsResponse {
     remote_track_guid: Option<String>,
     /// The stored `title` of that track, or null. ADR 0059 §7.
     remote_track_title: Option<String>,
+    /// The title from the episode chapters, or null (ADR 0136 §6).
+    chapter_title: Option<String>,
     /// The stored duration of that track in seconds, or null. ADR 0059 §7.
     remote_track_duration_secs: Option<i64>,
     /// The stored image of that track, through `web_url_or_none`, or null.
@@ -1710,6 +1712,7 @@ fn vts_response_from_split(
         remote_episode_count: feed.episode_count,
         remote_track_guid: track.guid,
         remote_track_title: track.title,
+        chapter_title: split.chapter_title,
         remote_track_duration_secs: track.duration_secs,
         remote_track_image_url: track.image_url,
         split: percentage.floor() as i64,

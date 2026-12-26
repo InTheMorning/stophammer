@@ -402,6 +402,9 @@ pub struct ValueTimeSplit {
     /// default and no limit (ADR 0073 §2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote_percentage: Option<f64>,
+    /// The title from the episode chapters (ADR 0136 §5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapter_title: Option<String>,
     /// The recipients of a local split, in source order (ADR 0073 §2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recipients: Vec<ValueTimeSplitRecipient>,

@@ -500,6 +500,7 @@ fn payment_route_sum_groups_routes_by_block_index() {
             content_hash: String::new(),
             force_reingest: false,
             redirects: vec![],
+            chapter_titles: Vec::new(),
             feed_data: Some(IngestFeedData {
                 feed_guid: FEED_GUID.into(),
                 title: "Feed".into(),

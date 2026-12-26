@@ -50,6 +50,7 @@ fn split(feed: &str, address: &str) -> ValueTimeSplit {
         remote_item_guid: None,
         remote_start_time_secs: None,
         remote_percentage: None,
+        chapter_title: None,
         recipients: vec![ValueTimeSplitRecipient {
             recipient_name: None,
             route_type: RouteType::Node,

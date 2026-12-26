@@ -18498,6 +18498,13 @@
             ],
             "format": "int64"
           },
+          "chapter_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title from the episode chapters, or null (ADR 0136 §6)."
+          },
           "duration": {
             "type": [
               "number",

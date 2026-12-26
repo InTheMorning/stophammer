@@ -314,6 +314,7 @@ fn dummy_ingest_request() -> stophammer::ingest::IngestFeedRequest {
         content_hash: "abc123".into(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: None,
     }
 }

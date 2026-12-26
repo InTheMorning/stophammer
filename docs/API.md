@@ -335,6 +335,18 @@ error when a `2xx` answer has a body that does not parse (ADR 0121 §1).
 The node handles gone reports and parse error reports before the verifier chain.
 Other submissions continue to the verifier chain.
 
+`chapter_titles` is optional in the body of `POST /ingest/feed` (ADR 0136 §§4–5).
+Each entry has a `track_guid` and a `titles` list. Each title has a
+`position` in the episode's `value_time_splits` list, from 0, and `title`
+text. If the feed repeats the track GUID, the entry applies to the last item.
+
+An empty `titles` list removes the stored titles for that episode. If the
+submission has no entry for an episode, the node compares its remote splits
+with the stored splits. The node keeps a title when the start time, remote
+feed GUID and remote item GUID agree. The node trims each title.
+It drops empty titles and titles longer than 500 characters.
+It also drops titles for local splits, unknown tracks and unknown positions.
+
 `redirects` lists each redirect hop the crawler followed, from `source_url`
 to `canonical_url`. Each hop has a `url` and an HTTP `status`. The list is
 empty when the crawler followed no redirect. An older crawler sends no
@@ -2799,6 +2811,7 @@ The `podcast_plays` include adds `podcast_play_count` and `podcast_count` to the
         "remote_episode_count": 10,
         "remote_track_guid": "uuid",
         "remote_track_title": "Track Title",
+        "chapter_title": "Episode Chapter Title",
         "remote_track_duration_secs": 245,
         "remote_track_image_url": null,
         "split": 50,
@@ -2966,6 +2979,10 @@ Notes:
   from 0. The rows of `value_time_splits` and of `local_value_time_splits`
   share the sequence. A split that the node drops can leave a gap in the
   numbers (ADR 0073 section 4).
+- Each `value_time_splits` row gives `chapter_title`, the title from the
+  episode chapters or null (ADR 0136 §6). A client that shows the title
+  identifies the episode chapters as the source. `remote_track_title`
+  comes from the indexed track.
 - Each `value_time_splits` row also gives the summary of the feed that it
   names: `remote_feed_title`, `remote_feed_image_url`,
   `remote_release_artist`, `remote_release_artist_source` and

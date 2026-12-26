@@ -130,6 +130,20 @@ crawler with an empty feed cache and `--force` in the mode `feed`, with the URL
 of the Homegrown Hits feed. It then does the read of ADR 0136 "Consequences"
 and records the size of the ingest request.
 
+### Result Of 2026-12-25
+
+The check used the real feed body and the 163 real chapters files from a local
+server. The build sandbox has a proxy at `localhost`, and the fetch target rule
+refuses that address. Thus the check did not test the fetch from the public
+host. The first forced pass after the deploy tests it.
+
+- The split at 3316.377 gives `chapter_title` "My Man Hates Christmas".
+- The node stored a title for 1,925 of 2,026 remote splits. One chapters file
+  was missing on the local server.
+- The ingest request had 1,475,129 bytes. The field `chapter_titles` had
+  approximately 100,000 of them.
+- The pass took 43 seconds.
+
 ## Acceptance Criteria
 
 Mechanical:

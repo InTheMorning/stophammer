@@ -27,6 +27,9 @@ pub struct IngestFeedRequest {
     pub http_status: u16,
     pub content_hash: String,
     pub feed_data: Option<IngestFeedData>,
+    /// The episodes whose chapter titles the crawler knows (ADR 0136 §4).
+    #[serde(default)]
+    pub chapter_titles: Vec<IngestEpisodeChapterTitles>,
     /// Parser error for a successful response whose body does not parse (ADR 0121 §1).
     #[serde(default)]
     pub parse_error: Option<String>,
@@ -39,6 +42,20 @@ pub struct IngestFeedRequest {
     /// older crawler send none.
     #[serde(default)]
     pub redirects: Vec<RedirectHop>,
+}
+
+/// The chapter titles for the last item with this track GUID (ADR 0136 §4)
+#[derive(Debug, Deserialize)]
+pub struct IngestEpisodeChapterTitles {
+    pub track_guid: String,
+    pub titles: Vec<IngestChapterTitle>,
+}
+
+/// The chapter title at one position in the episode split list
+#[derive(Debug, Deserialize)]
+pub struct IngestChapterTitle {
+    pub position: usize,
+    pub title: String,
 }
 
 impl IngestFeedRequest {

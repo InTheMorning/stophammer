@@ -332,6 +332,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0086_search_index_compatibility_fold.sql"),
     // Migration 87: the order key of the track artist name, and its index
     include_str!("../migrations/0087_track_artist_key.sql"),
+    include_str!("../migrations/0088_split_chapter_title.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -937,6 +938,9 @@ pub fn try_open_db(path: impl AsRef<std::path::Path>) -> Result<Connection, DbEr
     ensure_feed_host_schema(&conn)?;
     ensure_copy_item_facts_schema(&conn)?;
     ensure_value_time_split_forms_schema(&mut conn)?;
+    if !table_has_column(&conn, "value_time_splits", "chapter_title")? {
+        conn.execute_batch(include_str!("../migrations/0088_split_chapter_title.sql"))?;
+    }
     ensure_retired_source_holds_schema(&conn)?;
     ensure_retired_source_hold_release_schema(&conn)?;
     ensure_search_index_text_columns(&mut conn)?;
@@ -1724,7 +1728,7 @@ pub fn get_payment_routes_for_feed_track(
 /// [`value_time_split_from_row`] (ADR 0073 §2).
 const VALUE_TIME_SPLIT_COLUMNS: &str = "id, source_feed_guid, source_track_guid, position, form, \
      start_time_secs, duration_secs, remote_feed_guid, remote_item_guid, \
-     remote_start_time_secs, remote_percentage, created_at, value_type, value_method, block_index";
+     remote_start_time_secs, remote_percentage, created_at, value_type, value_method, block_index, chapter_title";
 
 /// The SQL that deletes the recipients of each split of one track (ADR 0073
 /// §2). `?1` is the feed GUID and `?2` is the track GUID. Run it before each
@@ -1759,6 +1763,7 @@ fn value_time_split_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ValueT
         value_type: row.get(12)?,
         value_method: row.get(13)?,
         block_index: row.get(14)?,
+        chapter_title: row.get(15)?,
     })
 }
 
@@ -1808,8 +1813,8 @@ fn insert_value_time_split(
     conn.execute(
         "INSERT INTO value_time_splits (source_feed_guid, source_track_guid, position, form, \
          start_time_secs, duration_secs, remote_feed_guid, remote_item_guid, \
-         remote_start_time_secs, remote_percentage, created_at, value_type, value_method, block_index) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+         remote_start_time_secs, remote_percentage, created_at, value_type, value_method, block_index, chapter_title) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
         params![
             source_feed_guid,
             source_track_guid,
@@ -1825,6 +1830,7 @@ fn insert_value_time_split(
             s.value_type,
             s.value_method,
             s.block_index,
+            s.chapter_title,
         ],
     )?;
     let split_id = conn.last_insert_rowid();
@@ -4235,6 +4241,7 @@ fn track_payment_fields_changed(
                 || a.remote_item_guid != b.remote_item_guid
                 || a.remote_start_time_secs != b.remote_start_time_secs
                 || a.remote_percentage != b.remote_percentage
+                || a.chapter_title != b.chapter_title
                 || a.value_type != b.value_type
                 || a.value_method != b.value_method
                 || a.block_index != b.block_index
@@ -4254,6 +4261,7 @@ fn track_remote_items_changed(existing: &[TrackRemoteItemRaw], new: &[TrackRemot
                 || a.medium != b.medium
                 || a.remote_feed_guid != b.remote_feed_guid
                 || a.remote_feed_url != b.remote_feed_url
+                || a.rel != b.rel
                 || a.source != b.source
         })
 }
@@ -4532,6 +4540,22 @@ fn source_platform_claims_changed(
 // ── build_diff_events ───────────────────────────────────────────────────────
 // Issue-WRITE-AMP — 2026-03-14
 
+/// Gives the index of the last bundle for each track, in input order (ADR 0136 §5).
+pub(crate) fn last_track_indices(tracks: &[TrackIngestBundle]) -> Vec<usize> {
+    let mut seen = std::collections::HashSet::with_capacity(tracks.len());
+    let mut indices: Vec<_> = tracks
+        .iter()
+        .enumerate()
+        .rev()
+        .filter_map(|(index, (track, _, _, _))| {
+            seen.insert((&track.feed_guid, &track.track_guid))
+                .then_some(index)
+        })
+        .collect();
+    indices.reverse();
+    indices
+}
+
 /// Queries existing DB state and builds event rows only for entities that
 /// actually changed compared to what is stored.
 ///
@@ -4740,7 +4764,8 @@ fn build_all_events(
         )?);
     }
 
-    for (track, routes, vts, track_remote_items) in tracks {
+    for index in last_track_indices(tracks) {
+        let (track, routes, vts, track_remote_items) = &tracks[index];
         event_rows.push(build_track_upserted_event(
             track, routes, vts, now, &warn_vec,
         )?);
@@ -4933,7 +4958,8 @@ fn build_changed_events(
         .map(|t| (t.track_guid.as_str(), t))
         .collect();
 
-    for (track, routes, vts, track_remote_items) in tracks {
+    for index in last_track_indices(tracks) {
+        let (track, routes, vts, track_remote_items) = &tracks[index];
         let existing_track = existing_map.get(track.track_guid.as_str());
         let is_new_or_changed = match existing_track {
             None => true,

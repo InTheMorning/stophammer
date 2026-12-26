@@ -397,6 +397,7 @@ fn content_hash_verifier_pass_new_hash() {
         content_hash: "newhash123".into(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: None,
     };
     let ctx = verifier_ctx(&req, &conn);
@@ -430,6 +431,7 @@ fn content_hash_verifier_fail_unchanged() {
         content_hash: "samehash".into(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: None,
     };
     let ctx = verifier_ctx(&req, &conn);
@@ -461,6 +463,7 @@ fn medium_music_verifier_pass() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-1".into(),
             title: "Test".into(),
@@ -508,6 +511,7 @@ fn medium_music_verifier_fail_podcast() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-2".into(),
             title: "Test".into(),
@@ -555,6 +559,7 @@ fn medium_music_verifier_fail_absent() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-3".into(),
             title: "Test".into(),
@@ -606,6 +611,7 @@ fn feed_guid_verifier_pass() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "917393e3-1b1e-5f2c-a927-9e29e2d26b32".into(),
             title: "Test".into(),
@@ -653,6 +659,7 @@ fn feed_guid_verifier_fail_bad_guid() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "c9c7bad3-4712-514e-9ebd-d1e208fa1b76".into(),
             title: "Test".into(),
@@ -700,6 +707,7 @@ fn feed_guid_verifier_fail_invalid_uuid() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "not-a-valid-uuid".into(),
             title: "Test".into(),
@@ -752,6 +760,7 @@ fn v4v_payment_verifier_pass() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-v4v".into(),
             title: "Test".into(),
@@ -811,6 +820,7 @@ fn v4v_payment_verifier_fail_no_routes() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-v4v-fail".into(),
             title: "Test".into(),
@@ -862,6 +872,7 @@ fn enclosure_type_verifier_pass_audio() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-enc".into(),
             title: "Test".into(),
@@ -932,6 +943,7 @@ fn enclosure_type_verifier_warn_video() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-enc-vid".into(),
             title: "Test".into(),
@@ -1007,6 +1019,7 @@ fn payment_route_sum_verifier_pass() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-prs".into(),
             title: "Test".into(),
@@ -1105,6 +1118,7 @@ fn payment_route_sum_verifier_fail_not_100() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-prs-fail".into(),
             title: "Test".into(),
@@ -1437,6 +1451,7 @@ fn medium_music_verifier_refuses_publisher_feed() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-pub".into(),
             title: "Test Publisher".into(),
@@ -1499,6 +1514,7 @@ fn medium_music_verifier_refuses_publisher_without_children() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-pub-empty".into(),
             title: "Empty Publisher".into(),
@@ -1567,6 +1583,7 @@ fn medium_music_verifier_accepts_musicl() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-musicl".into(),
             title: "Playlist Feed".into(),
@@ -1614,6 +1631,7 @@ fn v4v_payment_verifier_pass_musicl_no_routes() {
         content_hash: String::new(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(stophammer::ingest::IngestFeedData {
             feed_guid: "guid-musicl-v4v".into(),
             title: "Playlist Feed".into(),

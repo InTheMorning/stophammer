@@ -177,6 +177,7 @@ CREATE TABLE IF NOT EXISTS value_time_splits (
     value_type             TEXT,
     value_method           TEXT,
     block_index            INTEGER,
+    chapter_title          TEXT,
     CHECK(form = 'local' OR remote_feed_guid IS NOT NULL),
     FOREIGN KEY (source_feed_guid, source_track_guid) REFERENCES tracks(feed_guid, track_guid)
 ) STRICT;

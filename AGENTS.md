@@ -203,6 +203,13 @@ release, except the work in the next list.
   `not_tracks` removes the rows of a feed with that track count, for the
   orchestrator request of 2026-12-25 (musicindex ADR 0169 R-SINGLES-4). Only
   the node changes. No candidate holds it.
+- [ADR 0136](docs/adr/0136-a-remote-split-gives-its-chapter-title.md) gives
+  the title from the episode chapters as `chapter_title` on each remote split,
+  for part 3 of musicindex.org request 37. The node and the crawler change, and
+  they must ship in the same release, the node first (ADR 0136 §7). The records
+  are `docs/tasks/adr-0136-task-001-node-keeps-the-chapter-title.md` and
+  `docs/tasks/adr-0136-task-002-crawler-reads-the-chapters-file.md`. No
+  candidate holds it.
 
 ### Open Checks
 
@@ -249,11 +256,10 @@ Each line gives the owner, the condition and the next action.
   Accepted. No code exists for the operator mark (§1, §3 item 5, §5 and §6) or
   for the block of a track (§7). The next action is the task packets of these
   two parts.
-- [ADR 0136](docs/adr/0136-a-remote-split-gives-its-chapter-title.md) is
-  Accepted. No code exists for it. The next action is
-  `docs/tasks/adr-0136-task-001-node-keeps-the-chapter-title.md`, then
-  `docs/tasks/adr-0136-task-002-crawler-reads-the-chapters-file.md`. The
-  operator has not started the two tasks.
+- [ADR 0136](docs/adr/0136-a-remote-split-gives-its-chapter-title.md): no
+  candidate holds it. Each community node upgrades before the refill pass
+  (ADR 0136 §7). The refill pass and the refill check of its "Consequences"
+  are open from the deploy until the check passes (ADR 0077 §2).
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.

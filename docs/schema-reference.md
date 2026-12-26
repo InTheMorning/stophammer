@@ -176,10 +176,12 @@ Columns:
 - `value_type`
 - `value_method`
 - `block_index`
+- `chapter_title`
 
 Notes:
 - `form` is `remote` or `local`. A `remote` row must have a
   `remote_feed_guid` (ADR 0073 section 2, migration 0053).
+- `chapter_title` is the title from the episode chapters, or null (ADR 0136 §5).
 
 ### `value_time_split_recipients`
 This table stores recipient rows for local `podcast:valueTimeSplit` blocks.

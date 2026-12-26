@@ -175,6 +175,7 @@ fn content_hash_skip_returns_no_change_when_cached_hash_matches() {
         content_hash: hash.to_string(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: None,
     };
 
@@ -221,6 +222,7 @@ fn content_hash_passes_for_publisher_feed_when_cached_hash_matches() {
         content_hash: hash.to_string(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: Some(IngestFeedData {
             feed_guid: "publisher-feed-guid".to_string(),
             title: "Publisher Feed".to_string(),
@@ -301,6 +303,7 @@ fn content_hash_passes_when_hash_differs() {
         content_hash: "new-hash-value".to_string(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: None,
     };
 
@@ -335,6 +338,7 @@ fn content_hash_passes_on_first_crawl() {
         content_hash: "first-hash".to_string(),
         force_reingest: false,
         redirects: vec![],
+        chapter_titles: Vec::new(),
         feed_data: None,
     };
 

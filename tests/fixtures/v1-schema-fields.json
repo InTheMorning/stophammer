@@ -873,6 +873,7 @@
   "VtsResponse": {
     "properties": [
       "block_index",
+      "chapter_title",
       "duration",
       "duration_secs",
       "position",
