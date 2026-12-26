@@ -66,7 +66,8 @@ for that submission.
 
 The body is a JSON object with the list `chapters`. The crawler ignores an
 entry with no finite number in `startTime`, and an entry with no `title` text.
-A body that is not such an object is a failed read. The crawler does not
+A number in text form, such as `"35"`, is a number here. A body that is
+not such an object is a failed read. The crawler does not
 repair JSON.
 
 ### 2. A cache limits the reads

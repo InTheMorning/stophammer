@@ -79,8 +79,8 @@ is not sufficient.
 
 ## Tests
 
-1. Parse: a valid file, a trailing comma, an entry with no title, a text in
-   `startTime`, a title of only spaces, and a missing `toc`.
+1. Parse: a valid file, a trailing comma, an entry with no title, a number in
+   text form and a different text in `startTime`, a title of only spaces, and a missing `toc`.
 2. Select: an exact start, exactly 1 second, 1.01 seconds, two equal
    distances, a hidden chapter with a visible one, and only a hidden one.
 3. Plan: a URL with no row comes before an old row. A row of 23 hours and a

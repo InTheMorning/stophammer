@@ -260,7 +260,11 @@ Each line gives the owner, the condition and the next action.
   refill pass ran on the primary on 2026-12-26 for the 40 feeds with a remote
   split, and no feed failed. The read of its "Consequences" gives the title. On
   that date, one episode of each feed gave 504 titles for 639 splits. The query
-  of the refill check is open: run it on the first backup after the pass.
+  of the refill check is open: run it on the first backup after the pass. The
+  crawler also reads a start time in text form, for bitpunk.fm. No candidate
+  holds that change. After its deploy, run a forced `feed` pass with
+  `--no-revalidate` for `https://zine.bitpunk.fm/feeds/bitpunk-fm.xml`, because
+  a `304` keeps the earlier list.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.
