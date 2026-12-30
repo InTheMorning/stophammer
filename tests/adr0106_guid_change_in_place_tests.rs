@@ -1108,6 +1108,11 @@ fn feed_data_with_live_items(feed_guid: &str, items: &[(&str, &str)]) -> serde_j
 #[tokio::test]
 async fn a_guid_change_sends_live_frames_from_the_stored_live_items() {
     let b = Bench::new().await;
+    let _listener = b
+        .state
+        .sse_registry
+        .subscribe(G2)
+        .expect("subscribe should succeed");
     accept(
         b.app(),
         S,

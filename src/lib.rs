@@ -71,6 +71,7 @@ pub mod query;
 pub mod request_timing;
 pub mod search;
 pub mod signing;
+pub mod sse;
 pub mod sync;
 pub mod tls;
 pub mod verifiers;

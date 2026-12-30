@@ -210,6 +210,12 @@ release, except the work in the next list.
   are `docs/tasks/adr-0136-task-001-node-keeps-the-chapter-title.md` and
   `docs/tasks/adr-0136-task-002-crawler-reads-the-chapters-file.md`. Only the
   candidate `v0.26.0-rc.19` holds it.
+- The registry of the event stream (`src/sse.rs`) stores events only for a feed
+  with a listener, for the orchestrator request of 2026-12-30. In
+  `docker-compose.yml`, `primary`, `gossip` and `podping-listener` have a
+  memory limit.
+  The record is `docs/tasks/sse-registry-memory-task-001.md`. Only the node
+  changes. No candidate holds it.
 
 ### Open Checks
 
@@ -265,6 +271,11 @@ Each line gives the owner, the condition and the next action.
   holds that change. After its deploy, run a forced `feed` pass with
   `--no-revalidate` for `https://zine.bitpunk.fm/feeds/bitpunk-fm.xml`, because
   a `304` keeps the earlier list.
+- [SSE registry memory task 001](docs/tasks/sse-registry-memory-task-001.md):
+  after the deploy, compare the process memory of the primary before and after
+  a weekly `refresh`. If no large increase stays, lower the limit of
+  `primary` to `512m`. The writes of the `gossip` crawler to its feed cache are
+  open work in the same file.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.
@@ -448,6 +459,7 @@ owns naming, imports, error types and documentation. `[lints]` in
 | `request_timing`| Summary of the request times of each route pattern  |
 | `search`       | FTS5 full-text search                                |
 | `signing`      | Ed25519 node-identity key management                 |
+| `sse`          | Per-feed event channels and replay buffers (ADR 0037)|
 | `sync`         | Event-log pagination and push/pull protocol          |
 | `tls`          | ACME / Let's Encrypt automatic TLS                   |
 | `verify`       | Feed-ingest verification pipeline (`VerifierChain`)  |

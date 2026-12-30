@@ -84,6 +84,10 @@ async fn ingest_feed_publishes_to_sse() {
     // channel to check is known up front — no DB lookup needed.
     let feed_guid = "feed-sse-pub-001";
     let track_guid = "track-sse-pub-001";
+    let _listener = state
+        .sse_registry
+        .subscribe(feed_guid)
+        .expect("subscribe should succeed");
 
     let ingest_body = serde_json::json!({
         "canonical_url": "https://example.com/sse-test-feed.xml",
@@ -287,6 +291,10 @@ async fn live_item_transitions_publish_live_sse_frames() {
     let state = test_app_state_with_crawl_token(Arc::clone(&db), crawl_token);
     let app = stophammer::api::build_router(Arc::clone(&state));
     let feed_guid = "feed-live-transition-001";
+    let _listener = state
+        .sse_registry
+        .subscribe(feed_guid)
+        .expect("subscribe should succeed");
 
     let ingest = |content_hash: &str, live_item: serde_json::Value| {
         json_request(
@@ -417,6 +425,10 @@ async fn live_item_transitions_publish_live_sse_frames() {
 async fn last_event_id_seq_replay() {
     let registry = stophammer::api::SseRegistry::new();
 
+    let _listener = registry
+        .subscribe("feed-replay-seq")
+        .expect("subscribe should succeed");
+
     // Publish 5 events with increasing seq values.
     for i in 1..=5 {
         let frame = stophammer::api::SseFrame {
@@ -448,6 +460,9 @@ async fn last_event_id_seq_replay() {
 async fn last_event_id_zero_replays_all() {
     let registry = stophammer::api::SseRegistry::new();
 
+    let _listener = registry
+        .subscribe("feed-zero")
+        .expect("subscribe should succeed");
     for i in 1..=3 {
         let frame = stophammer::api::SseFrame {
             event_type: "feed_upserted".to_string(),

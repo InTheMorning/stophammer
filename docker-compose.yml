@@ -51,6 +51,10 @@ services:
       context: .
       target: stophammer-indexer
     restart: unless-stopped
+    # The limits contain a service that grows. They count the file cache too.
+    # memswap_limit is memory and swap together (docs/operations.md, Memory limits).
+    mem_limit: 768m
+    memswap_limit: 896m
     env_file:
       - ./packaging/env/primary.compose.env
     volumes:
@@ -107,6 +111,10 @@ services:
     # pinned by digest. A changed tag cannot reach a host.
     image: ${STOPHAMMER_PODPING_IMAGE:-ghcr.io/inthemorning/podping-gossipwatcher:sha-c7fc83e@sha256:1226a6b77447d02aaaf4168e56a45939fa869319f70f41ee79749ee55ee6e992}
     restart: unless-stopped
+    # The listener has its own watchdog, which reads this limit. A lower limit
+    # makes the watchdog restart the process sooner.
+    mem_limit: 384m
+    memswap_limit: 384m
     env_file:
       - ./packaging/env/podping-listener.compose.env
     volumes:
@@ -177,6 +185,8 @@ services:
         if [ "$${GOSSIP_QUIET:-0}" = "1" ]; then set -- "$$@" --quiet; fi;
         exec "$@"
     restart: unless-stopped
+    mem_limit: 384m
+    memswap_limit: 384m
     env_file:
       - ./packaging/env/crawler-gossip.compose.env
     volumes:

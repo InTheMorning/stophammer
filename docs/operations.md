@@ -335,6 +335,27 @@ write only to `/data` and to a `/tmp` tmpfs. The two init services keep only
 `docker compose run --user root` of `primary` must add the same three
 capabilities with `--cap-add` to write in `/data`.
 
+**Memory limits.** `primary`, `gossip` and `podping-listener` have `mem_limit`
+and `memswap_limit` in `docker-compose.yml`. `memswap_limit` is the total of
+memory and swap. The limits count the file cache of the container too. A
+service that comes to its limit goes through these steps:
+
+1. The kernel removes file cache, and the service becomes slower.
+2. The service uses swap, if `memswap_limit` is more than `mem_limit`.
+3. The kernel stops the process, and `restart: unless-stopped` starts it again.
+
+SQLite keeps each complete transaction of a stopped process and removes an
+incomplete one. The podping listener reads its limit and restarts itself
+before the kernel stops it. A changed limit makes a new container, so the
+service restarts one time.
+
+This command gives the process memory (`anon`) and the file cache (`file`) of
+the primary in bytes. Only an increase of `anon` that stays can show a leak:
+
+```bash
+docker compose exec primary grep -E '^(anon|file) ' /sys/fs/cgroup/memory.stat
+```
+
 The listener keeps `ARCHIVE_RETENTION_DAYS` of podpings in `archive.db`, 30 by
 default. After an outage, the `gossip` crawler replays the archive from its
 cursor. If the cursor is older than the oldest podping that is left, the

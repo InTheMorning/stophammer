@@ -41,24 +41,7 @@ use crate::{
     db, db_pool, event, ingest, live, medium, model, node_mediums, query, signing, sync, verify,
 };
 
-// ── FG-02 SSE artist follow — 2026-03-13 ─────────────────────────────────
-// ADR 0034 §11: the registry keys each channel by feed GUID, not by artist.
-
-/// Broadcast channel capacity per feed channel.
-const SSE_CHANNEL_CAPACITY: usize = 256;
-
-/// Maximum number of recent events kept per feed for Last-Event-ID replay.
-const SSE_RING_BUFFER_SIZE: usize = 100;
-
-/// Maximum number of unique feed entries in the SSE registry.
-/// Prevents unbounded memory growth from attackers creating channels for
-/// fabricated feed GUIDs. 10,000 is generous for any legitimate deployment.
-const MAX_SSE_REGISTRY_FEEDS: usize = 10_000;
-
-/// Maximum number of concurrent SSE connections across the server.
-/// Each SSE connection holds a long-lived tokio task polling at 100ms intervals.
-/// Without a cap, an attacker can exhaust server resources with persistent connections.
-const MAX_SSE_CONNECTIONS: usize = 1_000;
+pub use crate::sse::{SseFrame, SseRegistry};
 
 /// CORS preflight cache duration in seconds (1 hour).
 ///
@@ -71,21 +54,6 @@ const CORS_MAX_AGE_SECS: u64 = 3600;
 /// default ingest timeout, so operators can correlate crawler-side
 /// `ingest_error` logs with slow handler completions.
 const INGEST_SLOW_WARNING_SECS: u64 = 10;
-
-/// A single SSE frame delivered to subscribers following a feed (ADR 0034
-/// §11).
-#[derive(Clone, Debug, Serialize)]
-pub struct SseFrame {
-    /// Event type, e.g. `"track_upserted"`, `"feed_upserted"`.
-    pub event_type: String,
-    /// The subject entity GUID (`track_guid`, `feed_guid`, etc.).
-    pub subject_guid: String,
-    /// Full event payload as JSON.
-    pub payload: serde_json::Value,
-    /// Monotonically increasing sequence number (primary key in `events` table).
-    /// Used as the SSE `id:` field for unambiguous `Last-Event-ID` replay.
-    pub seq: i64,
-}
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 pub struct AmbiguousTrackGuidCandidate {
@@ -212,183 +180,6 @@ enum ReadPhaseOutcome {
     Rejected(String),
     /// A refusal that can count for retirement after the reader is released.
     CountedRefusal(IngestBlockingOutput),
-}
-
-/// Registry managing per-feed broadcast channels and ring buffers for SSE.
-///
-/// ADR 0034 §11: the registry keys each channel by feed GUID, not by artist.
-// CRIT-03 Debug — 2026-03-13
-pub struct SseRegistry {
-    /// `feed_guid` -> broadcast sender for that feed's events.
-    senders: std::sync::RwLock<HashMap<String, tokio::sync::broadcast::Sender<SseFrame>>>,
-    /// `feed_guid` -> ring buffer of recent events for `Last-Event-ID` replay.
-    ring_buffers: std::sync::RwLock<HashMap<String, std::collections::VecDeque<SseFrame>>>,
-    /// Current number of active SSE connections (for connection cap enforcement).
-    active_connections: std::sync::atomic::AtomicUsize,
-}
-
-impl std::fmt::Debug for SseRegistry {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SseRegistry")
-            .field("feed_count", &self.feed_count())
-            .field(
-                "active_connections",
-                &self
-                    .active_connections
-                    .load(std::sync::atomic::Ordering::Relaxed),
-            )
-            .finish_non_exhaustive()
-    }
-}
-
-impl SseRegistry {
-    /// Creates a new empty registry.
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            senders: std::sync::RwLock::new(HashMap::new()),
-            ring_buffers: std::sync::RwLock::new(HashMap::new()),
-            active_connections: std::sync::atomic::AtomicUsize::new(0),
-        }
-    }
-
-    /// Returns the current number of active SSE connections.
-    #[must_use]
-    pub fn active_connections(&self) -> usize {
-        self.active_connections
-            .load(std::sync::atomic::Ordering::Relaxed)
-    }
-
-    /// Attempts to acquire an SSE connection slot. Returns `true` if the
-    /// connection is allowed, `false` if the maximum has been reached.
-    // Issue #23 atomic TOCTOU fix — 2026-03-13
-    pub fn try_acquire_connection(&self) -> bool {
-        self.active_connections
-            .fetch_update(
-                std::sync::atomic::Ordering::AcqRel,
-                std::sync::atomic::Ordering::Acquire,
-                |current| (current < MAX_SSE_CONNECTIONS).then(|| current + 1),
-            )
-            .is_ok()
-    }
-
-    /// Releases an SSE connection slot when a client disconnects.
-    pub fn release_connection(&self) {
-        self.active_connections
-            .fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
-    }
-
-    /// Returns the number of unique feed entries in the registry.
-    #[must_use]
-    pub fn feed_count(&self) -> usize {
-        self.senders.read().map_or(0, |g| g.len())
-    }
-
-    /// Returns a broadcast receiver for the given feed. Creates the channel
-    /// lazily if it does not yet exist. Returns `None` if the registry is full
-    /// and the feed is not already tracked.
-    pub fn subscribe(&self, feed_guid: &str) -> Option<tokio::sync::broadcast::Receiver<SseFrame>> {
-        // Try read-lock first (fast path for existing channels).
-        {
-            if let Ok(guard) = self.senders.read()
-                && let Some(tx) = guard.get(feed_guid)
-            {
-                return Some(tx.subscribe());
-            }
-        }
-        // Slow path: create channel under write lock.
-        let mut guard = self
-            .senders
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // Check if another thread created it while we waited for the write lock.
-        if let Some(tx) = guard.get(feed_guid) {
-            return Some(tx.subscribe());
-        }
-        // Enforce registry size limit before creating a new entry.
-        if guard.len() >= MAX_SSE_REGISTRY_FEEDS {
-            return None;
-        }
-        let (tx, _) = tokio::sync::broadcast::channel(SSE_CHANNEL_CAPACITY);
-        let rx = tx.subscribe();
-        guard.insert(feed_guid.to_string(), tx);
-        Some(rx)
-    }
-
-    /// Publishes a frame to the broadcast channel for `feed_guid` and appends
-    /// it to the ring buffer.
-    pub fn publish(&self, feed_guid: &str, frame: SseFrame) {
-        // Try read-lock first (fast path for existing channels).
-        let sent = {
-            if let Ok(guard) = self.senders.read()
-                && let Some(tx) = guard.get(feed_guid)
-            {
-                let _ = tx.send(frame.clone());
-                true
-            } else {
-                false
-            }
-        };
-
-        // Slow path: create channel if it did not exist and send.
-        // Publish always creates channels (these are real events from ingest),
-        // but is also bounded by MAX_SSE_REGISTRY_FEEDS.
-        if !sent {
-            let mut guard = self
-                .senders
-                .write()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(tx) = guard.get(feed_guid) {
-                let _ = tx.send(frame.clone());
-            } else if guard.len() < MAX_SSE_REGISTRY_FEEDS {
-                let (tx, _) = tokio::sync::broadcast::channel(SSE_CHANNEL_CAPACITY);
-                let _ = tx.send(frame.clone());
-                guard.insert(feed_guid.to_string(), tx);
-            } else {
-                tracing::warn!(
-                    feed_guid,
-                    "SSE registry full ({MAX_SSE_REGISTRY_FEEDS} feeds); dropping event"
-                );
-                return;
-            }
-        }
-
-        // Append to ring buffer.
-        let mut rb_guard = self
-            .ring_buffers
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // Also enforce the same limit on ring buffers.
-        if !rb_guard.contains_key(feed_guid) && rb_guard.len() >= MAX_SSE_REGISTRY_FEEDS {
-            return;
-        }
-        let buf = rb_guard
-            .entry(feed_guid.to_string())
-            .or_insert_with(|| std::collections::VecDeque::with_capacity(SSE_RING_BUFFER_SIZE));
-        if buf.len() >= SSE_RING_BUFFER_SIZE {
-            buf.pop_front();
-        }
-        buf.push_back(frame);
-    }
-
-    /// Returns cloned recent events for replay (bounded by `SSE_RING_BUFFER_SIZE`).
-    #[must_use]
-    pub fn recent_events(&self, feed_guid: &str) -> Vec<SseFrame> {
-        let guard = self
-            .ring_buffers
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        guard
-            .get(feed_guid)
-            .map(|buf| buf.iter().cloned().collect())
-            .unwrap_or_default()
-    }
-}
-
-impl Default for SseRegistry {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 // ── Issue-SSE-PUBLISH helpers — 2026-03-14 ────────────────────────────────
@@ -546,7 +337,8 @@ pub fn publish_sse_frames(registry: &SseRegistry, frames: &[(String, SseFrame)])
 ///
 /// For each event, resolves the feed GUID that names its channel (ADR 0034
 /// §11) and publishes an `SseFrame` there. An event that names no feed GUID
-/// is not published. Errors are logged but never propagated — SSE is
+/// is not published, and an event for a feed with no listener makes no frame.
+/// Errors are logged but never propagated — SSE is
 /// best-effort and must not fail the mutation.
 // Issue-SSE-PUBLISH — 2026-03-14
 pub fn publish_events_to_sse(registry: &SseRegistry, events: &[event::Event]) {
@@ -554,6 +346,9 @@ pub fn publish_events_to_sse(registry: &SseRegistry, events: &[event::Event]) {
         let Some(feed_guid) = feed_guid_for_event(ev) else {
             continue;
         };
+        if !registry.is_tracked(&feed_guid) {
+            continue;
+        }
         let frame = SseFrame {
             event_type: serde_json::to_string(&ev.event_type)
                 .unwrap_or_default()
