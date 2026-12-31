@@ -52,6 +52,9 @@ COPY --from=builder /build/target/release/gen_openapi /usr/local/bin/gen_openapi
 
 USER stophammer
 
+# mimalloc returns free memory immediately. Without this value, a write load used
+# about 50 MiB more memory (docs/reviews/index-request-measurements.md).
+ENV MIMALLOC_PURGE_DELAY=0
 ENV DB_PATH=/data/stophammer.db
 ENV KEY_PATH=/data/signing.key
 ENV BIND=0.0.0.0:8008

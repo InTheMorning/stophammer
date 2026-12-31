@@ -215,7 +215,12 @@ release, except the work in the next list.
   `docker-compose.yml`, `primary`, `gossip` and `podping-listener` have a
   memory limit.
   The record is `docs/tasks/sse-registry-memory-task-001.md`. Only the node
-  changes. No candidate holds it.
+  changes. Only the candidate `v0.26.0-rc.20` holds it.
+- SQLite keeps no memory count and uses the mimalloc allocator, so parallel
+  reads do not wait for one lock, for the orchestrator request of 2026-12-31.
+  The image sets `MIMALLOC_PURGE_DELAY=0`. The record is
+  `docs/tasks/sqlite-memory-locks-task-001.md`. Only the node changes. No
+  candidate holds it.
 
 ### Open Checks
 
@@ -267,8 +272,8 @@ Each line gives the owner, the condition and the next action.
   split, and no feed failed. The read of its "Consequences" gives the title. On
   that date, one episode of each feed gave 504 titles for 639 splits. The query
   of the refill check is open: run it on the first backup after the pass. The
-  crawler also reads a start time in text form, for bitpunk.fm. No candidate
-  holds that change. After its deploy, run a forced `feed` pass with
+  crawler also reads a start time in text form, for bitpunk.fm. Only the
+  candidate `v0.26.0-rc.20` holds that change. After its deploy, run a forced `feed` pass with
   `--no-revalidate` for `https://zine.bitpunk.fm/feeds/bitpunk-fm.xml`, because
   a `304` keeps the earlier list.
 - [SSE registry memory task 001](docs/tasks/sse-registry-memory-task-001.md):
@@ -276,6 +281,10 @@ Each line gives the owner, the condition and the next action.
   a weekly `refresh`. If no large increase stays, lower the limit of
   `primary` to `512m`. The writes of the `gossip` crawler to its feed cache are
   open work in the same file.
+- [SQLite memory locks task 001](docs/tasks/sqlite-memory-locks-task-001.md):
+  start the Alpine image on a computer with Docker, run the waves of 8 and 32
+  batches, and read `anon`. Deploy this change after the `anon` readings of the
+  `refresh` of 2027-01-03, because it changes the allocator.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.

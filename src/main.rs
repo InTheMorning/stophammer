@@ -28,15 +28,21 @@ async fn main() -> ExitCode {
             Err(_) => ExitCode::FAILURE,
         };
     }
+    // SAFETY: Startup has not used SQLite or started tasks that use it.
+    let sqlite_config = unsafe { db::disable_sqlite_memory_counter() };
     // ADR 0134 §5: the removal of the repeated events is a command, not a node.
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args
         .first()
         .is_some_and(|arg| arg == REMOVE_REPEATED_EVENTS)
     {
+        // The counter costs only speed, so the command does not report an error.
         return remove_repeated_events(&args[1..]);
     }
     init_tracing();
+    if let Err(error) = sqlite_config {
+        tracing::warn!(%error, "SQLite kept its memory counter, so parallel reads are slower");
+    }
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {

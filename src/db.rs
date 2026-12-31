@@ -44,6 +44,32 @@ pub type TrackIngestBundle = (
 /// Default `SQLite` database path for local CLI tools and daemon env fallbacks.
 pub const DEFAULT_DB_PATH: &str = "./stophammer.db";
 
+/// Disables the `SQLite` memory counter for this process.
+///
+/// With the counter, each allocation of `SQLite` takes one lock that all
+/// readers share, so parallel reads run almost in sequence. Call this function
+/// before the first use of `SQLite`.
+///
+/// # Errors
+///
+/// Returns the `SQLite` error if `SQLite` started before this call.
+///
+/// # Safety
+///
+/// No other thread can call `SQLite` during this function.
+pub unsafe fn disable_sqlite_memory_counter() -> rusqlite::Result<()> {
+    use rusqlite::ffi;
+
+    // SAFETY: The caller prevents concurrent SQLite calls.
+    // SQLITE_CONFIG_MEMSTATUS takes one C int. Zero disables the counter.
+    let code = unsafe { ffi::sqlite3_config(ffi::SQLITE_CONFIG_MEMSTATUS, 0) };
+    if code == ffi::SQLITE_OK {
+        Ok(())
+    } else {
+        Err(rusqlite::Error::SqliteFailure(ffi::Error::new(code), None))
+    }
+}
+
 // ── Errors ──────────────────────────────────────────────────────────────────
 
 /// Errors returned by all database operations in this module.

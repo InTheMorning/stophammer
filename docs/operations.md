@@ -356,6 +356,11 @@ the primary in bytes. Only an increase of `anon` that stays can show a leak:
 docker compose exec primary grep -E '^(anon|file) ' /sys/fs/cgroup/memory.stat
 ```
 
+The node and SQLite use the mimalloc allocator. The image sets
+`MIMALLOC_PURGE_DELAY=0`, so the allocator returns free memory immediately.
+Keep this value. Without it, a write load used about 50 MiB more memory in a
+test, with no better speed.
+
 The listener keeps `ARCHIVE_RETENTION_DAYS` of podpings in `archive.db`, 30 by
 default. After an outage, the `gossip` crawler replays the archive from its
 cursor. If the cursor is older than the oldest podping that is left, the

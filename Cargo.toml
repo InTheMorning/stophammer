@@ -9,7 +9,9 @@ keywords    = ["podcast", "v4v", "music", "rss"]
 categories  = ["web-programming"]
 
 [dependencies]
-mimalloc      = { version = "0.1" }
+# The feature `override` gives SQLite the same allocator. The allocator of musl
+# has one lock, so parallel reads wait for each other.
+mimalloc      = { version = "0.1", features = ["override"] }
 rusqlite      = { version = "0.41", features = ["bundled"] }
 serde         = { version = "1",    features = ["derive"] }
 serde_json    = "1"
