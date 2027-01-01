@@ -221,6 +221,9 @@ release, except the work in the next list.
   The image sets `MIMALLOC_PURGE_DELAY=0`. The record is
   `docs/tasks/sqlite-memory-locks-task-001.md`. Only the node changes. No
   candidate holds it.
+- [ADR 0126](docs/adr/0126-the-lists-and-their-rows.md) item 49: each
+  `include=publisher` row gives `remote_release_date`, for the orchestrator
+  request of 2026-12-31. Only the node changes. No candidate holds it.
 
 ### Open Checks
 

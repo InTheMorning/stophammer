@@ -2257,8 +2257,13 @@ struct PublisherResponse {
     album_names_rank: Option<u32>,
     /// The `newest_item_at` of the named feed, or null when the node holds
     /// no feed for this entry or the feed has no dated item. On a
-    /// `publisher_to_music` row it is the date of the release. ADR 0091 §2.
+    /// `publisher_to_music` row it is the date of the newest track of the
+    /// release. ADR 0126 item 49.
     newest_item_at: Option<i64>,
+    /// The `release_date` of the named feed, in Unix seconds. Null when the
+    /// node holds no feed for this entry or the feed has no date. ADR 0126
+    /// item 49.
+    remote_release_date: Option<i64>,
 }
 
 /// Intermediate row type for track queries to avoid complex tuple types.
@@ -3721,8 +3726,10 @@ struct NamedFeedSummary {
     release_artist_source: Option<String>,
     /// The `episode_count` of the named feed. ADR 0059 §1, added 2026-10-18.
     episode_count: Option<i64>,
-    /// The `newest_item_at` of the named feed. ADR 0091 §2.
+    /// The `newest_item_at` of the named feed. ADR 0126 item 49.
     newest_item_at: Option<i64>,
+    /// The `release_date` of the named feed. ADR 0126 item 49.
+    release_date: Option<i64>,
 }
 
 /// The stored row of a feed that an entry names.
@@ -3746,7 +3753,8 @@ fn named_feed_row(
 ) -> Result<Option<NamedFeedRow>, api::ApiError> {
     let sql = format!(
         "SELECT feed_url, raw_medium, title, image_url, release_artist, release_artist_source, \
-         episode_count, newest_item_at, {}, medium_group, {} FROM feeds WHERE feed_guid = ?1",
+         episode_count, newest_item_at, {}, medium_group, {}, release_date \
+         FROM feeds WHERE feed_guid = ?1",
         db::feed_path_condition("feeds", 2),
         db::feed_explicit_sql("feeds")
     );
@@ -3767,6 +3775,7 @@ fn named_feed_row(
                     episode_count: row.get(6)?,
                     newest_item_at: row.get(7)?,
                     explicit: row.get(10)?,
+                    release_date: row.get(11)?,
                 }
             } else {
                 NamedFeedSummary::default()
@@ -4414,6 +4423,7 @@ fn build_publisher_row(
         album_names_as,
         album_names_rank,
         newest_item_at: summary.newest_item_at,
+        remote_release_date: summary.release_date,
     }))
 }
 
@@ -9830,6 +9840,8 @@ async fn handle_capabilities(
         "artist_newest",
         "artist_role_filter",
         "publisher_row_date",
+        // ADR 0126 item 49.
+        "publisher_row_release_date",
         "artist_row_release_artist",
         "release_track_counts",
         "search_feed_summary",
@@ -10969,6 +10981,7 @@ mod tests {
             album_names_as: None,
             album_names_rank: None,
             newest_item_at: None,
+            remote_release_date: None,
         }
     }
 

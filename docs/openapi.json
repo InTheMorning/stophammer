@@ -16757,7 +16757,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The `newest_item_at` of the named feed, or null when the node holds\nno feed for this entry or the feed has no dated item. On a\n`publisher_to_music` row it is the date of the release. ADR 0091 §2."
+            "description": "The `newest_item_at` of the named feed, or null when the node holds\nno feed for this entry or the feed has no dated item. On a\n`publisher_to_music` row it is the date of the newest track of the\nrelease. ADR 0126 item 49."
           },
           "publisher_feed_guid": {
             "type": "string"
@@ -16857,6 +16857,14 @@
               "null"
             ],
             "description": "The release artist source of the named feed, or null when the node\nholds no feed for this entry. ADR 0059 §1."
+          },
+          "remote_release_date": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The `release_date` of the named feed, in Unix seconds. Null when the\nnode holds no feed for this entry or the feed has no date. ADR 0126\nitem 49."
           },
           "role": {
             "type": [

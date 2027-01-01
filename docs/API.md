@@ -1225,7 +1225,8 @@ about a publisher feed follows it:
         "remote_explicit": false,
         "album_names_as": "publisher",
         "album_names_rank": 1,
-        "newest_item_at": null
+        "newest_item_at": null,
+        "remote_release_date": null
       }
     ],
     "live_items": [
@@ -1404,7 +1405,8 @@ then `false`. ADR 0064 section 6 owns these fields.
 | `remote_release_artist` | The `release_artist` of the named feed |
 | `remote_release_artist_source` | The source of that `release_artist` |
 | `remote_episode_count` | The `episode_count` of the named feed. Added 2026-10-18 |
-| `newest_item_at` | The `newest_item_at` of the named feed, in Unix seconds. Only on a `publisher` entry. On a `publisher_to_music` row it is the date of the release. On a `music_to_publisher` row it is the date of the publisher feed, which is null for most such feeds (ADR 0091 section 2) |
+| `newest_item_at` | The `newest_item_at` of the named feed, in Unix seconds. Only on a `publisher` entry. On a `publisher_to_music` row it is the date of the newest track of the release. On a `music_to_publisher` row it is the date of the publisher feed, which is null for most such feeds (ADR 0126 item 49) |
+| `remote_release_date` | The `release_date` of the named feed, in Unix seconds: the channel `pubDate`, or the oldest item date when the channel gives no `pubDate`. Only on a `publisher` entry. Use it for the year of a release (ADR 0126 item 49) |
 
 The named feed of a `publisher` entry is the album on a `publisher_to_music`
 row, and the publisher on a `music_to_publisher` row. The node resolves the
@@ -3383,7 +3385,7 @@ index (ADR 0071 section 5).
   "source": { "url": "https://github.com/InTheMorning/stophammer", "license": "AGPL-3.0-only", "version": "0.26.0", "git_revision": "a1b2c3d" },
   "medium_groups": ["music", "podcast"],
   "feed_problem_kinds": ["waiting_link", "non_web_url", "move_refused", "live_item_dropped", "video_enclosure", "ingest_warning", "source_gone", "source_refused"],
-  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "recent_tracks", "person_feeds", "feed_problems", "podcast_plays"],
+  "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "publisher_row_release_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "recent_tracks", "person_feeds", "feed_problems", "podcast_plays"],
   "entity_types": ["feed", "track", "publisher", "person"],
   "include_params": {
     "feed": ["tracks", "payment_routes", "value_blocks", "source_links", "source_ids", "source_contributors", "source_platforms", "source_release_claims", "remote_items", "podroll", "publisher", "credit_links", "podcast_plays"],
@@ -3439,6 +3441,9 @@ both parameters, and gives each row.
 
 `publisher_row_date` marks `newest_item_at` on each `include=publisher` row of
 `GET /v1/feeds/{guid}` (ADR 0091 section 3).
+
+`publisher_row_release_date` marks `remote_release_date` on the same rows
+(ADR 0126 item 49). A node with no such flag does not give the field.
 
 `artist_row_release_artist` marks `release_artist` and `release_artist_source`
 on each `publisher` row of `GET /v1/artist-names` with `include=link_facts`

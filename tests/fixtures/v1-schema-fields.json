@@ -540,6 +540,7 @@
       "remote_feed_url",
       "remote_release_artist",
       "remote_release_artist_source",
+      "remote_release_date",
       "role",
       "role_agreement",
       "role_source",

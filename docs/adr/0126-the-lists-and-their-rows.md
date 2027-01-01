@@ -32,6 +32,9 @@ Accepted
   (musicindex ADR 0169 R-SINGLES-4 item 3). Item 53 adds the exclusion
   `not_tracks` of ADR 0100 item 19 for the row types `feed` and `track`. It is
   a `v1` addition (ADR 0044 §4).
+- Revised: 2026-12-31, on the request of the orchestrator of that date, found
+  by musicindex-lib. Item 49 adds `remote_release_date`, and item 51 adds its
+  capability. It is a `v1` addition (ADR 0044 §4).
 - Restates: the change of [ADR 0110](0110-a-node-holds-a-set-of-medium-groups.md)
   §6 and §7 to ADR 0099, in item 6. ADR 0110 stays current and owns the
   rules of the groups.
@@ -460,9 +463,22 @@ Accepted
     `newest_item_at`: the `newest_item_at` of the named feed, from the same read
     as `remote_feed_title` (ADR 0059 §1). It is null when the node holds no feed
     for the entry, or when the feed has no dated item. On a
-    `publisher_to_music` row it is the date of the release. On a
-    `music_to_publisher` row it is mostly null, because most publisher feeds
-    have no dated item.
+    `publisher_to_music` row it is the date of the newest track of the
+    release. On a `music_to_publisher` row it is mostly null, because most
+    publisher feeds have no dated item.
+
+    Each row also gives `remote_release_date`: the `release_date` of the named
+    feed, from the same read. It is null when the node holds no feed for the
+    entry, or when the feed has no date. A client uses it for the year of a
+    release. In the backup of 2026-12-30, publisher feeds list 1,469 music
+    releases that the node holds. For 189 of them the two dates are different,
+    and for 55 the year is different.
+
+    The row gives no release kind. The ingest writes `unknown` as the
+    `release_kind` of each feed, because the parser reads no element that
+    states a kind. All 8,621 music feeds of that backup have this value. A
+    `v1` field stays (ADR 0044), so the row gets one only after a feed element
+    gives the value.
 50. With `sort=name`, each search row gives `sort_name`. With `sort=date`, each
     search row gives `sort_date`, and the value is absent on a row with no date.
     A search with no `sort` does not give these fields.
@@ -480,7 +496,8 @@ Accepted
     | `artist_newest` | `capabilities` | `artist_key` on `GET /v1/feeds/recent`, and items 39 and 40 |
     | `artist_role_filter` | `capabilities` | Item 38 |
     | `artist_row_release_artist` | `capabilities` | `release_artist` and `release_artist_source` of item 15 |
-    | `publisher_row_date` | `capabilities` | Item 49 |
+    | `publisher_row_date` | `capabilities` | `newest_item_at` of item 49 |
+    | `publisher_row_release_date` | `capabilities` | `remote_release_date` of item 49 |
     | `release_track_counts` | `capabilities` | Items 17 and 18 |
     | `playlist_links` | `capabilities` | `two_way_playlist_link_count` of item 14, and ADR 0102 §1 to §6 |
     | `list_filters` | A map of its own | Items 53 to 62 (item 61) |

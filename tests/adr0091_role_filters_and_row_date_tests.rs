@@ -536,15 +536,77 @@ async fn a_publisher_row_gives_the_date_of_the_named_feed() {
     );
 }
 
+/// The release date is the channel `pubDate`, and it differs from the date of
+/// the newest track. An entry with no date keeps the key with a null value.
+#[tokio::test]
+async fn a_publisher_row_gives_the_release_date_of_the_named_feed() {
+    let db = common::test_db_arc();
+    let st = state(Arc::clone(&db));
+    ingest(&st, "album", "Album", "music", "A", json!([]), Some(7000)).await;
+    ingest(&st, "album-plain", "Plain", "music", "B", json!([]), None).await;
+    let entry = |position: i64, guid: &str| {
+        json!({
+            "position": position,
+            "medium": "music",
+            "remote_feed_guid": guid,
+            "remote_feed_url": format!("https://p.example/{guid}.xml"),
+        })
+    };
+    let links = json!([entry(0, "album"), entry(1, "album-plain")]);
+    ingest(&st, "pub-p", "Pub P", "publisher", "A", links, None).await;
+    db.lock()
+        .expect("lock database")
+        .execute(
+            "UPDATE feeds SET release_date = 3000 WHERE feed_guid = 'album'",
+            [],
+        )
+        .expect("set the release date");
+
+    let body = ok(&st, "/v1/feeds/pub-p?include=publisher").await;
+    let rows = body["data"]["publisher"]
+        .as_array()
+        .expect("publisher rows");
+    let find = |guid: &str| -> &Value {
+        rows.iter()
+            .find(|row| row["remote_feed_guid"] == guid)
+            .unwrap_or_else(|| panic!("no row for {guid} in {body}"))
+    };
+    let album = ok(&st, "/v1/feeds/album").await;
+    assert_eq!(
+        find("album")["remote_release_date"],
+        json!(3000),
+        "ADR 0126 item 49: the row gives the release date of the named feed"
+    );
+    assert_eq!(
+        find("album")["remote_release_date"],
+        album["data"]["release_date"],
+        "ADR 0126 item 49: the row and the feed read give the same value"
+    );
+    assert_eq!(
+        find("album")["newest_item_at"],
+        json!(7000),
+        "ADR 0126 item 49: newest_item_at does not change"
+    );
+    assert_eq!(
+        find("album-plain").get("remote_release_date"),
+        Some(&Value::Null),
+        "ADR 0126 item 49: a feed with no date gives the key with null"
+    );
+}
+
 #[tokio::test]
 async fn capabilities_list_both_flags() {
     let st = stored().await;
     let body = ok(&st, "/v1/node/capabilities").await;
     let caps = body["capabilities"].as_array().expect("capabilities");
-    for flag in ["artist_role_filter", "publisher_row_date"] {
+    for flag in [
+        "artist_role_filter",
+        "publisher_row_date",
+        "publisher_row_release_date",
+    ] {
         assert!(
             caps.iter().any(|c| c == flag),
-            "ADR 0091 §3: capabilities list {flag}: {body}"
+            "ADR 0126 item 51: capabilities list {flag}: {body}"
         );
     }
 }
