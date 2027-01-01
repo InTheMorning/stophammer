@@ -1,7 +1,7 @@
 # The Podcast Index Parser And stophammer-parser
 
 Date: 2027-01-01. This record compares two feed parsers. It states no rule and
-changes no code. The operator decides on each task in the list at the end.
+changes no code. The list at the end gives the decision of the operator on each task.
 
 ## Sources
 
@@ -189,23 +189,33 @@ body repair and the date rules of PI are better.
 
 ## Possible Tasks
 
-These are proposals. The operator decides on each one. The order gives the
-recommended priority.
+The operator decided on each task on 2027-01-01. The rule of the operator is in
+[ADR 0138](../adr/0138-a-value-that-breaks-the-specification-gets-a-public-warning.md)
+§1: read a permitted value with no warning. Refuse a value that the
+specification does not permit with a public reason, or read it with a public
+warning. Never repair incorrect data silently.
 
 1. Let a rule with no namespace match only an element with no namespace (row 1).
    Change the parser.
+   Operator choice 2027-01-01: yes, as a defect correction.
 2. Read a date with an incorrect weekday, and a date with no time zone as UTC
    (row 46). Change the parser.
+   Operator choice 2027-01-01: yes, with a public warning. RSS 2.0 and RFC 822
+   permit neither form.
 3. Repair a small set of body errors before the parse: space before the XML
    declaration, a bare `&`, HTML entities and control characters (rows 8 to 10).
-   Do the repair only after the strict parse fails, and do not change the text of
-   a valid body. First measure how many of the 80 recorded errors it corrects.
+   Operator choice 2027-01-01: no. The parser does not repair a body. The
+   problem list gives the error text and the position of each refused body of a
+   held feed.
 4. Accept the prefix `podcast:` when the feed does not declare it (row 3). The
    crawl record has no such error, so the priority is low.
+   Operator choice 2027-01-01: not now. No real case was found.
 5. Read a split that has a fraction, a percent sign or spaces (row 26). This
    needs a decision on the rounding. No real case was found.
+   Operator choice 2027-01-01: not now.
 6. Give a warning in `GET /v1/feed-problems` when two items have the same GUID
    (row 23). No real case was found.
+   Operator choice 2027-01-01: not now.
 
 Not recommended: the enclosure URL as the item GUID (row 19), the numeric change
 (row 5), the guess of the enclosure type (row 52) and the DOCTYPE (row 11).

@@ -233,6 +233,7 @@ fn content_hash_passes_for_publisher_feed_when_cached_hash_matches() {
             itunes_type: None,
             raw_medium: Some("publisher".to_string()),
             last_build_date: None,
+            date_warnings: vec![],
             new_feed_url: None,
             locked: None,
             locked_owner: None,

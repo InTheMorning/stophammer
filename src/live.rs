@@ -353,6 +353,7 @@ mod tests {
             end_at,
             content_link: None,
             pub_date: None,
+            date_warnings: vec![],
             duration_secs: None,
             image_url: None,
             language: None,

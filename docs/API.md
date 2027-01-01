@@ -335,6 +335,11 @@ error when a `2xx` answer has a body that does not parse (ADR 0121 §1).
 The node handles gone reports and parse error reports before the verifier chain.
 Other submissions continue to the verifier chain.
 
+`date_warnings` is an optional list on `feed_data`, each track, and each live item (ADR 0138).
+Each entry has a `field` (`pubDate` or `lastBuildDate`), a `fault`, and the date `text` from the feed.
+The node uses at most 100 characters of each date text.
+The node keeps the first 20 date warnings and adds one warning with the count of the other date warnings.
+
 `chapter_titles` is optional in the body of `POST /ingest/feed` (ADR 0136 §§4–5).
 Each entry has a `track_guid` and a `titles` list. Each title has a
 `position` in the episode's `value_time_splits` list, from 0, and `title`
@@ -2338,6 +2343,7 @@ Each row gives its current `feed_url`. A host selects only the current stored ho
 | `ingest_warning` | `warning` | A warning that has no kind of its own |
 | `source_gone` | `source_answer` | The source URL of the feed gave a gone answer, such as status 404. The feed retires if this continues (ADR 0067) |
 | `source_refused` | `source_answer` | The node refused the answer of the source URL. The body is not a feed (ADR 0121), or the feed does not pass an admission rule of the node (ADR 0110 §10). The feed retires if this continues |
+| `incorrect_date` | `warning` | An RSS date breaks an RSS 2.0 rule (ADR 0138) |
 
 `kind` is an open set. A subsequent record can add a value and an object. A
 client ignores a row with a `kind` that it does not know.
@@ -2385,10 +2391,15 @@ The object `warning`:
 | Field | Value |
 |---|---|
 | `text` | The warning as the node stored it. It is English text for a log, not for a screen. A refused target that is not a web URL shows as `[not a web URL]` |
-| `field` | For `non_web_url`: the name of the field, for example `enclosure_url`. Null for other kinds |
+| `field` | The field name for `non_web_url` or `incorrect_date`. Null for other kinds |
 | `target_url` | For `move_refused`: the URL of the refused move, or null when it is not a web URL. Null for other kinds |
-| `live_item_guid` | For `live_item_dropped`: the GUID of the live item. Null for other kinds |
-| `reason` | For `live_item_dropped`: `unknown_status`, `duplicate_guid`, `no_relay_or_window`, `too_many_active` or `too_many_ended`. An open set. Null for other kinds |
+| `track_guid` | The GUID of the track for a track date warning. Null for other warnings |
+| `live_item_guid` | The GUID of the live item for `live_item_dropped` or a live item date warning. Null for other warnings |
+| `reason` | The code for `live_item_dropped` or the date fault for `incorrect_date`. Null for other kinds |
+
+The drop reasons are `unknown_status`, `duplicate_guid`, `no_relay_or_window`, `too_many_active`, and `too_many_ended`.
+The date faults include `incorrect_weekday`, `missing_time_zone`, `not_rfc822`, and `unreadable`.
+The set of reasons is open.
 
 The newest content event of the feed supplies the warnings (ADR 0129 §5 items 2 and 3).
 A `track_upserted` event counts when it names the feed as the parent of its track.
@@ -2406,6 +2417,7 @@ The object `source_answer`:
 | `source_url` | The URL that gave the answer, or null when it is not a web URL |
 | `status` | The last HTTP status. `0` for `source_refused` |
 | `last_seen_at` | The time of the last counted answer, in seconds |
+| `error` | The last counted refusal text, with a maximum of 500 characters. Null for gone answers and rows without stored text |
 
 A counted `gone` answer gives `source_gone`. A counted `refused` answer gives `source_refused`.
 Its `seen_at` is the first counted answer time. A community node has no local source answer rows.
@@ -3384,7 +3396,7 @@ index (ADR 0071 section 5).
   "node_pubkey": "hex-pubkey",
   "source": { "url": "https://github.com/InTheMorning/stophammer", "license": "AGPL-3.0-only", "version": "0.26.0", "git_revision": "a1b2c3d" },
   "medium_groups": ["music", "podcast"],
-  "feed_problem_kinds": ["waiting_link", "non_web_url", "move_refused", "live_item_dropped", "video_enclosure", "ingest_warning", "source_gone", "source_refused"],
+  "feed_problem_kinds": ["waiting_link", "non_web_url", "move_refused", "live_item_dropped", "video_enclosure", "ingest_warning", "source_gone", "source_refused", "incorrect_date"],
   "capabilities": ["query", "search", "sync", "push", "name_lists", "sort", "feed_by_url", "artist_newest", "artist_role_filter", "publisher_row_date", "publisher_row_release_date", "artist_row_release_artist", "release_track_counts", "search_feed_summary", "playlist_links", "search_medium", "search_exclusion_only", "host_list", "search_role_filter", "track_batch", "recent_tracks", "person_feeds", "feed_problems", "podcast_plays"],
   "entity_types": ["feed", "track", "publisher", "person"],
   "include_params": {

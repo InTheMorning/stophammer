@@ -940,11 +940,13 @@
       "live_item_guid",
       "reason",
       "target_url",
-      "text"
+      "text",
+      "track_guid"
     ]
   },
   "SourceAnswerProblem": {
     "properties": [
+      "error",
       "last_seen_at",
       "source_url",
       "status"

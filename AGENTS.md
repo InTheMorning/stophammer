@@ -225,6 +225,16 @@ release, except the work in the next list.
   `include=publisher` row gives `remote_release_date`, for the orchestrator
   request of 2026-12-31. Only the node changes. No candidate holds it.
 
+- [ADR 0138](docs/adr/0138-a-value-that-breaks-the-specification-gets-a-public-warning.md)
+  reads a `pubDate` with an incorrect day of the week or with no time zone, and
+  gives an `incorrect_date` row in `GET /v1/feed-problems`.
+  `source_answer.error` gives the error text of a refused body. In the parser, a
+  rule with no namespace matches only an element with no namespace. The parser,
+  the crawler and the node change, the node first (ADR 0138 §5). The records are
+  `docs/tasks/adr-0138-task-001-parser-date-warnings-and-namespaces.md` and
+  `docs/tasks/adr-0138-task-002-node-gives-date-and-refusal-problems.md`. No
+  candidate holds it.
+
 ### Open Checks
 
 Each line gives the owner, the condition and the next action.
@@ -288,6 +298,10 @@ Each line gives the owner, the condition and the next action.
   start the Alpine image on a computer with Docker, run the waves of 8 and 32
   batches, and read `anon`. Deploy this change after the `anon` readings of the
   `refresh` of 2027-01-03, because it changes the allocator.
+- [ADR 0138](docs/adr/0138-a-value-that-breaks-the-specification-gets-a-public-warning.md):
+  after the deploy, run a forced `feed` pass with `--no-revalidate` for the
+  feeds that the query of its "Consequences" gives. Then the same query gives
+  fewer tracks than 54, the count of the backup of 2026-12-30.
 - ADR 0064: `CONFIRMING_RELAY_HOSTS` stays empty until the relay gives a lease.
 - ADR 0062: after the next stop of the gossip crawler, examine its memory
   during the catch-up of the podping archive.

@@ -1048,8 +1048,8 @@ fn open_db_runs_feed_url_observations_migration_at_the_adr_0046_watermark() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 82,
-        "the runner records version 82 after migration 0088"
+        recorded_version, 83,
+        "the runner records version 83 after migration 0089"
     );
 }
 
@@ -1167,8 +1167,8 @@ fn open_db_runs_feed_release_artist_source_migration_at_the_adr_0046_watermark()
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 82,
-        "the runner records version 82 after migration 0088"
+        recorded_version, 83,
+        "the runner records version 83 after migration 0089"
     );
 }
 
@@ -1223,8 +1223,8 @@ fn open_db_runs_source_gone_answers_migration_at_position_39() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 82,
-        "the runner records version 82 after migration 0088"
+        recorded_version, 83,
+        "the runner records version 83 after migration 0089"
     );
 }
 
@@ -1287,8 +1287,8 @@ fn open_db_runs_drop_proof_tables_migration_at_position_40() {
         })
         .expect("read recorded migration version");
     assert_eq!(
-        recorded_version, 82,
-        "the runner records version 82 after migration 0088"
+        recorded_version, 83,
+        "the runner records version 83 after migration 0089"
     );
 
     let trigger_sql: String = conn
@@ -1664,7 +1664,7 @@ fn migration_0071_adds_the_source_answer_kind_and_0072_runs_after_it() {
             row.get(0)
         })
         .expect("read migration version");
-    assert_eq!(version, 82);
+    assert_eq!(version, 83);
 }
 
 #[test]

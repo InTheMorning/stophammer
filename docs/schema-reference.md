@@ -535,9 +535,12 @@ Key columns:
 - `last_gone_at`
 - `last_status`
 - `kind`
+- `last_error`
 
 Notes:
 - `kind` is `gone` or `refused`. The default is `gone`. Migration 0071.
+- `last_error` holds at most 500 characters of the last counted refusal text (ADR 0138, migration 0089).
+- A gone answer sets `last_error` to null. Rows from earlier releases start with null.
 - local to the primary ingest path
 - makes no event
 - `ON DELETE CASCADE` removes the row when the feed is deleted or retired

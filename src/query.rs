@@ -5228,8 +5228,9 @@ struct WarningProblem {
     text: String,
     field: Option<String>,
     target_url: Option<String>,
+    track_guid: Option<String>,
     live_item_guid: Option<String>,
-    /// Known values: `unknown_status`, `duplicate_guid`, `no_relay_or_window`, `too_many_active`, `too_many_ended`. An open set.
+    /// The live item drop reason or the date fault. An open set.
     reason: Option<String>,
 }
 
@@ -5238,6 +5239,7 @@ struct SourceAnswerProblem {
     source_url: Option<String>,
     status: i64,
     last_seen_at: i64,
+    error: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -5457,6 +5459,7 @@ fn load_feed_problems(
                     text,
                     field: kind.field,
                     target_url,
+                    track_guid: kind.track_guid,
                     live_item_guid: kind.live_item_guid,
                     reason: kind.reason,
                 });
@@ -5479,6 +5482,7 @@ fn load_feed_problems(
                 0
             },
             last_seen_at: answer.last_gone_at,
+            error: answer.last_error,
         });
         rows.push(row);
     }

@@ -1424,6 +1424,9 @@ with reason `source_refused`, and its answer has no `retire_pending`. The
 primary writes a hold and no block. An
 accepted body or a `no_change` answer from the source URL clears the timer.
 
+The primary stores the parser error or the node's `reason`, with a maximum of 500 characters (ADR 0138).
+`GET /v1/feed-problems` gives this text in `source_answer.error`. A gone answer clears the text.
+
 Time alone does nothing. The primary examines the timer only when a
 submission arrives. ADR 0110 §10 owns these rules, and ADR 0053 §1 owns the
 block.

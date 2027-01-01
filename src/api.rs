@@ -1183,6 +1183,7 @@ mod tests {
             itunes_type: None,
             raw_medium: Some("music".into()),
             last_build_date: None,
+            date_warnings: vec![],
             new_feed_url: None,
             locked: None,
             locked_owner: None,
@@ -1199,6 +1200,27 @@ mod tests {
             live_items: vec![],
             tracks: vec![],
         }
+    }
+
+    #[test]
+    fn date_warnings_keep_the_first_twenty() {
+        let mut feed = empty_feed();
+        feed.date_warnings = (0..25)
+            .map(|index| crate::ingest::IngestDateWarning {
+                field: "pubDate".into(),
+                fault: "unreadable".into(),
+                text: format!("date {index}"),
+            })
+            .collect();
+        let warnings = super::date_warnings(&feed, &[], &[]);
+        assert_eq!(warnings.len(), 21);
+        for (index, warning) in warnings[..20].iter().enumerate() {
+            assert!(warning.contains(&format!("\"date {index}\"")));
+        }
+        assert_eq!(
+            warnings[20],
+            "Omitted 5 additional date warnings (ADR 0138)"
+        );
     }
 
     #[test]
@@ -2401,7 +2423,13 @@ fn handle_source_not_a_feed_report(
         return Ok(source_gone_response("source_not_a_feed", ids, events));
     }
 
-    db::record_source_refusal(&conn, &feed_guid, &req.source_url, now)?;
+    db::record_source_refusal(
+        &conn,
+        &feed_guid,
+        &req.source_url,
+        now,
+        req.parse_error.as_deref(),
+    )?;
     let mut output = source_gone_response("source_not_a_feed", vec![], vec![]);
     output.0.retire_pending = Some(true);
     tracing::info!(
@@ -2476,7 +2504,13 @@ fn handle_counted_source_refusal(
         return Ok((response, events, sse_frames));
     }
 
-    db::record_source_refusal(&conn, &feed_guid, &req.source_url, now)?;
+    db::record_source_refusal(
+        &conn,
+        &feed_guid,
+        &req.source_url,
+        now,
+        response.reason.as_deref(),
+    )?;
     response.retire_pending = Some(true);
     Ok((response, events, sse_frames))
 }
@@ -3006,6 +3040,42 @@ fn non_web_url_warnings(
     }
     if bad_live_value_uri {
         warnings.push(crate::problems::non_web_url("live_value_uri"));
+    }
+    warnings
+}
+
+fn date_warnings(
+    feed: &ingest::IngestFeedData,
+    tracks: &[ingest::IngestTrackData],
+    live_items: &[&ingest::IngestLiveItemData],
+) -> Vec<String> {
+    use crate::problems::{DateLocation, incorrect_date};
+
+    const LIMIT: usize = 20;
+    let kept_tracks = db::last_indices_by_key(tracks, |track| &track.track_guid);
+    let sources = std::iter::once((&feed.date_warnings, DateLocation::Channel))
+        .chain(kept_tracks.into_iter().map(|index| {
+            let track = &tracks[index];
+            (&track.date_warnings, DateLocation::Track(&track.track_guid))
+        }))
+        .chain(live_items.iter().map(|item| {
+            (
+                &item.date_warnings,
+                DateLocation::LiveItem(&item.live_item_guid),
+            )
+        }));
+    let mut entries = sources
+        .flat_map(|(warnings, location)| warnings.iter().map(move |warning| (warning, location)));
+    let mut warnings: Vec<_> = entries
+        .by_ref()
+        .take(LIMIT)
+        .map(|(warning, location)| incorrect_date(warning, location))
+        .collect();
+    let omitted = entries.count();
+    if omitted > 0 {
+        warnings.push(format!(
+            "Omitted {omitted} additional date warnings (ADR 0138)"
+        ));
     }
     warnings
 }
@@ -3833,6 +3903,7 @@ async fn handle_ingest_feed(
         // submission still applies; the raw value still lands in the
         // database. Only the read routes hide the value from a client.
         warnings.extend(non_web_url_warnings(feed_data, tracks, &live_items));
+        warnings.extend(date_warnings(feed_data, tracks, &live_items));
 
         // 4. Build feed-scoped source claims needed for identity resolution.
         let now = db::unix_now();

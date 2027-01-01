@@ -1,6 +1,8 @@
 //! Stored warning texts and their problem kinds (ADR 0129).
 
-pub(crate) const KINDS: [&str; 8] = [
+use crate::ingest::IngestDateWarning;
+
+pub(crate) const KINDS: [&str; 9] = [
     "waiting_link",
     "non_web_url",
     "move_refused",
@@ -9,6 +11,7 @@ pub(crate) const KINDS: [&str; 8] = [
     "ingest_warning",
     "source_gone",
     "source_refused",
+    "incorrect_date",
 ];
 
 pub(crate) fn non_web_url(field: &str) -> String {
@@ -33,6 +36,109 @@ pub(crate) fn video_enclosure(guid: &str, mime: &str) -> String {
 
 pub(crate) fn live_values_cut(guid: &str, kept: usize) -> String {
     format!("live item {guid}: kept the first {kept} live values (ADR 0125 section 2)")
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum DateLocation<'a> {
+    Channel,
+    Track(&'a str),
+    LiveItem(&'a str),
+}
+
+const DATE_START: &str = "incorrect date (";
+const DATE_END: &str = " (ADR 0138)";
+
+pub(crate) fn incorrect_date(warning: &IngestDateWarning, location: DateLocation<'_>) -> String {
+    let place = match location {
+        DateLocation::Channel => "the channel".into(),
+        DateLocation::Track(guid) => format!("track {}", json_string(guid)),
+        DateLocation::LiveItem(guid) => format!("live item {}", json_string(guid)),
+    };
+    let field = date_label(&warning.field);
+    let fault = date_label(&warning.fault);
+    let end = warning
+        .text
+        .char_indices()
+        .nth(100)
+        .map_or(warning.text.len(), |(i, _)| i);
+    let value = json_string(&warning.text[..end]);
+    let detail = date_detail(&warning.fault);
+    format!("{DATE_START}{fault}) in {field} of {place}: {value} {detail}{DATE_END}")
+}
+
+fn date_detail(fault: &str) -> &'static str {
+    match fault {
+        "incorrect_weekday" => "has an incorrect day of the week. The index ignored the day name",
+        "missing_time_zone" => "has no time zone, the index read the time as UTC",
+        "not_rfc822" => "does not use the RFC 822 form. The index read the time",
+        "unreadable" => "has a date that the index could not read",
+        _ => "has a date fault",
+    }
+}
+
+fn json_string(text: &str) -> String {
+    serde_json::to_string(text).expect("a string serializes as JSON")
+}
+
+fn is_date_label(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
+fn date_label(text: &str) -> std::borrow::Cow<'_, str> {
+    if is_date_label(text) {
+        text.into()
+    } else {
+        json_string(text).into()
+    }
+}
+
+fn read_json_string(text: &str) -> Option<(String, &str)> {
+    if !text.starts_with('"') {
+        return None;
+    }
+    let mut stream = serde_json::Deserializer::from_str(text).into_iter::<String>();
+    let value = stream.next()?.ok()?;
+    Some((value, &text[stream.byte_offset()..]))
+}
+
+fn read_date_label<'a>(text: &'a str, separator: &str) -> Option<(String, &'a str)> {
+    if text.starts_with('"') {
+        let (value, rest) = read_json_string(text)?;
+        Some((value, rest.strip_prefix(separator)?))
+    } else {
+        let (value, rest) = text.split_once(separator)?;
+        is_date_label(value).then(|| (value.into(), rest))
+    }
+}
+
+fn classify_date(text: &str) -> Option<WarningKind> {
+    let body = text.strip_prefix(DATE_START)?.strip_suffix(DATE_END)?;
+    let (reason, body) = read_date_label(body, ") in ")?;
+    let (field, body) = read_date_label(body, " of ")?;
+    let (track_guid, live_item_guid, value) = if let Some(body) = body.strip_prefix("track ") {
+        let (guid, rest) = read_json_string(body)?;
+        (Some(guid), None, rest.strip_prefix(": ")?)
+    } else if let Some(body) = body.strip_prefix("live item ") {
+        let (guid, rest) = read_json_string(body)?;
+        (None, Some(guid), rest.strip_prefix(": ")?)
+    } else {
+        (None, None, body.strip_prefix("the channel: ")?)
+    };
+    let (_, rest) = read_json_string(value)?;
+    if rest.strip_prefix(' ')? != date_detail(&reason) {
+        return None;
+    }
+    Some(WarningKind {
+        kind: KINDS[8],
+        field: Some(field),
+        track_guid,
+        live_item_guid,
+        reason: Some(reason),
+        ..WarningKind::default()
+    })
 }
 
 const LIVE_END: &str = " (ADR 0064 section 4)";
@@ -67,6 +173,7 @@ pub(crate) struct WarningKind {
     pub kind: &'static str,
     pub field: Option<String>,
     pub target_url: Option<String>,
+    pub track_guid: Option<String>,
     pub live_item_guid: Option<String>,
     pub reason: Option<String>,
 }
@@ -74,6 +181,9 @@ pub(crate) struct WarningKind {
 pub(crate) fn classify(text: &str) -> Option<WarningKind> {
     if text.starts_with("moved from ") || text.starts_with("GUID changed from ") {
         return None;
+    }
+    if let Some(date) = classify_date(text) {
+        return Some(date);
     }
     let mut result = WarningKind {
         kind: KINDS[5],
@@ -134,6 +244,12 @@ pub(crate) fn classify(text: &str) -> Option<WarningKind> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_malformed_date_warning_keeps_the_general_kind() {
+        let text = r#"incorrect date (unreadable) in pubDate of track "guid": unquoted has a date that the index could not read (ADR 0138)"#;
+        assert_eq!(classify(text).unwrap().kind, "ingest_warning");
+    }
 
     #[test]
     fn the_live_texts_give_the_limits_of_the_code() {

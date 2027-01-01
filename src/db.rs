@@ -359,6 +359,7 @@ const MIGRATIONS: &[&str] = &[
     // Migration 87: the order key of the track artist name, and its index
     include_str!("../migrations/0087_track_artist_key.sql"),
     include_str!("../migrations/0088_split_chapter_title.sql"),
+    include_str!("../migrations/0089_source_refusal_error.sql"),
 ];
 
 /// First line of a migration that must run with foreign key enforcement
@@ -4568,15 +4569,21 @@ fn source_platform_claims_changed(
 
 /// Gives the index of the last bundle for each track, in input order (ADR 0136 §5).
 pub(crate) fn last_track_indices(tracks: &[TrackIngestBundle]) -> Vec<usize> {
-    let mut seen = std::collections::HashSet::with_capacity(tracks.len());
-    let mut indices: Vec<_> = tracks
+    last_indices_by_key(tracks, |(track, _, _, _)| {
+        (&track.feed_guid, &track.track_guid)
+    })
+}
+
+pub(crate) fn last_indices_by_key<'a, T, K: Eq + std::hash::Hash>(
+    rows: &'a [T],
+    mut key: impl FnMut(&'a T) -> K,
+) -> Vec<usize> {
+    let mut seen = std::collections::HashSet::with_capacity(rows.len());
+    let mut indices: Vec<_> = rows
         .iter()
         .enumerate()
         .rev()
-        .filter_map(|(index, (track, _, _, _))| {
-            seen.insert((&track.feed_guid, &track.track_guid))
-                .then_some(index)
-        })
+        .filter_map(|(index, row)| seen.insert(key(row)).then_some(index))
         .collect();
     indices.reverse();
     indices
@@ -6550,6 +6557,7 @@ pub struct SourceGoneAnswer {
     pub last_gone_at: i64,
     pub last_status: i64,
     pub kind: String,
+    pub last_error: Option<String>,
 }
 
 /// Returns the `feed_guid` of the indexed feed whose stored `feed_url`
@@ -6750,7 +6758,7 @@ pub fn get_source_gone_answer(
     feed_guid: &str,
 ) -> Result<Option<SourceGoneAnswer>, DbError> {
     conn.query_row(
-        "SELECT feed_guid, source_url, first_gone_at, last_gone_at, last_status, kind \
+        "SELECT feed_guid, source_url, first_gone_at, last_gone_at, last_status, kind, last_error \
          FROM source_gone_answers WHERE feed_guid = ?1",
         params![feed_guid],
         |row| {
@@ -6761,6 +6769,7 @@ pub fn get_source_gone_answer(
                 last_gone_at: row.get(3)?,
                 last_status: row.get(4)?,
                 kind: row.get(5)?,
+                last_error: row.get(6)?,
             })
         },
     )
@@ -6787,13 +6796,14 @@ pub fn record_source_gone_answer(
 ) -> Result<(), DbError> {
     conn.execute(
         "INSERT INTO source_gone_answers \
-         (feed_guid, source_url, first_gone_at, last_gone_at, last_status, kind) \
-         VALUES (?1, ?2, ?3, ?3, ?4, 'gone') \
+         (feed_guid, source_url, first_gone_at, last_gone_at, last_status, kind, last_error) \
+         VALUES (?1, ?2, ?3, ?3, ?4, 'gone', NULL) \
          ON CONFLICT(feed_guid) DO UPDATE SET \
            first_gone_at = CASE WHEN kind != 'gone' THEN excluded.first_gone_at ELSE first_gone_at END, \
            kind = 'gone', \
            last_gone_at = excluded.last_gone_at, \
-           last_status  = excluded.last_status",
+           last_status  = excluded.last_status, \
+           last_error   = NULL",
         params![feed_guid, source_url, now, i64::from(status)],
     )?;
     Ok(())
@@ -6802,6 +6812,7 @@ pub fn record_source_gone_answer(
 /// Records a counted refusal of the held source URL (ADR 0110 section 10).
 ///
 /// Keeps the first refusal time until an accepted body clears the row.
+/// Stores at most 500 characters of the latest refusal text (ADR 0138).
 ///
 /// # Errors
 ///
@@ -6811,17 +6822,23 @@ pub fn record_source_refusal(
     feed_guid: &str,
     source_url: &str,
     now: i64,
+    error: Option<&str>,
 ) -> Result<(), DbError> {
+    let error = error.map(|text| {
+        let end = text.char_indices().nth(500).map_or(text.len(), |(i, _)| i);
+        &text[..end]
+    });
     conn.execute(
         "INSERT INTO source_gone_answers \
-         (feed_guid, source_url, first_gone_at, last_gone_at, last_status, kind) \
-         VALUES (?1, ?2, ?3, ?3, 0, 'refused') \
+         (feed_guid, source_url, first_gone_at, last_gone_at, last_status, kind, last_error) \
+         VALUES (?1, ?2, ?3, ?3, 0, 'refused', ?4) \
          ON CONFLICT(feed_guid) DO UPDATE SET \
            first_gone_at = CASE WHEN kind != 'refused' THEN excluded.first_gone_at ELSE first_gone_at END, \
            kind = 'refused', \
            source_url = excluded.source_url, \
-           last_gone_at = excluded.last_gone_at",
-        params![feed_guid, source_url, now],
+           last_gone_at = excluded.last_gone_at, \
+           last_error = excluded.last_error",
+        params![feed_guid, source_url, now, error],
     )?;
     Ok(())
 }

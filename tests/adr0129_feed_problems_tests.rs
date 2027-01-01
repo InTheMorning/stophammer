@@ -486,7 +486,8 @@ async fn the_capabilities_name_the_route_and_the_kinds() {
             "video_enclosure",
             "ingest_warning",
             "source_gone",
-            "source_refused"
+            "source_refused",
+            "incorrect_date"
         ])
     );
     assert!(
@@ -626,6 +627,7 @@ async fn a_counted_source_answer_gives_a_row() {
         assert_eq!(row["seen_at"], 100);
         assert_eq!(row["source_answer"]["last_seen_at"], 200);
         assert_eq!(row["source_answer"]["status"], status);
+        assert_eq!(row["source_answer"].get("error"), Some(&Value::Null));
         assert_eq!(row["waiting_link"], Value::Null);
         assert_eq!(row["warning"], Value::Null);
     }
@@ -881,7 +883,7 @@ async fn a_refusal_after_a_gone_answer_gives_status_0() {
         let conn = state.db.writer().lock().unwrap();
         let url = "https://waiting.example/2.xml";
         stophammer::db::record_source_gone_answer(&conn, &guid(2), url, 100, 404).unwrap();
-        stophammer::db::record_source_refusal(&conn, &guid(2), url, 200).unwrap();
+        stophammer::db::record_source_refusal(&conn, &guid(2), url, 200, Some("refused")).unwrap();
     }
     let (_, body) = get(&state, &format!("/v1/feed-problems?guid={}", guid(2))).await;
     let row = &body["data"][0];

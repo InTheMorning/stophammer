@@ -112,6 +112,8 @@ pub struct IngestFeedData {
     /// This is not a release date. ADR 0043 owns that distinction.
     #[serde(default)]
     pub last_build_date: Option<i64>,
+    #[serde(default)]
+    pub date_warnings: Vec<IngestDateWarning>,
     /// Channel `itunes:new-feed-url`: the URL the source body names as its
     /// successor (ADR 0052 section 2). Only an ingest in the update or
     /// new-feed case stores this value.
@@ -171,12 +173,22 @@ pub struct IngestBlockTag {
     pub value: String,
 }
 
+/// A warning about an RSS date (ADR 0138).
+#[derive(Debug, Deserialize)]
+pub struct IngestDateWarning {
+    pub field: String,
+    pub fault: String,
+    pub text: String,
+}
+
 /// Per-episode data within an [`IngestFeedData`] submission.
 #[derive(Debug, Deserialize)]
 pub struct IngestTrackData {
     pub track_guid: String,
     pub title: String,
     pub pub_date: Option<i64>,
+    #[serde(default)]
+    pub date_warnings: Vec<IngestDateWarning>,
     pub duration_secs: Option<i64>,
     pub image_url: Option<String>,
     pub language: Option<String>,
@@ -257,6 +269,8 @@ pub struct IngestLiveItemData {
     pub end_at: Option<i64>,
     pub content_link: Option<String>,
     pub pub_date: Option<i64>,
+    #[serde(default)]
+    pub date_warnings: Vec<IngestDateWarning>,
     pub duration_secs: Option<i64>,
     pub image_url: Option<String>,
     pub language: Option<String>,

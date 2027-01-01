@@ -501,7 +501,7 @@
           "Feeds"
         ],
         "summary": "Get feed problems",
-        "description": "Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: waiting_link, non_web_url, move_refused, live_item_dropped, video_enclosure, ingest_warning, source_gone, source_refused. A client ignores an unknown kind.",
+        "description": "Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: waiting_link, non_web_url, move_refused, live_item_dropped, video_enclosure, ingest_warning, source_gone, source_refused, incorrect_date. A client ignores an unknown kind.",
         "parameters": [
           {
             "name": "url",
@@ -5186,7 +5186,7 @@
           "Feeds"
         ],
         "summary": "Get feed problems",
-        "description": "Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: waiting_link, non_web_url, move_refused, live_item_dropped, video_enclosure, ingest_warning, source_gone, source_refused. A client ignores an unknown kind.",
+        "description": "Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: waiting_link, non_web_url, move_refused, live_item_dropped, video_enclosure, ingest_warning, source_gone, source_refused, incorrect_date. A client ignores an unknown kind.",
         "parameters": [
           {
             "name": "url",
@@ -9795,7 +9795,7 @@
           "Feeds"
         ],
         "summary": "Get feed problems",
-        "description": "Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: waiting_link, non_web_url, move_refused, live_item_dropped, video_enclosure, ingest_warning, source_gone, source_refused. A client ignores an unknown kind.",
+        "description": "Returns problems for exactly one URL, GUID or host (ADR 0129). Known kinds: waiting_link, non_web_url, move_refused, live_item_dropped, video_enclosure, ingest_warning, source_gone, source_refused, incorrect_date. A client ignores an unknown kind.",
         "parameters": [
           {
             "name": "url",
@@ -17413,6 +17413,12 @@
           "last_seen_at"
         ],
         "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "last_seen_at": {
             "type": "integer",
             "format": "int64"
@@ -18715,7 +18721,7 @@
               "string",
               "null"
             ],
-            "description": "Known values: `unknown_status`, `duplicate_guid`, `no_relay_or_window`, `too_many_active`, `too_many_ended`. An open set."
+            "description": "The live item drop reason or the date fault. An open set."
           },
           "target_url": {
             "type": [
@@ -18725,6 +18731,12 @@
           },
           "text": {
             "type": "string"
+          },
+          "track_guid": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }

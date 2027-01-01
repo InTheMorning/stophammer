@@ -9,6 +9,9 @@ and the row. The operator did not examine the form.
 
 - Bar: crosses repositories. Studio, Rainbrook and the website read the
   route. Each client ignores a `kind` that it does not know.
+- Changed by: [ADR 0138](0138-a-value-that-breaks-the-specification-gets-a-public-warning.md):
+  §3 gets the kind `incorrect_date`, `warning` of §5 gets `track_guid`, and
+  `source_answer` of §6 gets `error`.
 - Uses:
   - [ADR 0088](0088-a-feed-is-found-by-its-url.md) §1, §1a and §2 for the
     feed of a URL.
